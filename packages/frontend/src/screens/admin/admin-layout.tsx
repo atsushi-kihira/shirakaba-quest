@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { Navigate, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Users, ScrollText, Settings, LayoutDashboard, RotateCcw, Star, CalendarDays, Megaphone, UsersRound, Calendar, CreditCard, Mail, Handshake, History, BarChart3, Send, TrafficCone, Loader2, LogOut } from "lucide-react";
+import { Users, ScrollText, Settings, LayoutDashboard, RotateCcw, Star, CalendarDays, Megaphone, UsersRound, Calendar, CreditCard, Mail, Handshake, History, BarChart3, Send, TrafficCone, GraduationCap, Loader2, LogOut } from "lucide-react";
 import { api } from "@/lib/api";
 import { useSettings } from "@/hooks/use-settings";
 import { useAuthStore } from "@/stores/auth-store";
@@ -41,7 +41,7 @@ export function AdminLayout() {
   const badgeCounts = useAdminBadgeCounts(adminRole != null && !isStatsAdmin);
   // 統計レポートは、列の多い表を見せるので、ほかの画面より横幅を広げる
   const { pathname } = useLocation();
-  const wide = pathname.startsWith("/admin/stats");
+  const wide = pathname.startsWith("/admin/stats") || pathname.startsWith("/admin/training");
 
   const FULL_NAV = [
     { to: "/admin",          icon: LayoutDashboard, label: "ダッシュボード",          end: true },
@@ -58,11 +58,12 @@ export function AdminLayout() {
     { to: "/admin/oneonone-history", icon: History, label: "1to1履歴管理",        end: false },
     { to: "/admin/usage-report", icon: BarChart3, label: "利用状況",             end: false },
     { to: "/admin/stats",    icon: TrafficCone,     label: "統計レポート",            end: false },
+    { to: "/admin/training", icon: GraduationCap,   label: "トレーニングレポート",    end: false },
     { to: "/admin/broadcasts", icon: Send,      label: "通知配信",                end: false },
     { to: "/admin/email-templates", icon: Mail,      label: "メール配信",              end: false },
     { to: "/admin/settings", icon: Settings,        label: "アプリ設定",              end: false },
   ] as const;
-  const ADMIN_NAV = isStatsAdmin ? FULL_NAV.filter((n) => n.to === "/admin/stats") : FULL_NAV;
+  const ADMIN_NAV = isStatsAdmin ? FULL_NAV.filter((n) => n.to === "/admin/stats" || n.to === "/admin/training") : FULL_NAV;
 
   async function handleLogout() {
     if (loggingOut) return;
@@ -83,7 +84,7 @@ export function AdminLayout() {
   if (adminRole == null) {
     return <div className="flex h-dvh items-center justify-center"><Loader2 size={24} className="animate-spin" style={{ color: "var(--color-ink-400)" }} /></div>;
   }
-  if (isStatsAdmin && !pathname.startsWith("/admin/stats")) return <Navigate to="/admin/stats" replace />;
+  if (isStatsAdmin && !pathname.startsWith("/admin/stats") && !pathname.startsWith("/admin/training")) return <Navigate to="/admin/stats" replace />;
 
   return (
     <div className="admin-theme flex h-dvh overflow-hidden" style={{ background: "var(--color-paper-100)" }}>

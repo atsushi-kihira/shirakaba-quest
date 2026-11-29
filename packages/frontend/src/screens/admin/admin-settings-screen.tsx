@@ -649,11 +649,11 @@ function RoleSelect({ value, onChange, disabled }: { value: AdminRoleKey; onChan
       >
         <option value="admin">管理者</option>
         <option value="super_admin">スーパー管理者</option>
-        <option value="stats">統計レポート（統計レポートの閲覧・取り込みだけ）</option>
+        <option value="stats">統計レポート（統計レポート・トレーニングレポートの閲覧・取り込みだけ）</option>
       </select>
       {value === "stats" && (
         <p className="text-xs mt-1" style={{ color: "var(--color-ink-500)" }}>
-          管理ダッシュボードの「統計レポート」だけを使えます（レポートを見る・取り込む）。メンバー管理や設定など、ほかの機能は使えません。
+          管理ダッシュボードの「統計レポート」と「トレーニングレポート」だけを使えます（レポートを見る・取り込む）。メンバー管理や設定など、ほかの機能は使えません。
         </p>
       )}
     </>

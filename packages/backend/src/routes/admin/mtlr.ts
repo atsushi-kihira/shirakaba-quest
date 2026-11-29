@@ -198,6 +198,7 @@ adminMtlrRoutes.put("/links", async (c) => {
     db.insert(schema.mtlrPersonLinks).values({ personKey, memberId, updatedAt: now })
       .onConflictDoUpdate({ target: schema.mtlrPersonLinks.personKey, set: { memberId, updatedAt: now } }),
     db.update(schema.mtlrRows).set({ memberId }).where(eq(schema.mtlrRows.personKey, personKey)),
+    db.update(schema.trainingRows).set({ memberId }).where(eq(schema.trainingRows.personKey, personKey)),
   ]);
   return c.json({ data: { ok: true } });
 });
@@ -213,6 +214,7 @@ adminMtlrRoutes.delete("/links/:personKey", async (c) => {
   if (rows.length > 0) {
     const [match] = await resolvePeople(db, [rows[0].rawName]);
     await db.update(schema.mtlrRows).set({ memberId: match.memberId }).where(eq(schema.mtlrRows.personKey, personKey));
+    await db.update(schema.trainingRows).set({ memberId: match.memberId }).where(eq(schema.trainingRows.personKey, personKey));
   }
   return c.json({ data: { ok: true } });
 });

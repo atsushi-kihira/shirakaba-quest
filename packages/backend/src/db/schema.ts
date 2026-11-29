@@ -1675,3 +1675,45 @@ export const mtlrPersonLinks = sqliteTable("mtlr_person_links", {
   memberId:  text("member_id"),                 // NULL = アプリのメンバーではない
   updatedAt: integer("updated_at").notNull(),
 });
+
+// ---- トレーニングレポート（管理ダッシュボード「トレーニングレポート」） ----
+export const trainingReports = sqliteTable(
+  "training_reports",
+  {
+    id:               text("id").primaryKey(),
+    ym:               text("ym").notNull(),
+    periodFrom:       text("period_from").notNull(),
+    periodTo:         text("period_to").notNull(),
+    sourceFilename:   text("source_filename").notNull().default(""),
+    printedHeadcount: integer("printed_headcount").notNull().default(0),
+    printedTotal:     integer("printed_total").notNull().default(0),
+    printedRate:      real("printed_rate").notNull().default(0),
+    importedBy:       text("imported_by").notNull().default(""),
+    importedAt:       integer("imported_at").notNull(),
+  },
+  (t) => [uniqueIndex("uniq_training_reports_ym").on(t.ym)]
+);
+
+export const trainingRows = sqliteTable("training_rows", {
+  id:           text("id").primaryKey(),
+  reportId:     text("report_id").notNull(),
+  sortIndex:    integer("sort_index").notNull().default(0),
+  personKey:    text("person_key").notNull(),
+  displayName:  text("display_name").notNull(),
+  rawName:      text("raw_name").notNull(),
+  memberId:     text("member_id"),
+  printedCount: integer("printed_count"),
+  cells:        text("cells").notNull(),
+});
+
+export const trainingPersonFlags = sqliteTable("training_person_flags", {
+  personKey:   text("person_key").primaryKey(),
+  leaderTrack: integer("leader_track").notNull().default(0),
+  updatedAt:   integer("updated_at").notNull(),
+});
+
+export const trainingSettings = sqliteTable("training_settings", {
+  trainingKey: text("training_key").primaryKey(),
+  url:         text("url").notNull().default(""),
+  updatedAt:   integer("updated_at").notNull(),
+});

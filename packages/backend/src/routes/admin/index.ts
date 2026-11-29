@@ -20,6 +20,7 @@ import { adminCollabRoutes } from "./collab.ts";
 import { adminOneOnOneRoutes } from "./oneonone.ts";
 import { adminBroadcastRoutes } from "./broadcasts.ts";
 import { adminMtlrRoutes } from "./mtlr.ts";
+import { adminTrainingRoutes } from "./training.ts";
 import { createDb, schema } from "../../db/index.ts";
 import { newId } from "../../services/auth.ts";
 import { ADMIN_ROLES, normalizeAdminRole, type AdminRole } from "../../services/admin-roles.ts";
@@ -44,6 +45,7 @@ adminRoutes.route("/collab", adminCollabRoutes);
 adminRoutes.route("/oneonone", adminOneOnOneRoutes);
 adminRoutes.route("/broadcasts", adminBroadcastRoutes);
 adminRoutes.route("/mtlr", adminMtlrRoutes);
+adminRoutes.route("/training", adminTrainingRoutes);
 
 // D1のバインド変数上限を避けるため、IN句に渡すID件数を安全な単位に分割するヘルパー
 const POINTS_ID_CHUNK_SIZE = 50;

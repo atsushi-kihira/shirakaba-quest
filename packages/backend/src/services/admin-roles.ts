@@ -1,7 +1,7 @@
 // =============================================================
 // 管理者のタイプ（admins.role）と、タイプごとに使える機能
 //   super_admin / admin … 管理ダッシュボードのすべての機能
-//   stats（統計レポート）… 統計レポートの「参照」と「レポートの取り込み」だけ
+//   stats（統計レポート）… 統計レポート・トレーニングレポートの「参照」と「レポートの取り込み」だけ
 // =============================================================
 
 export type AdminRole = "super_admin" | "admin" | "stats";
@@ -21,6 +21,9 @@ const STATS_ADMIN_ALLOWED: { method: string; path: string }[] = [
   { method: "GET", path: "/api/admin/mtlr/all" },
   { method: "POST", path: "/api/admin/mtlr/preview" },
   { method: "POST", path: "/api/admin/mtlr/import" },
+  { method: "GET", path: "/api/admin/training/all" },
+  { method: "POST", path: "/api/admin/training/preview" },
+  { method: "POST", path: "/api/admin/training/import" },
 ];
 
 export function isAllowedForStatsAdmin(method: string, path: string): boolean {

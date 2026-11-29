@@ -58,6 +58,7 @@ import { AdminCardSettingsScreen } from "@/screens/admin/admin-card-settings-scr
 import { AdminUsageReportScreen } from "@/screens/admin/admin-usage-report-screen";
 import { AdminStatsScreen } from "@/screens/admin/admin-stats-screen";
 import { AdminStatsMemberScreen } from "@/screens/admin/admin-stats-member-screen";
+import { AdminTrainingScreen } from "@/screens/admin/admin-training-screen";
 import { DialogEscapeSupport } from "@/components/dialog-escape-support";
 import { AppErrorBoundary } from "@/components/error-boundary";
 import { UpdateNotice } from "@/components/update-notice";
@@ -211,6 +212,7 @@ export default function App() {
                 <Route path="oneonone-history" element={<AdminOneOnOneHistoryScreen />} />
                 <Route path="usage-report" element={<AdminUsageReportScreen />} />
                 <Route path="stats" element={<AdminStatsScreen />} />
+                <Route path="training" element={<AdminTrainingScreen />} />
                 <Route path="stats/members/:personKey" element={<AdminStatsMemberScreen />} />
                 <Route path="email-templates" element={<AdminEmailTemplatesScreen />} />
                 <Route path="broadcasts" element={<AdminBroadcastsScreen />} />
