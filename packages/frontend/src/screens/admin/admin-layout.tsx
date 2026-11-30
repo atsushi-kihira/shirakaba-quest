@@ -36,10 +36,10 @@ export function AdminLayout() {
   const clearAuth = useAuthStore((s) => s.clearAuth);
   const navigate = useNavigate();
   const [loggingOut, setLoggingOut] = useState(false);
-  // 「統計レポート」タイプの管理者は、統計レポートだけを使える（種類が分かるまでは、何も出さずに待つ）
+  // 「メンバートラフィックライトレポート」タイプの管理者は、メンバートラフィックライトレポートだけを使える（種類が分かるまでは、何も出さずに待つ）
   const isStatsAdmin = adminRole === "stats";
   const badgeCounts = useAdminBadgeCounts(adminRole != null && !isStatsAdmin);
-  // 統計レポートは、列の多い表を見せるので、ほかの画面より横幅を広げる
+  // メンバートラフィックライトレポートは、列の多い表を見せるので、ほかの画面より横幅を広げる
   const { pathname } = useLocation();
   const wide = pathname.startsWith("/admin/stats") || pathname.startsWith("/admin/training");
 
@@ -57,7 +57,7 @@ export function AdminLayout() {
     { to: "/admin/points",   icon: RotateCcw,       label: "ポイント管理",        end: false },
     { to: "/admin/oneonone-history", icon: History, label: "1to1履歴管理",        end: false },
     { to: "/admin/usage-report", icon: BarChart3, label: "利用状況",             end: false },
-    { to: "/admin/stats",    icon: TrafficCone,     label: "統計レポート",            end: false },
+    { to: "/admin/stats",    icon: TrafficCone,     label: "メンバートラフィックライトレポート",            end: false },
     { to: "/admin/training", icon: GraduationCap,   label: "トレーニングレポート",    end: false },
     { to: "/admin/broadcasts", icon: Send,      label: "通知配信",                end: false },
     { to: "/admin/email-templates", icon: Mail,      label: "メール配信",              end: false },
@@ -124,8 +124,8 @@ export function AdminLayout() {
               if (!el.dataset.active) el.style.color = "rgba(255,255,255,0.6)";
             }}
           >
-            <Icon size={18} />
-            {label}
+            <Icon size={18} className="shrink-0" />
+            <span className="min-w-0 leading-snug">{label}</span>
             {(badgeCounts[to] ?? 0) > 0 && (
               <span className="ml-auto min-w-[18px] h-[18px] rounded-full text-white text-xs flex items-center justify-center px-1 font-bold"
                 style={{ background: "var(--color-brand)" }}>

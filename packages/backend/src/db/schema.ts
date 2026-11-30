@@ -1626,7 +1626,7 @@ export const profileSheetExtractions = sqliteTable("profile_sheet_extractions", 
   createdAt: integer("created_at").notNull(),
 });
 
-// ---- メンバー・トラフィック・ライト・レポート（MTLR。管理ダッシュボード「統計レポート」） ----
+// ---- メンバー・トラフィック・ライト・レポート（MTLR。管理ダッシュボード「メンバートラフィックライトレポート」） ----
 export const mtlrReports = sqliteTable(
   "mtlr_reports",
   {

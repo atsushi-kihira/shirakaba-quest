@@ -27,7 +27,7 @@ type Props = {
   reportIndex: number;
   personKey: string;
   lookups: TrainingLookups;
-  /** フラグ（運営・リーダー志向）を変えられるか。「統計レポート」タイプの管理者は変えられない */
+  /** フラグ（運営・リーダー志向）を変えられるか。「メンバートラフィックライトレポート」タイプの管理者は変えられない */
   canEdit: boolean;
   onClose: () => void;
 };

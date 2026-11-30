@@ -58,7 +58,7 @@ export function TrainingReportList({ data, canDelete = true }: { data: TrainingA
 
 const NONE = "__none__";
 
-/** 名前のひも付け（統計レポートと共通。どちらで設定しても、両方に反映されます） */
+/** 名前のひも付け（メンバートラフィックライトレポートと共通。どちらで設定しても、両方に反映されます） */
 export function TrainingLinkPanel({ data }: { data: TrainingAll }) {
   const qc = useQueryClient();
   const [onlyUnlinked, setOnlyUnlinked] = useState(true);
@@ -91,7 +91,7 @@ export function TrainingLinkPanel({ data }: { data: TrainingAll }) {
       <h2 className="font-semibold text-base mb-1" style={{ color: "var(--color-ink-800)" }}>🔗 名前のひも付け</h2>
       <p className="text-sm mb-3" style={{ color: "var(--color-ink-600)" }}>
         レポートの名前と、アプリのメンバーを結びつけます。名前が同じなら自動で結びつきます。結びつくと、メンバーの<b>入会日</b>から「入会から何か月目か」が分かり、入会初期の推奨期間の確認ができます。
-        統計レポートと共通の設定です。
+        メンバートラフィックライトレポートと共通の設定です。
       </p>
       <label className="flex items-center gap-2 text-sm mb-3" style={{ color: "var(--color-ink-700)" }}>
         <input type="checkbox" checked={onlyUnlinked} onChange={(e) => setOnlyUnlinked(e.target.checked)} />

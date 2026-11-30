@@ -345,7 +345,7 @@ export type AdviceItem = {
 };
 
 export type ChapterContext = {
-  /** その月の順位（同点は同順位）。メンバー本人向けの画面では、順位は出さないので入れない */
+  /** その月の順位（同点は同順位）。入れないと、順位なしの文章になる */
   rank?: number;
   count: number;
   averageScore: number;

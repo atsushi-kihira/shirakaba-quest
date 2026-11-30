@@ -469,14 +469,14 @@ export function MypageScreen() {
             </Link>
           )}
 
-          {/* 統計レポート・トレーニングレポート（自分のデータと分析） */}
+          {/* メンバートラフィックライトレポート・トレーニングレポート（自分のデータと分析） */}
           {!isAdminOnly && approved && (
             <div className="space-y-2">
               <Link to="/me/stats"
                 className="card-paper rounded-3xl p-4 flex items-center gap-3 active:opacity-80 hover:opacity-90 transition block">
                 <span className="text-2xl">📊</span>
                 <div className="flex-1">
-                  <div className="font-semibold text-sm" style={{ color: "var(--color-ink-800)" }}>統計レポート</div>
+                  <div className="font-semibold text-sm" style={{ color: "var(--color-ink-800)" }}>メンバートラフィックライトレポート</div>
                   <div className="text-xs mt-0.5" style={{ color: "var(--color-ink-500)" }}>自分の数字の推移と、そこから読み取れること</div>
                 </div>
                 <ChevronRight size={18} style={{ color: "var(--color-ink-400)" }} />

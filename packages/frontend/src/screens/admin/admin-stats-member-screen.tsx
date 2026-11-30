@@ -1,5 +1,5 @@
 // =============================================================
-// 管理画面 — 統計レポート：メンバー1人のページ
+// 管理画面 — メンバートラフィックライトレポート：メンバー1人のページ
 // これまでに取り込んだすべての月の数字、項目ごとの推移グラフ、数字から読み取れるアドバイス
 // =============================================================
 import { useMemo, useState } from "react";
@@ -31,7 +31,7 @@ export function AdminStatsMemberScreen() {
     return (
       <div className="px-4 py-10 lg:px-0 text-center">
         <p className="text-sm mb-4" style={{ color: "var(--color-ink-600)" }}>このメンバーの記録は見つかりませんでした。</p>
-        <Link to="/admin/stats" className="text-sm underline" style={{ color: "var(--color-brand)" }}>統計レポートへ戻る</Link>
+        <Link to="/admin/stats" className="text-sm underline" style={{ color: "var(--color-brand)" }}>メンバートラフィックライトレポートへ戻る</Link>
       </div>
     );
   }
@@ -44,7 +44,7 @@ export function AdminStatsMemberScreen() {
   return (
     <div className="px-4 py-6 pb-24 lg:px-0 lg:pb-24 space-y-5">
       <Link to={`/admin/stats?ym=${last.report.ym}`} className="inline-flex items-center gap-1 text-sm hover:underline" style={{ color: "var(--color-ink-600)" }}>
-        <ArrowLeft size={15} />統計レポートへ戻る
+        <ArrowLeft size={15} />メンバートラフィックライトレポートへ戻る
       </Link>
 
       {/* ヘッダー */}

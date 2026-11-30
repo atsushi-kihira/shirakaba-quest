@@ -1,5 +1,5 @@
 // =============================================================
-// 管理画面「統計レポート」— 取り込み済みデータの取得と、画面共通の計算
+// 管理画面「メンバートラフィックライトレポート」— 取り込み済みデータの取得と、画面共通の計算
 // =============================================================
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -126,7 +126,7 @@ export function fmtJpDate(iso: string): string {
   return `${y}年${Number(m)}月${Number(d)}日`;
 }
 
-/** 「統計レポート」タイプの管理者か（レポートの削除・名前のひも付けの変更はできない） */
+/** 「メンバートラフィックライトレポート」タイプの管理者か（レポートの削除・名前のひも付けの変更はできない） */
 export function useIsStatsAdmin(): boolean {
   return useAuthStore((s) => s.user?.adminRole === "stats");
 }

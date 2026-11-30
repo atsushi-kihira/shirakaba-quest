@@ -90,7 +90,7 @@ app.route("/api/email-change", emailChangeRoutes);
 app.route("/api/access", accessRoutes);
 app.route("/api/members", memberRoutes);
 app.route("/api/ranking", rankingRoutes);
-app.route("/api/me/reports", meReportsRoutes); // 本人の統計レポート・トレーニングレポート（本人の行だけを返す）
+app.route("/api/me/reports", meReportsRoutes); // 本人のメンバートラフィックライトレポート・トレーニングレポート（本人の行だけを返す）
 app.route("/api/shared", sharedPublicRoutes); // 認証なし（URLを知っている人に共有したものの閲覧用。読み取り専用）
 app.route("/api/shares", shareRoutes);
 app.route("/api/otsunagi/public", otsunagiPublicRoutes); // 認証なし（お繋ぎの受付ページ用。認証ありの /api/otsunagi より先に登録する）

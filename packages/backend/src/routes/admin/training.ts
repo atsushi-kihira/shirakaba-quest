@@ -4,7 +4,7 @@
 // POST   /api/admin/training/preview             — 取り込む前の確認（メンバーへの当てはめ・同じ月のレポートがすでにあるか）
 // POST   /api/admin/training/import              — 取り込み（同じ月がすでにあるときは overwrite: true で置き換え）
 // DELETE /api/admin/training/reports/:ym         — その月のレポートを削除
-// PUT    /api/admin/training/links               — 名前とメンバーを手でひも付ける（統計レポートと共通。memberId: null は「メンバーではない」）
+// PUT    /api/admin/training/links               — 名前とメンバーを手でひも付ける（メンバートラフィックライトレポートと共通。memberId: null は「メンバーではない」）
 // DELETE /api/admin/training/links/:personKey    — 手でのひも付けを取り消す
 // PUT    /api/admin/training/flags               — 「運営・リーダー志向」のチェック
 // PUT    /api/admin/training/settings/:key       — 講座の説明ページのリンク
@@ -207,7 +207,7 @@ adminTrainingRoutes.delete("/reports/:ym", async (c) => {
   return c.json({ data: { ok: true } });
 });
 
-// ---- PUT /links（統計レポートと共通のひも付け。両方のレポートの行に反映する） ----
+// ---- PUT /links（メンバートラフィックライトレポートと共通のひも付け。両方のレポートの行に反映する） ----
 adminTrainingRoutes.put("/links", async (c) => {
   const db = createDb(c.env.DB);
   const body = await c.req.json<{ personKey?: unknown; memberId?: unknown }>().catch(() => ({} as { personKey?: unknown; memberId?: unknown }));

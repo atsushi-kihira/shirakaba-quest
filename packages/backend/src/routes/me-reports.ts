@@ -1,10 +1,11 @@
 // =============================================================
-// メンバー本人向け：統計レポート（MTLR）・トレーニングレポートの、自分のデータ
-// GET /api/me/reports/stats     — 自分の月ごとの統計レポートの数字と、チャプター全体の平均
+// メンバー本人向け：メンバートラフィックライトレポート（MTLR）・トレーニングレポートの、自分のデータ
+// GET /api/me/reports/stats     — 自分の月ごとのメンバートラフィックライトレポートの数字と、チャプター全体の平均
 // GET /api/me/reports/training  — 自分の月ごとのトレーニング受講状況と、チャプター全体の受講率
 //
 // 【プライバシー】ここで返すのは、ログインしている本人の行だけ。ほかの人の名前・数字・順位は一切返さない。
 // チャプター全体の数字は、人数・平均・受講率などの集計値だけ（個人は特定できない）。
+// 順位は、本人の順位と人数（「◯人中◯位」）だけを返す。他の人の名前・数字は返さない。
 // 管理者向けの /api/admin/mtlr/all, /api/admin/training/all は全員ぶんを返すので、メンバーには使わせない。
 // =============================================================
 import { Hono } from "hono";
@@ -14,7 +15,7 @@ import { authMiddleware } from "../middleware/auth.ts";
 import { autoLinkUnmatchedRows } from "../services/mtlr.ts";
 import { autoLinkTrainingRows } from "../services/training.ts";
 import { summarizeChapter } from "@shared/mtlr";
-import { COUNTED_KEYS, JOURNEY_KEYS, TRAINING_KEYS, perTrainingRate, summarizeRate, type TrainingCells, type TrainingKey } from "@shared/training";
+import { COUNTED_KEYS, JOURNEY_KEYS, TRAINING_KEYS, countTaken, perTrainingRate, summarizeRate, type TrainingCells, type TrainingKey } from "@shared/training";
 import type { Env, Variables } from "../types.ts";
 
 export const meReportsRoutes = new Hono<{ Bindings: Env; Variables: Variables }>();
@@ -88,7 +89,11 @@ meReportsRoutes.get("/stats", async (c) => {
           recommend: mine.recommend, sponsor: mine.sponsor, score: mine.score,
         },
         // チャプター全体の集計だけ（個人の数字は含まない）
-        chapter: { count: chapter.count, averageScore: chapter.averageScore, maxMeetings: chapter.maxMeetings },
+        // 順位は本人のものだけ（同点は同じ順位）
+        chapter: {
+          count: chapter.count, averageScore: chapter.averageScore, maxMeetings: chapter.maxMeetings,
+          rank: all.filter((r) => r.score > mine.score).length + 1,
+        },
       }];
     });
 
@@ -125,6 +130,7 @@ meReportsRoutes.get("/training", async (c) => {
       displayName = mine.displayName;
       personKey = mine.personKey;
       const cellsAll = all.map((r) => parseCells(r.cells));
+      const myCount = countTaken(parseCells(mine.cells));
       const perTraining = {} as Record<TrainingKey, number>;
       for (const k of TRAINING_KEYS) perTraining[k] = perTrainingRate(cellsAll, k).rate;
       return [{
@@ -135,6 +141,8 @@ meReportsRoutes.get("/training", async (c) => {
         // チャプター全体の集計だけ（個人の数字は含まない）
         chapter: {
           count: all.length,
+          // 順位は本人のものだけ（受講済みの講座の数が多い順。同数は同じ順位）
+          rank: cellsAll.filter((c) => countTaken(c) > myCount).length + 1,
           rateAll: summarizeRate(cellsAll, COUNTED_KEYS).rate,
           rateJourney: summarizeRate(cellsAll, JOURNEY_KEYS).rate,
           perTraining,

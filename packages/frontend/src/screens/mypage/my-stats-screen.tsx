@@ -1,6 +1,6 @@
 // =============================================================
-// マイページ — 統計レポート（自分のデータと分析）
-// チャプターの統計レポート（MTLR）の、自分の数字・推移グラフ・アドバイス。
+// マイページ — メンバートラフィックライトレポート（自分のデータと分析）
+// チャプターのメンバートラフィックライトレポート（MTLR）の、自分の数字・推移グラフ・アドバイス。
 // 見られるのは自分の数字だけ（他のメンバーの数字・順位は、サーバーから送られてこない）。
 // =============================================================
 import { useMemo } from "react";
@@ -20,7 +20,7 @@ type MyStats = {
     periodFrom: string;
     periodTo: string;
     raw: MtlrRaw;
-    chapter: { count: number; averageScore: number; maxMeetings: number };
+    chapter: { count: number; averageScore: number; maxMeetings: number; rank: number };
   }[];
 };
 
@@ -35,8 +35,7 @@ export function MyStatsScreen() {
   const advice = useMemo(() => {
     if (reports.length === 0) return null;
     const last = reports[reports.length - 1];
-    // 順位は出さない（チャプター全体の平均だけを添える）
-    return buildMemberAdvice(reports.map((r) => ({ ym: r.ym, raw: r.raw })), { count: last.chapter.count, averageScore: last.chapter.averageScore, maxMeetings: last.chapter.maxMeetings });
+    return buildMemberAdvice(reports.map((r) => ({ ym: r.ym, raw: r.raw })), { rank: last.chapter.rank, count: last.chapter.count, averageScore: last.chapter.averageScore, maxMeetings: last.chapter.maxMeetings });
   }, [reports]);
 
   return (
@@ -46,9 +45,9 @@ export function MyStatsScreen() {
       </Link>
 
       <div>
-        <h1 className="text-xl font-bold mb-1" style={{ color: "var(--color-ink-900)", fontFamily: "var(--font-klee)" }}>📊 統計レポート</h1>
+        <h1 className="text-xl font-bold mb-1" style={{ color: "var(--color-ink-900)", fontFamily: "var(--font-klee)" }}>📊 メンバートラフィックライトレポート</h1>
         <p className="text-xs" style={{ color: "var(--color-ink-500)" }}>
-          チャプターの統計レポートから、あなた自身の数字と、そこから読み取れることをまとめました。見られるのはあなたの数字だけで、ほかのメンバーの数字は表示されません。
+          チャプターのメンバートラフィックライトレポートから、あなた自身の数字と、そこから読み取れることをまとめました。チャプター内での順位も分かります。見られるのはあなた自身の数字と順位だけで、ほかのメンバーの数字は表示されません。
         </p>
       </div>
 
@@ -59,9 +58,9 @@ export function MyStatsScreen() {
       ) : !data.linked ? (
         <div className="card-paper p-6 text-center">
           <p className="text-3xl mb-2">🌱</p>
-          <p className="text-sm font-semibold mb-1" style={{ color: "var(--color-ink-800)" }}>まだ、あなたの統計レポートのデータがありません</p>
+          <p className="text-sm font-semibold mb-1" style={{ color: "var(--color-ink-800)" }}>まだ、あなたのメンバートラフィックライトレポートのデータがありません</p>
           <p className="text-xs leading-relaxed" style={{ color: "var(--color-ink-600)" }}>
-            統計レポートは、運営が毎月取り込んでいます。取り込まれると、ここに自動で表示されます。
+            メンバートラフィックライトレポートは、運営が毎月取り込んでいます。取り込まれると、ここに自動で表示されます。
             すでに取り込まれているはずなのに表示されないときは、レポートの名前とアプリに登録した名前が違っている可能性があります。運営にお知らせください。
           </p>
         </div>
@@ -80,6 +79,10 @@ export function MyStatsScreen() {
                   {reports[reports.length - 1].raw.score}
                 </div>
                 <div className="text-xs mt-1" style={{ color: "var(--color-ink-500)" }}>{mtlrYmLabel(reports[reports.length - 1].ym)}末のスコア</div>
+              </div>
+              <div className="text-center">
+                <div className="text-2xl font-bold tabular-nums" style={{ color: "var(--color-ink-900)" }}>{reports[reports.length - 1].chapter.rank}<span className="text-sm font-medium">位</span></div>
+                <div className="text-xs mt-1" style={{ color: "var(--color-ink-500)" }}>{reports[reports.length - 1].chapter.count}人中</div>
               </div>
               <div className="text-center">
                 <div className="text-2xl font-bold tabular-nums" style={{ color: "var(--color-ink-700)" }}>{reports[reports.length - 1].chapter.averageScore.toFixed(1)}</div>

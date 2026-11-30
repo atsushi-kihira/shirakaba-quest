@@ -47,7 +47,7 @@ export const authMiddleware = createMiddleware<{
         c.set("userId", memberId);
         c.set("userType", "member");
       } else {
-        // メンバー登録のない「統計レポート」タイプの管理者は、メンバー向けの機能（なかま・プロフィールなど）を使えない
+        // メンバー登録のない「メンバートラフィックライトレポート」タイプの管理者は、メンバー向けの機能（なかま・プロフィールなど）を使えない
         const admin = await db.select({ role: schema.admins.role }).from(schema.admins).where(eq(schema.admins.id, result.userId)).get();
         if (admin?.role === "stats") {
           return c.json({ error: { code: "forbidden", message: "この管理者の権限では、この操作はできません。" } }, 403);
@@ -70,7 +70,7 @@ export const adminMiddleware = createMiddleware<{
       403
     );
   }
-  // 管理者のタイプを確認する。「統計レポート」タイプは、決められたAPIしか使えない
+  // 管理者のタイプを確認する。「メンバートラフィックライトレポート」タイプは、決められたAPIしか使えない
   const db = createDb(c.env.DB);
   const admin = await db.select({ role: schema.admins.role }).from(schema.admins).where(eq(schema.admins.id, c.get("userId"))).get();
   if (!admin) {

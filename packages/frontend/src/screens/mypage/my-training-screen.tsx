@@ -31,7 +31,7 @@ type MyTraining = {
     periodFrom: string;
     periodTo: string;
     cells: TrainingCells;
-    chapter: { count: number; rateAll: number; rateJourney: number; perTraining: Record<TrainingKey, number> };
+    chapter: { count: number; rank: number; rateAll: number; rateJourney: number; perTraining: Record<TrainingKey, number> };
   }[];
 };
 
@@ -59,7 +59,7 @@ export function MyTrainingScreen() {
       <div>
         <h1 className="text-xl font-bold mb-1" style={{ color: "var(--color-ink-900)", fontFamily: "var(--font-klee)" }}>🎓 トレーニングレポート</h1>
         <p className="text-xs" style={{ color: "var(--color-ink-500)" }}>
-          BNIのトレーニングレポートから、あなたの受講状況と、次におすすめの講座をまとめました。見られるのはあなたの分だけで、ほかのメンバーの受講状況は表示されません。
+          BNIのトレーニングレポートから、あなたの受講状況と、次におすすめの講座をまとめました。チャプター内での順位も分かります。見られるのはあなた自身の分と順位だけで、ほかのメンバーの受講状況は表示されません。
         </p>
       </div>
 
@@ -129,7 +129,8 @@ function MyTrainingBody({ data }: { data: MyTraining }) {
           {mtlrYmLabel(report.ym)}末のレポート
           {ev.months !== null && data.joinedDate && <> ／ 入会 {fmtJoined(data.joinedDate)}（入会から{ev.months}か月目）</>}
         </p>
-        <div className="grid grid-cols-3 gap-3 mt-4">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4">
+          <Stat label="チャプター内の順位" value={`${chapter.rank}`} unit="位" note={`${chapter.count}人中（受講済みの数順）`} />
           <Stat label="受講済みの講座" value={`${taken}`} unit={`/ ${COUNTED_KEYS.length}`} />
           <Stat label={`基本の${JOURNEY_KEYS.length}講座`} value={`${journeyTaken}`} unit={`/ ${JOURNEY_KEYS.length}`} />
           <Stat label="チャプターの平均" value={`${chapter.rateAll}`} unit="%" note={`あなた ${hist[hist.length - 1].mine}%`} />
