@@ -8,29 +8,9 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Loader2 } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { MemberAvatar } from "@/components/member-avatar";
-import {
-  MTLR_CATEGORY_LABEL, MTLR_CATEGORY_ORDER, MTLR_COLUMNS, MTLR_HEADERS, computeMtlr, mtlrYmLabel, summarizeChapter, totalColor,
-  type AdviceItem, type MtlrCategoryKey, type MtlrColor,
-} from "@shared/mtlr";
-import { ChartCard, TrendChart } from "./_stats-charts";
-import {
-  COLOR_CLASS, MTLR_QUERY_KEY, cellColor, fmtJpDate, personHistory, rankInReport, useIsStatsAdmin, useMemberAdvice, useMtlrData, ymShort,
-} from "./_stats-shared";
-
-const COLOR_WORD: Record<MtlrColor, string> = { green: "緑", yellow: "黄", red: "赤", gray: "グレー" };
-const CAT_COLOR = (k: MtlrCategoryKey) => `var(--mtlr-cat-${k})`;
-
-const ADVICE_SECTIONS: { kind: AdviceItem["kind"]; title: string }[] = [
-  { kind: "good", title: "👍 いいところ" },
-  { kind: "next", title: "🎯 次の一歩" },
-  { kind: "watch", title: "👀 気をつけたいところ" },
-  { kind: "info", title: "📝 見方のメモ" },
-];
-
-function lastTwo(values: number[]): { current: number; delta: number | null } {
-  const current = values[values.length - 1];
-  return { current, delta: values.length >= 2 ? Math.round((current - values[values.length - 2]) * 10) / 10 : null };
-}
+import { mtlrYmLabel, summarizeChapter, totalColor } from "@shared/mtlr";
+import { MtlrMemberAnalysis } from "./_stats-member-view";
+import { COLOR_CLASS, MTLR_QUERY_KEY, personHistory, rankInReport, useIsStatsAdmin, useMemberAdvice, useMtlrData } from "./_stats-shared";
 
 export function AdminStatsMemberScreen() {
   const { personKey: encoded = "" } = useParams();
@@ -59,24 +39,8 @@ export function AdminStatsMemberScreen() {
   const last = hist[hist.length - 1];
   const name = last.row.displayName;
   const linkedMember = data.members.find((m) => m.id === last.row.memberId) ?? null;
-  const b = computeMtlr(last.row.raw);
   const rank = rankInReport(last.report, personKey);
-  const labels = hist.map((h) => ymShort(h.report.ym));
-  const raws = hist.map((h) => h.row.raw);
-  const breakdowns = raws.map(computeMtlr);
   const chapterAvg = hist.map((h) => Math.round(summarizeChapter(h.report.rows.map((r) => r.raw)).averageScore * 10) / 10);
-  const man = (k: number) => Math.round(k) / 10; // 千円 → 万円
-  const fmtMan = (n: number) => (n >= 100 ? Math.round(n).toLocaleString() : String(Math.round(n * 10) / 10));
-
-  const score = lastTwo(raws.map((r) => r.score));
-  const tyfcb = lastTwo(raws.map((r) => man(r.tyfcb)));
-  const given = lastTwo(raws.map((r) => r.refInGiven + r.refOutGiven));
-  const received = lastTwo(raws.map((r) => r.refInReceived + r.refOutReceived));
-  const visitors = lastTwo(raws.map((r) => r.visitors));
-  const oneToOne = lastTwo(raws.map((r) => r.oneToOne));
-  const attendance = lastTwo(breakdowns.map((x) => x.attendanceRate));
-  const ceu = lastTwo(raws.map((r) => r.ceu));
-
   return (
     <div className="px-4 py-6 pb-24 lg:px-0 lg:pb-24 space-y-5">
       <Link to={`/admin/stats?ym=${last.report.ym}`} className="inline-flex items-center gap-1 text-sm hover:underline" style={{ color: "var(--color-ink-600)" }}>
@@ -108,161 +72,13 @@ export function AdminStatsMemberScreen() {
         </div>
       </div>
 
-      {/* アドバイス */}
-      {advice && (
-        <div className="card-paper p-5">
-          <h2 className="font-semibold text-base mb-2" style={{ color: "var(--color-ink-800)" }}>💡 このデータから読み取れること</h2>
-          <p className="text-sm mb-4" style={{ color: "var(--color-ink-800)" }}>{advice.summary}</p>
-          <div className="space-y-4">
-            {ADVICE_SECTIONS.map((sec) => {
-              const items = advice.items.filter((i) => i.kind === sec.kind);
-              if (items.length === 0) return null;
-              return (
-                <section key={sec.kind}>
-                  <h3 className="text-sm font-semibold mb-1.5" style={{ color: "var(--color-ink-700)" }}>{sec.title}</h3>
-                  <ul className="space-y-2">
-                    {items.map((it) => (
-                      <li key={it.title} className="rounded-xl px-3 py-2.5 text-sm" style={{ background: "var(--color-paper-100)" }}>
-                        <div className="font-medium" style={{ color: "var(--color-ink-900)" }}>{it.icon} {it.title}</div>
-                        <div className="mt-0.5" style={{ color: "var(--color-ink-700)" }}>{it.body}</div>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              );
-            })}
-          </div>
-          <p className="text-xs mt-4" style={{ color: "var(--color-ink-500)" }}>
-            アドバイスは、レポートの数字から決まったルールで作っています。数字に表れない事情（病気・出張・入会したばかりなど）は反映されていません。
-          </p>
-        </div>
-      )}
-
-      {/* 項目ごとの点数 */}
-      <div className="card-paper p-5">
-        <h2 className="font-semibold text-base mb-3" style={{ color: "var(--color-ink-800)" }}>🧮 {mtlrYmLabel(last.report.ym)}末の、項目ごとの点数</h2>
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
-          {MTLR_CATEGORY_ORDER.map((k) => {
-            const c = b.categories[k];
-            return (
-              <div key={k} className={`rounded-xl p-3 text-center ${COLOR_CLASS[c.color]}`} title={`${MTLR_CATEGORY_LABEL[k]}（${COLOR_WORD[c.color]}）`}>
-                <div className="text-xs" style={{ color: "var(--color-ink-700)" }}>{MTLR_CATEGORY_LABEL[k]}</div>
-                <div className="text-xl font-bold tabular-nums" style={{ color: "var(--color-ink-900)" }}>{c.points}<span className="text-xs font-medium"> / {c.max}</span></div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* グラフ */}
-      <div>
-        <h2 className="font-semibold text-base mb-1" style={{ color: "var(--color-ink-800)" }}>📈 月ごとの推移</h2>
-        <p className="text-xs mb-3" style={{ color: "var(--color-ink-500)" }}>
-          数字は、毎月ずらしながらの「直近6か月」の合計です。破線は、点数が上がる目安（その月までの定例会の回数にあわせた線）です。
-        </p>
-        <div className="grid gap-4 lg:grid-cols-2">
-          <ChartCard title="スコアの推移" hint="背景の色は 緑（70〜）・黄（50〜）・赤（30〜）・グレー。破線はチャプターの平均" current={`${score.current}点`} delta={score.delta} deltaUnit="点">
-            <TrendChart labels={labels} kind="line" yMin={0} yMax={100}
-              bands={[{ from: 70, to: 100, color: "var(--mtlr-green)" }, { from: 50, to: 70, color: "var(--mtlr-yellow)" }, { from: 30, to: 50, color: "var(--mtlr-red)" }, { from: 0, to: 30, color: "var(--mtlr-gray)" }]}
-              series={[
-                { name: name, color: "var(--color-brand)", values: raws.map((r) => r.score) },
-                { name: "チャプター平均", color: "var(--color-ink-600)", dashed: true, values: chapterAvg },
-              ]} />
-          </ChartCard>
-
-          <ChartCard title="点数の内訳" hint="項目ごとに、何点取れているか（合計＝スコア）" current={`${b.total}点`}>
-            <TrendChart labels={labels} kind="stack"
-              series={MTLR_CATEGORY_ORDER.map((k) => ({ name: MTLR_CATEGORY_LABEL[k], color: CAT_COLOR(k), values: breakdowns.map((x) => x.categories[k].points) }))} />
-          </ChartCard>
-
-          <ChartCard title="サンキュー金額（TYFCB）の推移" hint="直近6か月のサンキュー金額（万円）。緑の目安は285万円〜" current={`${fmtMan(tyfcb.current)}万円`} delta={tyfcb.delta} deltaUnit="万円">
-            <TrendChart labels={labels} kind="bar" series={[{ name: "サンキュー金額（万円）", color: CAT_COLOR("tyfcb"), values: raws.map((r) => man(r.tyfcb)) }]} fmt={fmtMan} />
-          </ChartCard>
-
-          <ChartCard title="リファーラルを渡した数（内／外）" hint="チャプター内（内与）とチャプター外（外与）。破線は週1.25件ペース（25点）" current={`${given.current}件`} delta={given.delta} deltaUnit="件">
-            <TrendChart labels={labels} kind="stack"
-              series={[
-                { name: "内与（チャプター内へ）", color: "var(--mtlr-cat-attendance)", values: raws.map((r) => r.refInGiven) },
-                { name: "外与（チャプター外へ）", color: CAT_COLOR("referrals"), values: raws.map((r) => r.refOutGiven) },
-              ]}
-              overlays={[{ name: "週1.25件ペース（25点）", color: "var(--color-ink-600)", values: breakdowns.map((x) => x.meetings * 1.25) }]} />
-          </ChartCard>
-
-          <ChartCard title="リファーラルをもらった数（内／外）" hint="チャプター内（内受）とチャプター外（外受）から、もらった件数" current={`${received.current}件`} delta={received.delta} deltaUnit="件">
-            <TrendChart labels={labels} kind="stack"
-              series={[
-                { name: "内受（チャプター内から）", color: "var(--mtlr-cat-attendance)", values: raws.map((r) => r.refInReceived) },
-                { name: "外受（チャプター外から）", color: CAT_COLOR("ceu"), values: raws.map((r) => r.refOutReceived) },
-              ]} />
-          </ChartCard>
-
-          <ChartCard title="ビジターの数" hint="直近6か月に招待した人数。破線は5名（満点25点）" current={`${visitors.current}名`} delta={visitors.delta} deltaUnit="名">
-            <TrendChart labels={labels} kind="bar" series={[{ name: "ビジター", color: CAT_COLOR("visitors"), values: raws.map((r) => r.visitors) }]}
-              overlays={[{ name: "5名（25点）", color: "var(--color-ink-600)", values: raws.map(() => 5) }]} />
-          </ChartCard>
-
-          <ChartCard title="1to1の回数" hint="破線は、週1回のペース（20点）" current={`${oneToOne.current}回`} delta={oneToOne.delta} deltaUnit="回">
-            <TrendChart labels={labels} kind="bar" series={[{ name: "1to1", color: CAT_COLOR("oneToOne"), values: raws.map((r) => r.oneToOne) }]}
-              overlays={[{ name: "週1回のペース（20点）", color: "var(--color-ink-600)", values: breakdowns.map((x) => x.meetings) }]} />
-          </ChartCard>
-
-          <ChartCard title="出席率" hint="破線は 96%（緑・10点）と 88%（黄・5点）" current={`${attendance.current}%`} delta={attendance.delta} deltaUnit="%">
-            <TrendChart labels={labels} kind="line" yMin={50} yMax={100}
-              series={[{ name: "出席率（%）", color: CAT_COLOR("attendance"), values: breakdowns.map((x) => x.attendanceRate) }]}
-              overlays={[
-                { name: "96%（緑）", color: "var(--mtlr-green-strong)", values: raws.map(() => 96) },
-                { name: "88%（黄）", color: "var(--mtlr-yellow-strong)", values: raws.map(() => 88) },
-              ]} fmt={(n) => `${n}`} />
-          </ChartCard>
-
-          <ChartCard title="CEU（学びの単位）" hint="破線は、週0.5を超えるペース（10点）" current={`${ceu.current}`} delta={ceu.delta}>
-            <TrendChart labels={labels} kind="bar" series={[{ name: "CEU", color: CAT_COLOR("ceu"), values: raws.map((r) => r.ceu) }]}
-              overlays={[{ name: "週0.5のペース（10点）", color: "var(--color-ink-600)", values: breakdowns.map((x) => x.meetings * 0.5) }]} />
-          </ChartCard>
-
-          <ChartCard title="推薦・後援" hint="後援（スポンサー）は1名以上で5点。推薦は点数には入りません" current={`後援 ${raws[raws.length - 1].sponsor}名`}>
-            <TrendChart labels={labels} kind="line"
-              series={[
-                { name: "後援（スポンサー）", color: CAT_COLOR("sponsors"), values: raws.map((r) => r.sponsor) },
-                { name: "推薦", color: "var(--color-ink-500)", dashed: true, values: raws.map((r) => r.recommend) },
-              ]} />
-          </ChartCard>
-        </div>
-      </div>
-
-      {/* 月ごとの数字（表） */}
-      <div className="card-paper overflow-hidden">
-        <div className="px-4 py-3 font-semibold text-sm" style={{ color: "var(--color-ink-800)", borderBottom: "1px solid var(--color-paper-300)" }}>📋 これまでの数字（新しい月が上）</div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm border-collapse" style={{ minWidth: 880 }}>
-            <thead>
-              <tr>
-                <th className="sticky left-0 z-10 px-3 py-2 text-left font-semibold text-white whitespace-nowrap" style={{ background: "var(--color-brand)" }}>月</th>
-                {MTLR_COLUMNS.map((c) => <th key={c} className="px-1.5 py-2 text-center font-semibold text-white whitespace-nowrap" style={{ background: "var(--color-brand)" }}>{MTLR_HEADERS[c]}</th>)}
-              </tr>
-            </thead>
-            <tbody>
-              {[...hist].reverse().map(({ report, row }) => (
-                <tr key={report.ym} style={{ borderBottom: "1px solid var(--color-paper-300)" }}>
-                  <td className="sticky left-0 z-10 px-3 py-1.5 whitespace-nowrap" style={{ background: "var(--color-paper-50)" }} title={`${fmtJpDate(report.periodFrom)} 〜 ${fmtJpDate(report.periodTo)}`}>
-                    <Link to={`/admin/stats?ym=${report.ym}`} className="font-medium hover:underline" style={{ color: "var(--color-ink-900)" }}>{mtlrYmLabel(report.ym)}</Link>
-                  </td>
-                  {MTLR_COLUMNS.map((c) => {
-                    const color = cellColor(c, row.raw);
-                    const v = row.raw[c];
-                    return (
-                      <td key={c} className={`px-1.5 py-1.5 text-center tabular-nums ${color ? COLOR_CLASS[color] : ""}`}
-                        style={{ color: c === "absent" && v > 0 ? "var(--color-brand)" : "var(--color-ink-900)", fontWeight: c === "score" ? 700 : 400, borderLeft: "1px solid var(--color-paper-300)" }}>
-                        {c === "tyfcb" ? v.toLocaleString() : v}
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      <MtlrMemberAnalysis
+        name={name}
+        points={hist.map((h) => ({ ym: h.report.ym, periodFrom: h.report.periodFrom, periodTo: h.report.periodTo, raw: h.row.raw }))}
+        chapterAvg={chapterAvg}
+        advice={advice}
+        monthHref={(ym) => `/admin/stats?ym=${ym}`}
+      />
     </div>
   );
 }

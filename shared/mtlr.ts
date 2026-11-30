@@ -345,8 +345,8 @@ export type AdviceItem = {
 };
 
 export type ChapterContext = {
-  /** その月の順位（同点は同順位）と人数 */
-  rank: number;
+  /** その月の順位（同点は同順位）。メンバー本人向けの画面では、順位は出さないので入れない */
+  rank?: number;
   count: number;
   averageScore: number;
   /** その月で、いちばん多かった定例会の回数（新しいメンバーかどうかの目安） */
@@ -403,7 +403,9 @@ export function buildMemberAdvice(history: MtlrHistoryPoint[], chapter?: Chapter
     summary += d > 0 ? `前回より${d}点アップしています。` : d < 0 ? `前回より${-d}点下がっています。` : "前回と同じ点数です。";
   }
   if (chapter && chapter.count > 0) {
-    summary += `チャプター${chapter.count}人中${chapter.rank}位（平均${chapter.averageScore.toFixed(1)}点）です。`;
+    summary += chapter.rank !== undefined
+      ? `チャプター${chapter.count}人中${chapter.rank}位（平均${chapter.averageScore.toFixed(1)}点）です。`
+      : `チャプター全体の平均は${chapter.averageScore.toFixed(1)}点です。`;
   }
 
   // ---- いいところ ----

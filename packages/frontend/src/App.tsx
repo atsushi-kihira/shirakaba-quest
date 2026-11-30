@@ -15,6 +15,8 @@ import { QuestsScreen } from "@/screens/quests/quests-screen";
 import { RankingScreen } from "@/screens/ranking/ranking-screen";
 import { MypageScreen } from "@/screens/mypage/mypage-screen";
 import { MypageThemeScreen } from "@/screens/mypage/mypage-theme-screen";
+import { MyStatsScreen } from "@/screens/mypage/my-stats-screen";
+import { MyTrainingScreen } from "@/screens/mypage/my-training-screen";
 
 import { OneOnOneScreen } from "@/screens/oneonone/oneonone-screen";
 import { OneOnOneSessionDetailScreen } from "@/screens/oneonone/oneonone-session-detail-screen";
@@ -169,6 +171,8 @@ export default function App() {
                 </Route>
                 <Route path="me" element={<MypageScreen />} />
                 <Route path="me/theme" element={<MypageThemeScreen />} />
+                <Route path="me/stats" element={<MyStatsScreen />} />
+                <Route path="me/training" element={<MyTrainingScreen />} />
                 <Route path="team" element={<Navigate to="/members" replace />} />
                 <Route path="events" element={<EventsScreen />} />
                 <Route path="events/:id" element={<EventDetailScreen />} />
