@@ -520,8 +520,8 @@ export type ImprovementStep = {
 };
 
 export type ImprovementPlan = {
-  /** green=グリーン（70点）を目指す（黄・赤・グレーの人） / ninety=90点以上を目指す（緑で90点未満の人） */
-  goal: "green" | "ninety";
+  /** green=グリーン（70点）を目指す（黄・赤・グレーの人） / ninety=90点以上を目指す（緑で90点未満の人） / hundred=100点を目指す（90点以上で満点でない人） */
+  goal: "green" | "ninety" | "hundred";
   title: string;
   summary: string;
   steps: ImprovementStep[];
@@ -535,13 +535,13 @@ const SELF_HELP: MtlrCategoryKey[] = ["attendance", "oneToOne", "referrals", "ce
  * 方針：①自助努力でできる項目（出席・1to1・リファーラル・CEU）を満点にする → ②そろったらビジター
  *       → ③後援（スポンサー）とサンキューは相手のあることなので、いちばん後回し。
  *       内与が外与より多い人には、外与を増やす方法。1to1・CEUが少ない人には、メンバーへの貢献度が下がることを伝える。
- * 90点以上の人には、アドバイスは不要なので null を返す。
+ * 90点以上の人には、100点（満点）を目指すアドバイス。すでに100点の人には、アドバイスは不要なので null を返す。
  */
 export function buildImprovementPlan(raw: MtlrRaw): ImprovementPlan | null {
-  if (raw.score >= 90) return null;
-  const goal: ImprovementPlan["goal"] = raw.score >= 70 ? "ninety" : "green";
-  const target = goal === "green" ? 70 : 90;
-  const goalLabel = goal === "green" ? "グリーン（70点）" : "90点";
+  if (raw.score >= 100) return null;
+  const goal: ImprovementPlan["goal"] = raw.score >= 90 ? "hundred" : raw.score >= 70 ? "ninety" : "green";
+  const target = goal === "green" ? 70 : goal === "ninety" ? 90 : 100;
+  const goalLabel = goal === "green" ? "グリーン（70点）" : goal === "ninety" ? "90点" : "100点（満点）";
 
   const b = computeMtlr(raw);
   const c = b.categories;
@@ -584,7 +584,7 @@ export function buildImprovementPlan(raw: MtlrRaw): ImprovementPlan | null {
         ? `次は、ビジターに力を入れましょう。あと${more}名のビジターを迎えられれば、${goalLabel}に届きます。`
         : `次は、ビジターに力を入れましょう。ビジターを増やしたうえで、後援（スポンサー）やサンキュー金額も少しずつ積み上げると、${goalLabel}に届きます。`;
     } else {
-      summary += `ここまで来れば、あとは相手のある項目（後援・サンキュー金額）が自然に伸びるのを待ちましょう。`;
+      summary += `ここまで来れば、あとは相手のある項目（後援・サンキュー金額）です。焦らず、積み上げていきましょう。`;
     }
   }
 
@@ -659,19 +659,22 @@ export function buildImprovementPlan(raw: MtlrRaw): ImprovementPlan | null {
   }
 
   // ---- ③ 後援（スポンサー）とサンキューは、いちばん後回し ----
-  if (gain("sponsors") > 0 || gain("tyfcb") > 0) {
-    const parts: string[] = [];
-    if (gain("tyfcb") > 0) parts.push(`サンキュー金額は${Math.round(raw.tyfcb / 10 * 10) / 10}万円で${c.tyfcb.points}点（満点${c.tyfcb.max}点）`);
-    if (gain("sponsors") > 0) parts.push(`後援は${raw.sponsor}名で${c.sponsors.points}点（満点${c.sponsors.max}点）`);
+  if (gain("sponsors") > 0) {
     steps.push({
-      kind: "later", icon: "🌱", title: "後援（スポンサー）とサンキュー金額は、いちばん最後で大丈夫です",
-      body: `いまは、${parts.join("、")}です。この2つは、相手のあることなので、自分の努力だけでは決められません。焦らず、上の項目を順番に進めてください。リファーラルやビジターが増えれば、結果はあとからついてきます。`,
+      kind: "later", icon: "🎓", title: `後援（スポンサー）：あと${gain("sponsors")}点（満点${c.sponsors.max}点）`,
+      body: `いまは後援が${raw.sponsor}名です。後援は、サンキュー金額よりは取り組みやすい項目です。BNIに高い関心を持っている方を、できるだけビジターに招待するよう心がけましょう。ビジターを招待したときは、定例会の前後にコーヒーミーティングをしたり、ほかのメンバーにつないだりして、入会してもらえる可能性を高める努力もしましょう。`,
+    });
+  }
+  if (gain("tyfcb") > 0) {
+    steps.push({
+      kind: "later", icon: "💰", title: `サンキュー金額：あと${gain("tyfcb")}点（満点${c.tyfcb.max}点）`,
+      body: `いまは${Math.round(raw.tyfcb / 10 * 10) / 10}万円（${c.tyfcb.points}点）です。サンキュー金額は、自分の努力がいちばん効きにくい難しい項目で、配点も小さいので、取り組む順番はいちばん最後で大丈夫です。ただし、サンキューは、質の高い外部リファーラルを渡せていないと大きくなりません。紹介する相手の求めていることを知り、成約につながりやすい方をつなぐことを、日ごろから意識して行動しましょう。`,
     });
   }
 
   return {
     goal,
-    title: goal === "green" ? "🌱 グリーン（70点）を目指すアドバイス" : "🎯 90点以上を目指すアドバイス",
+    title: goal === "green" ? "🌱 グリーン（70点）を目指すアドバイス" : goal === "ninety" ? "🎯 90点以上を目指すアドバイス" : "🏆 100点（満点）を目指すアドバイス",
     summary,
     steps,
   };

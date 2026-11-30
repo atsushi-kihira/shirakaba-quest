@@ -60,36 +60,6 @@ export function MtlrMemberAnalysis({ name, points, chapterAvg, advice, monthHref
 
   return (
     <>
-      {/* アドバイス */}
-      {advice && (
-        <div className="card-paper p-5">
-          <h2 className="font-semibold text-base mb-2" style={{ color: "var(--color-ink-800)" }}>💡 このデータから読み取れること</h2>
-          <p className="text-sm mb-4" style={{ color: "var(--color-ink-800)" }}>{advice.summary}</p>
-          <div className="space-y-4">
-            {ADVICE_SECTIONS.map((sec) => {
-              const items = advice.items.filter((i) => i.kind === sec.kind);
-              if (items.length === 0) return null;
-              return (
-                <section key={sec.kind}>
-                  <h3 className="text-sm font-semibold mb-1.5" style={{ color: "var(--color-ink-700)" }}>{sec.title}</h3>
-                  <ul className="space-y-2">
-                    {items.map((it) => (
-                      <li key={it.title} className="rounded-xl px-3 py-2.5 text-sm" style={{ background: "var(--color-paper-100)" }}>
-                        <div className="font-medium" style={{ color: "var(--color-ink-900)" }}>{it.icon} {it.title}</div>
-                        <div className="mt-0.5" style={{ color: "var(--color-ink-700)" }}>{it.body}</div>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              );
-            })}
-          </div>
-          <p className="text-xs mt-4" style={{ color: "var(--color-ink-500)" }}>
-            アドバイスは、レポートの数字から決まったルールで作っています。数字に表れない事情（病気・出張・入会したばかりなど）は反映されていません。
-          </p>
-        </div>
-      )}
-
       {/* 項目ごとの点数 */}
       <div className="card-paper p-5">
         <h2 className="font-semibold text-base mb-3" style={{ color: "var(--color-ink-800)" }}>🧮 {mtlrYmLabel(last.ym)}末の、項目ごとの点数</h2>
@@ -121,6 +91,36 @@ export function MtlrMemberAnalysis({ name, points, chapterAvg, advice, monthHref
           </ol>
           <p className="text-xs mt-4" style={{ color: "var(--color-ink-500)" }}>
             進める順番は、「自分の努力でできるもの → ビジター → 相手のあるもの（後援・サンキュー金額）」です。数字に表れない事情は反映されていません。無理のないペースで、できるところから進めてください。
+          </p>
+        </div>
+      )}
+
+      {/* アドバイス */}
+      {advice && (
+        <div className="card-paper p-5">
+          <h2 className="font-semibold text-base mb-2" style={{ color: "var(--color-ink-800)" }}>💡 このデータから読み取れること</h2>
+          <p className="text-sm mb-4" style={{ color: "var(--color-ink-800)" }}>{advice.summary}</p>
+          <div className="space-y-4">
+            {ADVICE_SECTIONS.map((sec) => {
+              const items = advice.items.filter((i) => i.kind === sec.kind);
+              if (items.length === 0) return null;
+              return (
+                <section key={sec.kind}>
+                  <h3 className="text-sm font-semibold mb-1.5" style={{ color: "var(--color-ink-700)" }}>{sec.title}</h3>
+                  <ul className="space-y-2">
+                    {items.map((it) => (
+                      <li key={it.title} className="rounded-xl px-3 py-2.5 text-sm" style={{ background: "var(--color-paper-100)" }}>
+                        <div className="font-medium" style={{ color: "var(--color-ink-900)" }}>{it.icon} {it.title}</div>
+                        <div className="mt-0.5" style={{ color: "var(--color-ink-700)" }}>{it.body}</div>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              );
+            })}
+          </div>
+          <p className="text-xs mt-4" style={{ color: "var(--color-ink-500)" }}>
+            アドバイスは、レポートの数字から決まったルールで作っています。数字に表れない事情（病気・出張・入会したばかりなど）は反映されていません。
           </p>
         </div>
       )}
