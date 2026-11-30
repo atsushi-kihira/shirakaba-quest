@@ -4,7 +4,7 @@
 // =============================================================
 import { Link } from "react-router-dom";
 import {
-  MTLR_CATEGORY_LABEL, MTLR_CATEGORY_ORDER, MTLR_COLUMNS, MTLR_HEADERS, computeMtlr, mtlrYmLabel,
+  MTLR_CATEGORY_LABEL, MTLR_CATEGORY_ORDER, MTLR_COLUMNS, MTLR_HEADERS, buildImprovementPlan, computeMtlr, mtlrYmLabel,
   type AdviceItem, type MemberAdvice, type MtlrCategoryKey, type MtlrColor, type MtlrRaw,
 } from "@shared/mtlr";
 import { ChartCard, TrendChart } from "./_stats-charts";
@@ -42,6 +42,7 @@ type Props = {
 export function MtlrMemberAnalysis({ name, points, chapterAvg, advice, monthHref }: Props) {
   const last = points[points.length - 1];
   const b = computeMtlr(last.raw);
+  const plan = buildImprovementPlan(last.raw);
   const labels = points.map((h) => ymShort(h.ym));
   const raws = points.map((h) => h.raw);
   const breakdowns = raws.map(computeMtlr);
@@ -104,6 +105,25 @@ export function MtlrMemberAnalysis({ name, points, chapterAvg, advice, monthHref
           })}
         </div>
       </div>
+
+      {/* グリーン・90点を目指すアドバイス（黄色以下の人はグリーンへ、緑でも90点未満の人は90点以上へ） */}
+      {plan && (
+        <div className="card-paper p-5">
+          <h2 className="font-semibold text-base mb-2" style={{ color: "var(--color-ink-800)" }}>{plan.title}</h2>
+          <p className="text-sm mb-4 leading-relaxed" style={{ color: "var(--color-ink-800)" }}>{plan.summary}</p>
+          <ol className="space-y-2">
+            {plan.steps.map((st) => (
+              <li key={st.title} className="rounded-xl px-3 py-2.5 text-sm" style={{ background: "var(--color-paper-100)", border: "1px solid var(--color-paper-300)" }}>
+                <div className="font-medium" style={{ color: "var(--color-ink-900)" }}>{st.icon} {st.title}</div>
+                <div className="mt-0.5 leading-relaxed" style={{ color: "var(--color-ink-700)" }}>{st.body}</div>
+              </li>
+            ))}
+          </ol>
+          <p className="text-xs mt-4" style={{ color: "var(--color-ink-500)" }}>
+            進める順番は、「自分の努力でできるもの → ビジター → 相手のあるもの（後援・サンキュー金額）」です。数字に表れない事情は反映されていません。無理のないペースで、できるところから進めてください。
+          </p>
+        </div>
+      )}
 
       {/* グラフ */}
       <div>

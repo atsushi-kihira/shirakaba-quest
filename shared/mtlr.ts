@@ -510,6 +510,173 @@ export function buildMemberAdvice(history: MtlrHistoryPoint[], chapter?: Chapter
   return { summary, items };
 }
 
+// ---------------- グリーン化・90点を目指すアドバイス ----------------
+
+export type ImprovementStep = {
+  kind: "self" | "contribution" | "visitor" | "balance" | "later";
+  icon: string;
+  title: string;
+  body: string;
+};
+
+export type ImprovementPlan = {
+  /** green=グリーン（70点）を目指す（黄・赤・グレーの人） / ninety=90点以上を目指す（緑で90点未満の人） */
+  goal: "green" | "ninety";
+  title: string;
+  summary: string;
+  steps: ImprovementStep[];
+};
+
+/** 自分の努力でやれる項目（相手のいない項目）。この順番で取り組んでもらう */
+const SELF_HELP: MtlrCategoryKey[] = ["attendance", "oneToOne", "referrals", "ceu"];
+
+/**
+ * 黄色以下の人には「グリーン（70点）」へ、緑でも90点未満の人には「90点以上」へ向けた、状況に合わせたアドバイス。
+ * 方針：①自助努力でできる項目（出席・1to1・リファーラル・CEU）を満点にする → ②そろったらビジター
+ *       → ③後援（スポンサー）とサンキューは相手のあることなので、いちばん後回し。
+ *       内与が外与より多い人には、外与を増やす方法。1to1・CEUが少ない人には、メンバーへの貢献度が下がることを伝える。
+ * 90点以上の人には、アドバイスは不要なので null を返す。
+ */
+export function buildImprovementPlan(raw: MtlrRaw): ImprovementPlan | null {
+  if (raw.score >= 90) return null;
+  const goal: ImprovementPlan["goal"] = raw.score >= 70 ? "ninety" : "green";
+  const target = goal === "green" ? 70 : 90;
+  const goalLabel = goal === "green" ? "グリーン（70点）" : "90点";
+
+  const b = computeMtlr(raw);
+  const c = b.categories;
+  const m = Math.max(b.meetings, 1);
+  const gain = (k: MtlrCategoryKey): number => c[k].max - c[k].points;
+  const top = (k: MtlrCategoryKey): Step => LADDERS[k][0];
+
+  // 満点までに必要な数
+  const topNeed = {
+    attendance: needCount(top("attendance"), b.meetings, 100), // 出席した回数
+    oneToOne: needCount(top("oneToOne"), m, 4),
+    referrals: needCount(top("referrals"), m, 4),
+    ceu: needCount(top("ceu"), m, 4),
+    visitors: needCount(top("visitors"), 1, 1),
+  };
+
+  const selfGain = SELF_HELP.reduce((s, k) => s + gain(k), 0);
+  const selfDone = selfGain === 0;
+  const afterSelf = raw.score + selfGain;
+  const afterVisitor = afterSelf + gain("visitors");
+
+  // ---- 全体の見通し ----
+  let summary = `いまのスコアは${raw.score}点です。${goalLabel}まで、あと${target - raw.score}点です。`;
+  if (!selfDone) {
+    summary += `自分の努力でできる項目（出席・1to1・リファーラル・CEU）を満点にすると、あと${selfGain}点伸ばせます。`;
+    if (afterSelf >= target) summary += `これだけで${goalLabel}に届きます。まずは、ここから始めましょう。`;
+    else if (afterVisitor >= target) summary += `そのうえで、ビジターを増やすと${goalLabel}に届きます。順番に進めましょう。`;
+    else summary += `そのうえで、ビジターを増やし、後援（スポンサー）やサンキュー金額も少しずつ積み上げていくと、${goalLabel}に届きます。`;
+  } else {
+    summary += `自分の努力でできる項目（出席・1to1・リファーラル・CEU）は、すでに満点です。すばらしいです。`;
+    if (gain("visitors") > 0) {
+      // 目標に届くまでに、あと何名のビジターが必要か（届かないときは、ビジターを満点にしても足りない）
+      const need = target - raw.score;
+      let more = 0;
+      for (let v = raw.visitors + 1; v <= topNeed.visitors; v++) {
+        const pts = LADDERS.visitors.find((st) => v >= st.at)?.points ?? 0;
+        if (pts - c.visitors.points >= need) { more = v - raw.visitors; break; }
+      }
+      summary += more > 0
+        ? `次は、ビジターに力を入れましょう。あと${more}名のビジターを迎えられれば、${goalLabel}に届きます。`
+        : `次は、ビジターに力を入れましょう。ビジターを増やしたうえで、後援（スポンサー）やサンキュー金額も少しずつ積み上げると、${goalLabel}に届きます。`;
+    } else {
+      summary += `ここまで来れば、あとは相手のある項目（後援・サンキュー金額）が自然に伸びるのを待ちましょう。`;
+    }
+  }
+
+  const steps: ImprovementStep[] = [];
+
+  // ---- ① 自助努力でやれる範囲を満点に ----
+  if (gain("attendance") > 0) {
+    const allowed = Math.max(0, b.meetings - topNeed.attendance);
+    steps.push({
+      kind: "self", icon: "🗓️", title: `出席：あと${gain("attendance")}点（満点${c.attendance.max}点）`,
+      body: `定例会${b.meetings}回のうち、欠席は${raw.absent}回（出席率${b.attendanceRate}%）です。出席率96%以上で満点なので、欠席は${allowed}回までです。これからの定例会は、できるだけ出席しましょう。どうしても出られないときは、代理出席を立てれば、欠席にならずにすみます。`,
+    });
+  }
+  if (gain("oneToOne") > 0) {
+    const gap = Math.max(0, topNeed.oneToOne - raw.oneToOne);
+    steps.push({
+      kind: "self", icon: "☕", title: `1to1：あと${gain("oneToOne")}点（満点${c.oneToOne.max}点）`,
+      body: `週1回のペース（6か月で${topNeed.oneToOne}回）で満点です。いまは${raw.oneToOne}回（${c.oneToOne.points}点）なので、あと${gap}回です。1か月あたり、あと${Math.max(1, Math.ceil(gap / 6))}回ほど増やすのが目安です。まだ1to1をしていないメンバーから、声をかけてみましょう。`,
+    });
+  }
+  if (gain("referrals") > 0) {
+    const given = raw.refInGiven + raw.refOutGiven;
+    const gap = Math.max(0, topNeed.referrals - given);
+    steps.push({
+      kind: "self", icon: "🤝", title: `リファーラル：あと${gain("referrals")}点（満点${c.referrals.max}点）`,
+      body: `渡したリファーラルが、週1.25件のペース（6か月で${topNeed.referrals}件）で満点です。いまは${given}件（内与${raw.refInGiven}件・外与${raw.refOutGiven}件）で${c.referrals.points}点なので、あと${gap}件です。1to1でメンバーの事業や「困っていること」を聞いておくと、リファーラルが渡しやすくなります。`,
+    });
+  }
+  if (gain("ceu") > 0) {
+    const gap = Math.max(0, topNeed.ceu - raw.ceu);
+    steps.push({
+      kind: "self", icon: "📚", title: `CEU（学びの単位）：あと${gain("ceu")}点（満点${c.ceu.max}点）`,
+      body: `CEUが、週0.5を超えるペース（6か月で${topNeed.ceu}以上）で満点です。いまは${raw.ceu}（${c.ceu.points}点）なので、あと${gap}です。BNIのトレーニングなど、学びの機会に参加して、増やしていきましょう。`,
+    });
+  }
+
+  // ---- 1to1・CEUが少ないと、メンバーへの貢献度が下がる ----
+  const lowContribution: string[] = [];
+  if (gain("oneToOne") > 0) lowContribution.push("1to1");
+  if (gain("ceu") > 0) lowContribution.push("CEU");
+  if (lowContribution.length > 0) {
+    const names = lowContribution.join("と");
+    const why: string[] = [];
+    if (gain("oneToOne") > 0) why.push("1to1は、メンバーの事業を知り、リファーラルにつなげる大切な時間です");
+    if (gain("ceu") > 0) why.push("CEUは、学んだことをチャプターに還元するための土台です");
+    steps.push({
+      kind: "contribution", icon: "💛", title: `${names}は、メンバーへの貢献でもあります`,
+      body: `${names}が少ないと、点数が伸びないだけでなく、チャプターのメンバーへの貢献度も下がってしまいます。${why.join("。")}。自分の点数のためだけでなく、メンバーの役に立つために、ぜひ増やしていきましょう。`,
+    });
+  }
+
+  // ---- ② 自助努力がそろったら、ビジター ----
+  if (gain("visitors") > 0) {
+    const gap = Math.max(0, topNeed.visitors - raw.visitors);
+    steps.push(selfDone
+      ? {
+        kind: "visitor", icon: "🌟", title: `次はビジター：あと${gain("visitors")}点（満点${c.visitors.max}点）`,
+        body: `ビジターは、6か月で${topNeed.visitors}名で満点です（配点がいちばん大きい項目です）。いまは${raw.visitors}名（${c.visitors.points}点）なので、あと${gap}名です。友人・取引先・お客様など、身近な方に、チャプターの見学をお誘いしてみましょう。`,
+      }
+      : {
+        kind: "visitor", icon: "🌟", title: "ビジターは、そのあとで大丈夫です",
+        body: `ビジター（最大${c.visitors.max}点）は、いちばん配点が大きい項目ですが、すぐに増やすのは難しいものです。まずは上の「自分の努力でできる項目」をそろえてから、次のステップとして取り組みましょう。`,
+      });
+  }
+
+  // ---- 内与が外与より多い人へ ----
+  if (raw.refInGiven > raw.refOutGiven) {
+    steps.push({
+      kind: "balance", icon: "🌏", title: "外へのリファーラル（外与）を増やしましょう",
+      body: `内与が${raw.refInGiven}件、外与が${raw.refOutGiven}件で、チャプター内へのリファーラルのほうが多くなっています。サンキュー金額は、チャプター外の方へのリファーラルから大きくなりやすいので、外与が少ないままだと、サンキューが少額になりがちです。外与を増やすために、(1) メンバーとの1to1をもっと増やして、メンバーを通じて人脈を広げること、(2) トレーニングに参加して、オープンネットワーキングの場を活用し、チャプター外の人脈を増やすこと、の2つに力を入れましょう。`,
+    });
+  }
+
+  // ---- ③ 後援（スポンサー）とサンキューは、いちばん後回し ----
+  if (gain("sponsors") > 0 || gain("tyfcb") > 0) {
+    const parts: string[] = [];
+    if (gain("tyfcb") > 0) parts.push(`サンキュー金額は${Math.round(raw.tyfcb / 10 * 10) / 10}万円で${c.tyfcb.points}点（満点${c.tyfcb.max}点）`);
+    if (gain("sponsors") > 0) parts.push(`後援は${raw.sponsor}名で${c.sponsors.points}点（満点${c.sponsors.max}点）`);
+    steps.push({
+      kind: "later", icon: "🌱", title: "後援（スポンサー）とサンキュー金額は、いちばん最後で大丈夫です",
+      body: `いまは、${parts.join("、")}です。この2つは、相手のあることなので、自分の努力だけでは決められません。焦らず、上の項目を順番に進めてください。リファーラルやビジターが増えれば、結果はあとからついてきます。`,
+    });
+  }
+
+  return {
+    goal,
+    title: goal === "green" ? "🌱 グリーン（70点）を目指すアドバイス" : "🎯 90点以上を目指すアドバイス",
+    summary,
+    steps,
+  };
+}
+
 // ---------------- チャプター全体の集計 ----------------
 
 export type ChapterCategorySummary = {
