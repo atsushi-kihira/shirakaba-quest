@@ -7,7 +7,7 @@ import { AlertTriangle, CheckCircle2, FileUp, Loader2 } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { extractPdfLines } from "@/lib/mtlr-pdf";
 import { mtlrDisplayName, mtlrYmLabel, mtlrYmOf } from "@shared/mtlr";
-import { COUNTED_KEYS, countTaken, parseTrainingLines, type ParsedTraining } from "@shared/training";
+import { COUNTED_KEYS, countTaken, footerMatches, parseTrainingLines, type ParsedTraining } from "@shared/training";
 import { fmtImportedAt } from "./_stats-shared";
 import { TRAINING_QUERY_KEY } from "./_training-shared";
 
@@ -97,7 +97,8 @@ export function TrainingImportPanel({ onImported }: { onImported: (ym: string) =
   const countMismatch = rows.filter((r) => r.printedCount !== null && countTaken(r.cells) !== r.printedCount);
   const total = rows.reduce((s, r) => s + countTaken(r.cells), 0);
   const footer = parsed?.footer ?? null;
-  const footerOk = footer ? footer.headcount === rows.length && footer.total === total : null;
+  const footerCheck = footerMatches(rows.map((r) => r.cells), footer);
+  const footerOk = footerCheck ? footerCheck.ok : null;
   const unmatched = (preview.data?.people ?? []).filter((p) => p.via === "none");
 
   const importMutation = useMutation({
@@ -199,7 +200,7 @@ export function TrainingImportPanel({ onImported }: { onImported: (ym: string) =
           {footer && (
             <p className="text-sm" style={{ color: footerOk ? "var(--color-success-dk)" : "var(--color-brand-dk)" }}>
               {footerOk
-                ? `✅ レポートの末尾の合計（${footer.headcount}人・受講件数${footer.total}件・受講率${footer.rate}%）とも一致しました。`
+                ? `✅ レポートの末尾の合計（${footer.headcount}人・受講件数${footer.total}件・受講率${footer.rate}%）とも一致しました。${footerCheck?.includesLast ? "（この月のレポートは、最後の列「その他」の受講も合計に含めて数えています）" : ""}`
                 : `⚠️ レポートの末尾の合計（${footer.headcount}人・受講件数${footer.total}件）と、読み取った数（${rows.length}人・${total}件）が違います。`}
             </p>
           )}

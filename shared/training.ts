@@ -220,8 +220,11 @@ const CELL_RE = /^(?:受講済|未受講|\d{2,4}[/.-]\d{1,2}[/.-]\d{1,2})$/;
 const HEADER_WORDS = new Set([
   "メンバー名", "受講済数", "MSP", "MSアドオン", "アクセラレータ", "ネットワーキング", "チャプター", "チームリーダーズ",
   "BNIベーシック", "キースキルズ", "1to1", "ウィークリー", "リファーラル", "アンバサダー", "モジュール1", "モジュール2",
-  "メンバーズフォーラム", "メンバーズフォー", "ラム",
+  "メンバーズフォーラム", "メンバーズフォー", "ラム", "その他", "メイン", "キースキルズメイン", "キースキルズリ", "ファーラル",
 ]);
+
+/** 見出しの終わりに出てくる言葉（これより後ろが、1人目の名前） */
+const HEADER_TAIL_RE = /(?:ラム|その他|ウィークリー|リファーラル|ファーラル)$/;
 
 function isoFromParts(y: string, m: string, d: string): string {
   const year = y.length === 2 ? 2000 + Number(y) : Number(y);
@@ -241,7 +244,8 @@ function toCell(token: string): string {
  * （PDFの文字の取り出しでは、2人分が1行につながったり、1人の行がページをまたいだりするため）
  */
 export function parseTrainingLines(lines: string[]): ParsedTraining {
-  const text = lines.join("\n").normalize("NFKC");
+  // 2026年6月末のレポートのように、数字（0〜9）が特殊な文字コード（U+3FB2〜）で入っているPDFがあるので、ふつうの数字に直す
+  const text = lines.join("\n").normalize("NFKC").replace(/[\u3fb2-\u3fbb]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x3fb2 + 48));
 
   const period = text.match(/(\d{2,4})\/(\d{1,2})\/(\d{1,2})\s*[〜~～－-]\s*(\d{2,4})\/(\d{1,2})\/(\d{1,2})/);
   const periodFrom = period ? isoFromParts(period[1], period[2], period[3]) : null;
@@ -260,9 +264,9 @@ export function parseTrainingLines(lines: string[]): ParsedTraining {
     const isCount = /^\d{1,2}$/.test(tokens[i]);
     if (isCount && i + N < tokens.length + 0 && tokens.slice(i + 1, i + 1 + N).length === N && tokens.slice(i + 1, i + 1 + N).every((t) => CELL_RE.test(t))) {
       let seg = tokens.slice(segStart, i);
-      // 見出し（「…メンバーズフォーラム」で終わる）より前は、名前ではない
+      // 見出し（最後の列が「メンバーズフォーラム」または「その他」。2行目に「ウィークリー／リファーラル」が来ることもある）より前は、名前ではない
       let cut = -1;
-      seg.forEach((t, idx) => { if (/ラム$/.test(t)) cut = idx; });
+      seg.forEach((t, idx) => { if (HEADER_TAIL_RE.test(t)) cut = idx; });
       if (cut >= 0) seg = seg.slice(cut + 1);
       const name = seg.filter((t) => !HEADER_WORDS.has(t)).join(" ").trim();
       const cellTokens = tokens.slice(i + 1, i + 1 + N);
@@ -283,6 +287,21 @@ export function parseTrainingLines(lines: string[]): ParsedTraining {
 }
 
 // ---------------- 集計 ----------------
+
+/**
+ * レポート末尾の「人数・受講件数合計」と、読み取った中身が合っているか。
+ * 2026年5月末までのレポートは最後の列（その他）も件数に含め、10月末のレポートは含めない（フォーラムは数えない）ので、
+ * どちらの数え方でも合っていればよしとする。
+ */
+export function footerMatches(rows: TrainingCells[], footer: { headcount: number; total: number } | null): { ok: boolean; includesLast: boolean } | null {
+  if (!footer) return null;
+  const base = rows.reduce((s, c) => s + countTaken(c), 0);
+  const withLast = rows.reduce((s, c) => s + countTaken(c) + (isTaken(c.forum) ? 1 : 0), 0);
+  const headOk = footer.headcount === rows.length;
+  if (headOk && footer.total === base) return { ok: true, includesLast: false };
+  if (headOk && footer.total === withLast) return { ok: true, includesLast: true };
+  return { ok: false, includesLast: false };
+}
 
 export type RateSummary = { people: number; taken: number; possible: number; rate: number };
 

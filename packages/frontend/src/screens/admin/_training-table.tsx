@@ -5,7 +5,7 @@
 import { useMemo, useState } from "react";
 import { CheckCircle2, AlertTriangle } from "lucide-react";
 import {
-  COUNTED_KEYS, JOURNEY_KEYS, TRAINING_DEFS, TRAINING_GROUP_LABEL, countTaken, perTrainingRate, summarizeRate,
+  COUNTED_KEYS, JOURNEY_KEYS, TRAINING_DEFS, TRAINING_GROUP_LABEL, countTaken, footerMatches, perTrainingRate, summarizeRate,
   type CellStatus, type TrainingDef, type TrainingGroup,
 } from "@shared/training";
 import { fmtJpDate } from "./_stats-shared";
@@ -48,7 +48,8 @@ export function TrainingSummary({ report }: { report: TrainingReportData }) {
   const all = summarizeRate(cells, COUNTED_KEYS);
   const journey = summarizeRate(cells, JOURNEY_KEYS);
   const printed = report.printed;
-  const matches = printed ? printed.headcount === all.people && printed.total === all.taken : null;
+  const check = footerMatches(report.rows.map((r) => r.cells), printed);
+  const matches = check ? check.ok : null;
 
   const cards: { label: string; value: string; note: string }[] = [
     { label: "人数", value: `${all.people}人`, note: "" },
@@ -71,7 +72,7 @@ export function TrainingSummary({ report }: { report: TrainingReportData }) {
         <p className="text-xs flex items-center gap-1.5" style={{ color: matches ? "var(--color-success-dk)" : "var(--color-brand-dk)" }}>
           {matches ? <CheckCircle2 size={13} /> : <AlertTriangle size={13} />}
           {matches
-            ? `レポートの末尾の合計（${printed.headcount}人・${printed.total}件・${printed.rate}%）と一致しています。`
+            ? `レポートの末尾の合計（${printed.headcount}人・${printed.total}件・${printed.rate}%）と一致しています。${check?.includesLast ? "（この月のレポートは、最後の列「その他」の受講も合計に含めて数えています）" : ""}`
             : `レポートの末尾の合計（${printed.headcount}人・${printed.total}件）と、読み取った数（${all.people}人・${all.taken}件）が違います。取り込みを確認してください。`}
         </p>
       )}
