@@ -8,7 +8,7 @@
 // ・週あたりの数 ＝ その人の件数 ÷ その人の定例会の回数（出＋欠＋遅＋医＋代）。在籍が半年に満たない人は、
 //   その人の定例会の回数が少ないので、自動的にその分で割ることになる
 // ・出席率 ＝ （定例会の回数 − 欠席）÷ 定例会の回数（遅刻・医療・代理は出席に数える）
-// ・総合点 ＝ 出席10 ＋ ビジター25 ＋ サンキュー5 ＋ 1to1 20 ＋ リファーラル25 ＋ CEU10 ＋ スポンサー5 ＝ 100点満点
+// ・総合点 ＝ 出席10 ＋ ビジター25 ＋ サンキュー5 ＋ 1to1 20 ＋ リファーラル25 ＋ CEU10 ＋ 後援5 ＝ 100点満点
 // =============================================================
 
 export type MtlrColor = "green" | "yellow" | "red" | "gray";
@@ -20,8 +20,8 @@ export type MtlrRaw = {
   late: number;            // 遅（遅刻）
   medical: number;         // 医（医療休暇）
   substitute: number;      // 代（代理出席）
-  refInGiven: number;      // 内与（チャプター内へ渡したリファーラル）
-  refOutGiven: number;     // 外与（チャプター外へ渡したリファーラル）
+  refInGiven: number;      // 内与（自分がチャプター内のメンバーのお客様になること）
+  refOutGiven: number;     // 外与（チャプター外の知人や企業をメンバーに紹介すること。新規顧客の獲得につながりやすい）
   refOutRate: number;      // 外与率（%）
   refInReceived: number;   // 内受（チャプター内からもらったリファーラル）
   refOutReceived: number;  // 外受（チャプター外からもらったリファーラル）
@@ -30,7 +30,7 @@ export type MtlrRaw = {
   tyfcb: number;           // 千円（サンキュー金額。単位は千円）
   ceu: number;             // CEU
   recommend: number;       // 推薦
-  sponsor: number;         // 後援（スポンサー）
+  sponsor: number;         // 後援
   score: number;           // スコア（レポートに印刷されている総合点）
 };
 
@@ -113,7 +113,7 @@ const LADDERS: Record<MtlrCategoryKey, Step[]> = {
     { at: 0, strict: true, points: 5, color: "yellow" },
     { at: 0, points: 0, color: "red" },
   ],
-  // スポンサー数（6か月）
+  // 後援の人数（6か月）
   sponsors: [
     { at: 1, points: 5, color: "green" },
     { at: 0, points: 0, color: "red" },
@@ -135,7 +135,7 @@ export const MTLR_CATEGORY_LABEL: Record<MtlrCategoryKey, string> = {
   oneToOne: "1to1",
   referrals: "リファーラル",
   ceu: "CEU",
-  sponsors: "スポンサー",
+  sponsors: "後援",
 };
 
 export const MTLR_CATEGORY_ORDER: MtlrCategoryKey[] = ["attendance", "visitors", "tyfcb", "oneToOne", "referrals", "ceu", "sponsors"];
@@ -427,7 +427,7 @@ export function buildMemberAdvice(history: MtlrHistoryPoint[], chapter?: Chapter
   }
   const given = latest.raw.refInGiven + latest.raw.refOutGiven;
   if (given >= 10 && latest.raw.refOutRate >= 85) {
-    items.push({ kind: "good", icon: "🌐", title: "チャプターの外へのリファーラルが多い", body: `渡したリファーラルの${latest.raw.refOutRate}%が、チャプターの外のお客様です。外とのつながりが強みです。` });
+    items.push({ kind: "good", icon: "🌐", title: "外与（チャプター外のお客様のご紹介）が多い", body: `渡したリファーラルの${latest.raw.refOutRate}%が、チャプター外の知人や企業をメンバーに紹介した外与です。メンバーの新しいお客様につながりやすく、BNIで特に大切にされている行動です。メンバーへの貢献度が高いです。` });
   }
 
   // ---- 次の一歩 ----
@@ -498,7 +498,7 @@ export function buildMemberAdvice(history: MtlrHistoryPoint[], chapter?: Chapter
     items.push({ kind: "watch", icon: "🚪", title: "ビジターが3回続けて0名です", body: "ビジターは満点が25点と、いちばん配点が大きい項目です。まず1名の招待から始めてみましょう。" });
   }
   if (given >= 10 && latest.raw.refOutRate < 40) {
-    items.push({ kind: "info", icon: "🏢", title: "リファーラルはメンバー同士が中心です", body: `渡したリファーラルの${latest.raw.refOutRate}%がチャプターの外です。外のお客様のご紹介も意識すると、広がりが出ます。` });
+    items.push({ kind: "info", icon: "🏢", title: "内与が中心です。外与も増やしましょう", body: `渡したリファーラルのうち、外与（チャプター外の知人や企業をメンバーに紹介したもの）は${latest.raw.refOutRate}%です。内与は、自分がメンバーのお客様になることで、メンバーのサービスを深く知る大切な行動です。ただ、内与が多いとサンキュー金額は少額になりがちです。チャプター外のお客様のご紹介（外与）を意識すると、メンバーへの貢献度が高まります。` });
   }
 
   // ---- 見方のメモ ----
@@ -533,7 +533,7 @@ const SELF_HELP: MtlrCategoryKey[] = ["attendance", "oneToOne", "referrals", "ce
 /**
  * 黄色以下の人には「グリーン（70点）」へ、緑でも90点未満の人には「90点以上」へ向けた、状況に合わせたアドバイス。
  * 方針：①自助努力でできる項目（出席・1to1・リファーラル・CEU）を満点にする → ②そろったらビジター
- *       → ③後援（スポンサー）とサンキューは相手のあることなので、いちばん後回し。
+ *       → ③後援とサンキューは相手のあることなので、いちばん後回し。
  *       内与が外与より多い人には、外与を増やす方法。1to1・CEUが少ない人には、メンバーへの貢献度が下がることを伝える。
  * 90点以上の人には、100点（満点）を目指すアドバイス。すでに100点の人には、アドバイスは不要なので null を返す。
  */
@@ -569,7 +569,7 @@ export function buildImprovementPlan(raw: MtlrRaw): ImprovementPlan | null {
     summary += `自分の努力でできる項目（出席・1to1・リファーラル・CEU）を満点にすると、あと${selfGain}点伸ばせます。`;
     if (afterSelf >= target) summary += `これだけで${goalLabel}に届きます。まずは、ここから始めましょう。`;
     else if (afterVisitor >= target) summary += `そのうえで、ビジターを増やすと${goalLabel}に届きます。順番に進めましょう。`;
-    else summary += `そのうえで、ビジターを増やし、後援（スポンサー）やサンキュー金額も少しずつ積み上げていくと、${goalLabel}に届きます。`;
+    else summary += `そのうえで、ビジターを増やし、後援やサンキュー金額も少しずつ積み上げていくと、${goalLabel}に届きます。`;
   } else {
     summary += `自分の努力でできる項目（出席・1to1・リファーラル・CEU）は、すでに満点です。すばらしいです。`;
     if (gain("visitors") > 0) {
@@ -582,7 +582,7 @@ export function buildImprovementPlan(raw: MtlrRaw): ImprovementPlan | null {
       }
       summary += more > 0
         ? `次は、ビジターに力を入れましょう。あと${more}名のビジターを迎えられれば、${goalLabel}に届きます。`
-        : `次は、ビジターに力を入れましょう。ビジターを増やしたうえで、後援（スポンサー）やサンキュー金額も少しずつ積み上げると、${goalLabel}に届きます。`;
+        : `次は、ビジターに力を入れましょう。ビジターを増やしたうえで、後援やサンキュー金額も少しずつ積み上げると、${goalLabel}に届きます。`;
     } else {
       summary += `ここまで来れば、あとは相手のある項目（後援・サンキュー金額）です。焦らず、積み上げていきましょう。`;
     }
@@ -639,36 +639,32 @@ export function buildImprovementPlan(raw: MtlrRaw): ImprovementPlan | null {
   // ---- ② 自助努力がそろったら、ビジター ----
   if (gain("visitors") > 0) {
     const gap = Math.max(0, topNeed.visitors - raw.visitors);
-    steps.push(selfDone
-      ? {
-        kind: "visitor", icon: "🌟", title: `次はビジター：あと${gain("visitors")}点（満点${c.visitors.max}点）`,
-        body: `ビジターは、6か月で${topNeed.visitors}名で満点です（配点がいちばん大きい項目です）。いまは${raw.visitors}名（${c.visitors.points}点）なので、あと${gap}名です。友人・取引先・お客様など、身近な方に、チャプターの見学をお誘いしてみましょう。`,
-      }
-      : {
-        kind: "visitor", icon: "🌟", title: "ビジターは、そのあとで大丈夫です",
-        body: `ビジター（最大${c.visitors.max}点）は、いちばん配点が大きい項目ですが、すぐに増やすのは難しいものです。まずは上の「自分の努力でできる項目」をそろえてから、次のステップとして取り組みましょう。`,
-      });
+    // ビジター招待は、チャプターへの大切な貢献。自助努力の項目の次に、早めに取り組んでほしい（ハードルは下げて伝える）
+    steps.push({
+      kind: "visitor", icon: "🌟", title: `次にビジター招待をがんばりましょう：あと${gain("visitors")}点（満点${c.visitors.max}点）`,
+      body: `ビジターを招待することは、チャプターが元気に成長するための大切な貢献で、配点がいちばん大きい項目です（6か月で${topNeed.visitors}名で満点）。いまは${raw.visitors}名（${c.visitors.points}点）なので、あと${gap}名です。1名ご招待できるごとに、5点ずつ上がります。友人・取引先・お客様など、身近な方に「一度、見学に来てみませんか？」と声をかけるところから、気軽に始めてみましょう。${selfDone ? "" : "上の項目と並行して、少しずつ進めていけば大丈夫です。"}`,
+    });
   }
 
   // ---- 内与が外与より多い人へ ----
   if (raw.refInGiven > raw.refOutGiven) {
     steps.push({
-      kind: "balance", icon: "🌏", title: "外へのリファーラル（外与）を増やしましょう",
-      body: `内与が${raw.refInGiven}件、外与が${raw.refOutGiven}件で、チャプター内へのリファーラルのほうが多くなっています。サンキュー金額は、チャプター外の方へのリファーラルから大きくなりやすいので、外与が少ないままだと、サンキューが少額になりがちです。外与を増やすために、(1) メンバーとの1to1をもっと増やして、メンバーを通じて人脈を広げること、(2) トレーニングに参加して、オープンネットワーキングの場を活用し、チャプター外の人脈を増やすこと、の2つに力を入れましょう。`,
+      kind: "balance", icon: "🌏", title: "外与（チャプター外のお客様のご紹介）を増やしましょう",
+      body: `内与が${raw.refInGiven}件、外与が${raw.refOutGiven}件で、内与のほうが多くなっています。内与は、自分がメンバーのお客様になることです。メンバーのサービスを深く知ることができる大切な行動ですが、自分がお客様になる機会が多くなるぶん、サンキュー金額は少額になりがちです。一方、外与は、チャプター外の知人や企業をメンバーに紹介することです。メンバーの新しいお客様の獲得につながりやすく、BNIで特に大切にされています。外与を増やすと、メンバーへの貢献度が高まります。外与を増やすために、(1) メンバーとの1to1をもっと増やして、「どんなお客様を探しているか」を聞き、思い当たる知人や企業を紹介すること、(2) トレーニングに参加して、オープンネットワーキングの場を活用し、チャプター外の人脈を増やすこと、の2つに力を入れましょう。`,
     });
   }
 
-  // ---- ③ 後援（スポンサー）とサンキューは、いちばん後回し ----
+  // ---- ③ 後援とサンキューは、いちばん後回し ----
   if (gain("sponsors") > 0) {
     steps.push({
-      kind: "later", icon: "🎓", title: `後援（スポンサー）：あと${gain("sponsors")}点（満点${c.sponsors.max}点）`,
+      kind: "later", icon: "🎓", title: `後援：あと${gain("sponsors")}点（満点${c.sponsors.max}点）`,
       body: `いまは後援が${raw.sponsor}名です。後援は、サンキュー金額よりは取り組みやすい項目です。BNIに高い関心を持っている方を、できるだけビジターに招待するよう心がけましょう。ビジターを招待したときは、定例会の前後にコーヒーミーティングをしたり、ほかのメンバーにつないだりして、入会してもらえる可能性を高める努力もしましょう。`,
     });
   }
   if (gain("tyfcb") > 0) {
     steps.push({
       kind: "later", icon: "💰", title: `サンキュー金額：あと${gain("tyfcb")}点（満点${c.tyfcb.max}点）`,
-      body: `いまは${Math.round(raw.tyfcb / 10 * 10) / 10}万円（${c.tyfcb.points}点）です。サンキュー金額は、自分の努力がいちばん効きにくい難しい項目で、配点も小さいので、取り組む順番はいちばん最後で大丈夫です。ただし、サンキューは、質の高い外部リファーラルを渡せていないと大きくなりません。紹介する相手の求めていることを知り、成約につながりやすい方をつなぐことを、日ごろから意識して行動しましょう。`,
+      body: `いまは${Math.round(raw.tyfcb / 10 * 10) / 10}万円（${c.tyfcb.points}点）です。サンキュー金額は、自分の努力がいちばん効きにくい難しい項目で、配点も小さいので、取り組む順番はいちばん最後で大丈夫です。ただし、サンキューは、質の高い外与（チャプター外の知人や企業をメンバーに紹介すること）ができていないと大きくなりません。紹介する相手の求めていることを知り、成約につながりやすい方をつなぐことを、日ごろから意識して行動しましょう。`,
     });
   }
 

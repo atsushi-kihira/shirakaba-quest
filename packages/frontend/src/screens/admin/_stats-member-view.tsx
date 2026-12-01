@@ -150,11 +150,11 @@ export function MtlrMemberAnalysis({ name, points, chapterAvg, advice, monthHref
             <TrendChart labels={labels} kind="bar" series={[{ name: "サンキュー金額（万円）", color: CAT_COLOR("tyfcb"), values: raws.map((r) => man(r.tyfcb)) }]} fmt={fmtMan} />
           </ChartCard>
 
-          <ChartCard title="リファーラルを渡した数（内／外）" hint="チャプター内（内与）とチャプター外（外与）。破線は週1.25件ペース（25点）" current={`${given.current}件`} delta={given.delta} deltaUnit="件">
+          <ChartCard title="リファーラルを渡した数（内／外）" hint="内与＝自分がメンバーのお客様になること、外与＝チャプター外の知人や企業をメンバーに紹介すること。破線は週1.25件ペース（25点）" current={`${given.current}件`} delta={given.delta} deltaUnit="件">
             <TrendChart labels={labels} kind="stack"
               series={[
-                { name: "内与（チャプター内へ）", color: "var(--mtlr-cat-attendance)", values: raws.map((r) => r.refInGiven) },
-                { name: "外与（チャプター外へ）", color: CAT_COLOR("referrals"), values: raws.map((r) => r.refOutGiven) },
+                { name: "内与（メンバーのお客様になった）", color: "var(--mtlr-cat-attendance)", values: raws.map((r) => r.refInGiven) },
+                { name: "外与（チャプター外の方を紹介）", color: CAT_COLOR("referrals"), values: raws.map((r) => r.refOutGiven) },
               ]}
               overlays={[{ name: "週1.25件ペース（25点）", color: "var(--color-ink-600)", values: breakdowns.map((x) => x.meetings * 1.25) }]} />
           </ChartCard>
@@ -191,10 +191,10 @@ export function MtlrMemberAnalysis({ name, points, chapterAvg, advice, monthHref
               overlays={[{ name: "週0.5のペース（10点）", color: "var(--color-ink-600)", values: breakdowns.map((x) => x.meetings * 0.5) }]} />
           </ChartCard>
 
-          <ChartCard title="推薦・後援" hint="後援（スポンサー）は1名以上で5点。推薦は点数には入りません" current={`後援 ${raws[raws.length - 1].sponsor}名`}>
+          <ChartCard title="推薦・後援" hint="後援は1名以上で5点。推薦は点数には入りません" current={`後援 ${raws[raws.length - 1].sponsor}名`}>
             <TrendChart labels={labels} kind="line"
               series={[
-                { name: "後援（スポンサー）", color: CAT_COLOR("sponsors"), values: raws.map((r) => r.sponsor) },
+                { name: "後援", color: CAT_COLOR("sponsors"), values: raws.map((r) => r.sponsor) },
                 { name: "推薦", color: "var(--color-ink-500)", dashed: true, values: raws.map((r) => r.recommend) },
               ]} />
           </ChartCard>
