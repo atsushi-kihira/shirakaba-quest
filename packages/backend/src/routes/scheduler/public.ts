@@ -545,6 +545,36 @@ publicBookingRoutes.post("/:memberSlug/book", async (c) => {
     }
   }
 
+  // 1to1申込のリンクではなく、申込者の汎用の予約ページ（「あなたの予約URL」等）から、申込を受けた本人が予約した場合も、
+  // その予約を、届いていた1to1申込の日程として扱う。紐づけないと、日程は決まっているのに申込が「承諾待ち」のまま残り、
+  // 相手（回答者）のホーム画面に「1件の1to1申込が届いています」の通知が消えずに出続けてしまう。
+  // 対象は、「予約した人が回答者である、申込者（このページの持ち主）からの、日程が未確定の申込」で、日程の決め方が「公開予約URL」のもの。
+  // 該当が1件だけのときに限り、紐づける（複数あって、どれか分からないときは、何もしない）。
+  if (!linkedOneOnOneId && !linkedGuestInviteId && guestMemberId) {
+    const pendingFromHost = await db
+      .select({ id: schema.oneOnOneSessions.id, customTitle: schema.oneOnOneSessions.customTitle })
+      .from(schema.oneOnOneSessions)
+      .where(and(
+        eq(schema.oneOnOneSessions.requesterId, settings.memberId),
+        eq(schema.oneOnOneSessions.responderId, guestMemberId),
+        eq(schema.oneOnOneSessions.status, "pending"),
+        eq(schema.oneOnOneSessions.arrangementMethod, "public_url"),
+      ))
+      .all();
+    if (pendingFromHost.length === 1) {
+      const alreadyBooked = await db
+        .select({ id: schema.bookings.id })
+        .from(schema.bookings)
+        .where(and(eq(schema.bookings.oneOnOneSessionId, pendingFromHost[0].id), eq(schema.bookings.status, "confirmed")))
+        .get();
+      if (!alreadyBooked) {
+        linkedOneOnOneId = pendingFromHost[0].id;
+        linkedOneOnOneWasPending = true;
+        linkedOneOnOneCustomTitle = customOneOnOneTitle(pendingFromHost[0].customTitle);
+      }
+    }
+  }
+
   // 1to1申込・ゲスト招待に紐づく予約の場合、会議名が分かりやすいよう「申込者さんと相手さんの1to1」という形式にする
   // （ホスト側の予約ページ表示名や、ゲストがフォームに入力した名前だと「自分との1to1」のように見えてしまうため）
   const conferenceSummary = (linkedOneOnOneId || linkedGuestInviteId)
