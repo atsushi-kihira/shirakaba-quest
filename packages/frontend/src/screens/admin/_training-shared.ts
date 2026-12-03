@@ -36,7 +36,8 @@ export type TrainingAll = {
   members: TrainingMemberLite[];
   /** 管理者が手でひも付けた結果（memberId が null のものは「メンバーではない」） */
   links: { personKey: string; memberId: string | null }[];
-  flags: { personKey: string; leaderTrack: boolean }[];
+  /** 運営・リーダー向けの講座をおすすめする人（BNI経験2年以上で、最新のメンバートラフィックライトレポートがグリーン。サーバーが自動で決める） */
+  leaderKeys: string[];
   settings: { key: string; url: string }[];
 };
 
@@ -60,9 +61,9 @@ export type TrainingLookups = {
 export function useTrainingLookups(data: TrainingAll): TrainingLookups {
   return useMemo(() => ({
     memberById: new Map(data.members.map((m) => [m.id, m])),
-    leaderKeys: new Set(data.flags.filter((f) => f.leaderTrack).map((f) => f.personKey)),
+    leaderKeys: new Set(data.leaderKeys),
     urlByKey: new Map(data.settings.filter((s) => s.url).map((s) => [s.key, s.url])),
-  }), [data.members, data.flags, data.settings]);
+  }), [data.members, data.leaderKeys, data.settings]);
 }
 
 /** その月のレポート時点での、入会からの月数（入会日が分からなければ null） */

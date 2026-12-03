@@ -3,18 +3,16 @@
 // ・入会1年未満の人 … 入会初期の「推奨期間」（2か月・6か月）に受けているかを見て、過ぎていれば受講を勧める説明を出す
 // ・入会1年以上の人 … 「未受講」が、受けたことがないのか、期限切れなのか区別できないことを伝える
 // =============================================================
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Loader2, X } from "lucide-react";
-import { api, ApiError } from "@/lib/api";
+import { X } from "lucide-react";
 import {
-  COUNTED_KEYS, JOURNEY_KEYS, TRAINING_BY_KEY, TRAINING_DEFS, countTaken, isTaken, overdueMessage, summarizeRate, veteranMessage,
+  COUNTED_KEYS, JOURNEY_KEYS, LEADER_RULE_TEXT, TRAINING_BY_KEY, TRAINING_DEFS, countTaken, isTaken, overdueMessage, summarizeRate, veteranMessage,
 } from "@shared/training";
 import type { FocusState } from "@shared/training";
 import { mtlrYmLabel } from "@shared/mtlr";
 import { ChartCard, TrendChart } from "./_stats-charts";
 import { TrainingNameButton } from "./_training-info";
 import {
-  FOCUS_STATE_CLASS, FOCUS_STATE_LABEL, TRAINING_QUERY_KEY, evaluateRow, focusItems, isFirstYear, shortDate, ymShort,
+  FOCUS_STATE_CLASS, FOCUS_STATE_LABEL, evaluateRow, focusItems, isFirstYear, shortDate, ymShort,
   type TrainingLookups, type TrainingReportData,
 } from "./_training-shared";
 
@@ -27,19 +25,12 @@ type Props = {
   reportIndex: number;
   personKey: string;
   lookups: TrainingLookups;
-  /** フラグ（運営・リーダー志向）を変えられるか。「メンバートラフィックライトレポート」タイプの管理者は変えられない */
-  canEdit: boolean;
   onClose: () => void;
 };
 
-export function TrainingMemberPanel({ reports, reportIndex, personKey, lookups, canEdit, onClose }: Props) {
-  const qc = useQueryClient();
+export function TrainingMemberPanel({ reports, reportIndex, personKey, lookups, onClose }: Props) {
   const report = reports[reportIndex];
   const row = report.rows.find((r) => r.personKey === personKey);
-  const flag = useMutation({
-    mutationFn: (leaderTrack: boolean) => api.put("/admin/training/flags", { personKey, leaderTrack }),
-    onSuccess: () => { void qc.invalidateQueries({ queryKey: TRAINING_QUERY_KEY }); },
-  });
   if (!row) return null;
 
   const ev = evaluateRow(row, reports, reportIndex, lookups);
@@ -87,17 +78,11 @@ export function TrainingMemberPanel({ reports, reportIndex, personKey, lookups, 
         </button>
       </div>
 
-      <label className="flex items-start gap-2 text-sm" style={{ color: "var(--color-ink-800)" }}>
-        <input type="checkbox" className="mt-1" checked={leader} disabled={!canEdit || flag.isPending} onChange={(e) => flag.mutate(e.target.checked)} />
-        <span>
-          運営・リーダー志向（ディレクター、ディレクター志望、アンバサダーなど）
-          <span className="block text-xs" style={{ color: "var(--color-ink-500)" }}>
-            チェックすると、BNIスタンダード（モジュール1・2）とアンバサダーが、おすすめに出ます。{!canEdit && "（この権限では変更できません）"}
-          </span>
-        </span>
-        {flag.isPending && <Loader2 size={14} className="animate-spin mt-1" />}
-      </label>
-      {flag.isError && <p className="text-sm" style={{ color: "var(--color-brand-dk)" }} role="alert">{flag.error instanceof ApiError ? flag.error.message : "保存できませんでした。"}</p>}
+      <p className="text-xs" style={{ color: "var(--color-ink-500)" }}>
+        {leader
+          ? <>🧭 運営・リーダー向けの講座（BNIスタンダードのモジュール1・2、アンバサダー）をおすすめしています。（{LEADER_RULE_TEXT}に、自動でおすすめしています）</>
+          : <>運営・リーダー向けの講座（BNIスタンダードのモジュール1・2、アンバサダー）は、おすすめに出していません。（{LEADER_RULE_TEXT}に、自動でおすすめしています）</>}
+      </p>
 
       {first && (
         <section>

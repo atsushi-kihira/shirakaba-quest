@@ -6,7 +6,6 @@
 // DELETE /api/admin/training/reports/:ym         — その月のレポートを削除
 // PUT    /api/admin/training/links               — 名前とメンバーを手でひも付ける（メンバートラフィックライトレポートと共通。memberId: null は「メンバーではない」）
 // DELETE /api/admin/training/links/:personKey    — 手でのひも付けを取り消す
-// PUT    /api/admin/training/flags               — 「運営・リーダー志向」のチェック
 // PUT    /api/admin/training/settings/:key       — 講座の説明ページのリンク
 //
 // 当面は管理者だけの機能。一般メンバー向けに開くときは、本人の行だけを返す専用のAPIを別に作ること
@@ -17,7 +16,7 @@ import { eq, inArray } from "drizzle-orm";
 import { createDb, schema } from "../../db/index.ts";
 import { newId } from "../../services/auth.ts";
 import { resolvePeople } from "../../services/mtlr.ts";
-import { autoLinkTrainingRows, validateTrainingRows } from "../../services/training.ts";
+import { autoLinkTrainingRows, latestMtlrScores, pickLeaderTrack, validateTrainingRows } from "../../services/training.ts";
 import { mtlrDisplayName, mtlrPersonKey, mtlrYmOf } from "@shared/mtlr";
 import { TRAINING_KEYS, type TrainingCells } from "@shared/training";
 import type { Env, Variables } from "../../types.ts";
@@ -52,16 +51,16 @@ adminTrainingRoutes.get("/all", async (c) => {
   const db = createDb(c.env.DB);
   // 取り込み後に登録・承認されたメンバーがいれば、名前が同じ行を自動で結びつける
   await autoLinkTrainingRows(db).catch(() => 0);
-  const [reports, rows, links, flags, settings, members] = await Promise.all([
+  const [reports, rows, links, settings, members, scores] = await Promise.all([
     db.select().from(schema.trainingReports).all(),
     db.select().from(schema.trainingRows).all(),
     db.select({ personKey: schema.mtlrPersonLinks.personKey, memberId: schema.mtlrPersonLinks.memberId }).from(schema.mtlrPersonLinks).all(),
-    db.select().from(schema.trainingPersonFlags).all(),
     db.select().from(schema.trainingSettings).all(),
     db.select({
       id: schema.members.id, name: schema.members.name, emoji: schema.members.emoji, bgColor: schema.members.bgColor,
       status: schema.members.status, joinedDate: schema.members.businessCommunityJoinedDate,
     }).from(schema.members).where(inArray(schema.members.status, ["active", "on_leave"])).all(),
+    latestMtlrScores(db),
   ]);
   const byReport = new Map<string, typeof rows>();
   for (const r of rows) {
@@ -90,12 +89,22 @@ adminTrainingRoutes.get("/all", async (c) => {
           cells: parseCells(r.cells),
         })),
     }));
+  // 運営・リーダー向けの講座をおすすめする人（BNI経験2年以上で、最新のメンバートラフィックライトレポートがグリーン）。自動で決める
+  const latest = data[data.length - 1];
+  const joinedById = new Map(members.map((m) => [m.id, m.joinedDate]));
+  const leaderKeys = latest
+    ? [...pickLeaderTrack(
+        latest.rows.map((r) => ({ personKey: r.personKey, memberId: r.memberId, joinedDate: r.memberId ? joinedById.get(r.memberId) ?? null : null })),
+        scores,
+        latest.periodTo,
+      )]
+    : [];
   return c.json({
     data: {
       reports: data,
       members,
       links,
-      flags: flags.map((f) => ({ personKey: f.personKey, leaderTrack: f.leaderTrack === 1 })),
+      leaderKeys,
       settings: settings.map((s) => ({ key: s.trainingKey, url: s.url })),
     },
   });
@@ -248,19 +257,6 @@ adminTrainingRoutes.delete("/links/:personKey", async (c) => {
       db.update(schema.mtlrRows).set({ memberId: match.memberId }).where(eq(schema.mtlrRows.personKey, personKey)),
     ]);
   }
-  return c.json({ data: { ok: true } });
-});
-
-// ---- PUT /flags ----
-adminTrainingRoutes.put("/flags", async (c) => {
-  const db = createDb(c.env.DB);
-  const body = await c.req.json<{ personKey?: unknown; leaderTrack?: unknown }>().catch(() => ({} as { personKey?: unknown; leaderTrack?: unknown }));
-  const personKey = typeof body.personKey === "string" ? body.personKey : "";
-  if (!personKey || typeof body.leaderTrack !== "boolean") return c.json(err("invalid_request", "対象の人とチェックの状態を指定してください。"), 400);
-  const now = Math.floor(Date.now() / 1000);
-  const leaderTrack = body.leaderTrack ? 1 : 0;
-  await db.insert(schema.trainingPersonFlags).values({ personKey, leaderTrack, updatedAt: now })
-    .onConflictDoUpdate({ target: schema.trainingPersonFlags.personKey, set: { leaderTrack, updatedAt: now } });
   return c.json({ data: { ok: true } });
 });
 

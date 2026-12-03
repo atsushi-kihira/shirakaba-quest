@@ -6,7 +6,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { mtlrYmLabel } from "@shared/mtlr";
-import { TRAINING_DEFS } from "@shared/training";
+import { LEADER_RULE_TEXT, TRAINING_DEFS } from "@shared/training";
 import { fmtImportedAt, fmtJpDate } from "./_stats-shared";
 import { TRAINING_QUERY_KEY, type TrainingAll, type TrainingLookups } from "./_training-shared";
 
@@ -120,33 +120,27 @@ export function TrainingLinkPanel({ data }: { data: TrainingAll }) {
   );
 }
 
-/** 「運営・リーダー志向」のチェック（ディレクター・志望・アンバサダーなど。つけた人にだけ、運営・リーダー向けの講座をおすすめに出す） */
+/** 運営・リーダー向けの講座をおすすめする人（ルールで自動で決まる。手で選ぶ必要はない） */
 export function TrainingLeaderPanel({ data, lookups }: { data: TrainingAll; lookups: TrainingLookups }) {
-  const qc = useQueryClient();
-  const [error, setError] = useState<string | null>(null);
   const latest = data.reports[data.reports.length - 1];
-  const flag = useMutation({
-    mutationFn: ({ personKey, leaderTrack }: { personKey: string; leaderTrack: boolean }) => api.put("/admin/training/flags", { personKey, leaderTrack }),
-    onSuccess: () => { setError(null); void qc.invalidateQueries({ queryKey: TRAINING_QUERY_KEY }); },
-    onError: (e) => setError(e instanceof ApiError ? e.message : "保存できませんでした。もう一度お試しください。"),
-  });
   if (!latest) return null;
+  const picked = latest.rows.filter((r) => lookups.leaderKeys.has(r.personKey));
   return (
     <div className="card-paper p-5">
-      <h2 className="font-semibold text-base mb-1" style={{ color: "var(--color-ink-800)" }}>🧭 運営・リーダー志向の人</h2>
+      <h2 className="font-semibold text-base mb-1" style={{ color: "var(--color-ink-800)" }}>🧭 運営・リーダー向けの講座をおすすめする人</h2>
       <p className="text-sm mb-3" style={{ color: "var(--color-ink-600)" }}>
-        ディレクター、ディレクターを目指す人、アンバサダーなどにチェックを入れてください。チェックした人にだけ、BNIスタンダード（モジュール1・2）とアンバサダーを、おすすめに出します。チェックのない人は、これらの講座を受けていなくても、未受講として目立たせません。
+        {LEADER_RULE_TEXT}に、BNIスタンダード（モジュール1・2）とアンバサダーを、おすすめに出します。人を選ぶ必要はなく、レポートを取り込むたびに自動で決まります。それ以外の人は、これらの講座を受けていなくても、未受講として目立たせません。入会日が登録されていない人や、メンバートラフィックライトレポートにまだ載っていない人は、対象になりません。
       </p>
-      <div className="grid gap-x-4 gap-y-1.5 sm:grid-cols-2 lg:grid-cols-3">
-        {latest.rows.map((r) => (
-          <label key={r.personKey} className="flex items-center gap-2 text-sm" style={{ color: "var(--color-ink-800)" }}>
-            <input type="checkbox" checked={lookups.leaderKeys.has(r.personKey)} disabled={flag.isPending}
-              onChange={(e) => flag.mutate({ personKey: r.personKey, leaderTrack: e.target.checked })} />
-            {r.displayName}
-          </label>
-        ))}
-      </div>
-      {error && <p className="text-sm mt-2" style={{ color: "var(--color-brand-dk)" }} role="alert">{error}</p>}
+      {picked.length === 0 ? (
+        <p className="text-sm" style={{ color: "var(--color-ink-500)" }}>いまは、対象の人がいません。</p>
+      ) : (
+        <>
+          <p className="text-xs mb-2" style={{ color: "var(--color-ink-500)" }}>いまの対象：{picked.length}人</p>
+          <div className="grid gap-x-4 gap-y-1 sm:grid-cols-2 lg:grid-cols-3 text-sm" style={{ color: "var(--color-ink-800)" }}>
+            {picked.map((r) => <span key={r.personKey}>{r.displayName}</span>)}
+          </div>
+        </>
+      )}
     </div>
   );
 }

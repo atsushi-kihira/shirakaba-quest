@@ -13,7 +13,7 @@ import { eq } from "drizzle-orm";
 import { createDb, schema } from "../db/index.ts";
 import { authMiddleware } from "../middleware/auth.ts";
 import { autoLinkUnmatchedRows } from "../services/mtlr.ts";
-import { autoLinkTrainingRows } from "../services/training.ts";
+import { autoLinkTrainingRows, latestMtlrScores, pickLeaderTrack } from "../services/training.ts";
 import { summarizeChapter } from "@shared/mtlr";
 import { COUNTED_KEYS, JOURNEY_KEYS, TRAINING_KEYS, countTaken, perTrainingRate, summarizeRate, type TrainingCells, type TrainingKey } from "@shared/training";
 import type { Env, Variables } from "../types.ts";
@@ -150,10 +150,12 @@ meReportsRoutes.get("/training", async (c) => {
       }];
     });
 
+  // 運営・リーダー向けの講座をおすすめするか：BNI経験2年以上で、最新のメンバートラフィックライトレポートがグリーン（自動で決める）
   let leaderTrack = false;
-  if (personKey) {
-    const flag = await db.select().from(schema.trainingPersonFlags).where(eq(schema.trainingPersonFlags.personKey, personKey)).get();
-    leaderTrack = Boolean(flag?.leaderTrack);
+  const latestPeriodTo = reports.length > 0 ? reports.reduce((a, b) => (a.ym > b.ym ? a : b)).periodTo : null;
+  if (personKey && latestPeriodTo) {
+    const scores = await latestMtlrScores(db);
+    leaderTrack = pickLeaderTrack([{ personKey, memberId: me.id, joinedDate: me.joinedDate }], scores, latestPeriodTo).has(personKey);
   }
   const urls: Record<string, string> = {};
   for (const s of settings) if (s.url) urls[s.trainingKey] = s.url;

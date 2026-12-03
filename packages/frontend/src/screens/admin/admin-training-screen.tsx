@@ -30,7 +30,7 @@ export function AdminTrainingScreen() {
   const [params, setParams] = useSearchParams();
   const [pick, setPick] = useState<{ ym: string; personKey: string } | null>(null);
 
-  const emptyData = useMemo(() => ({ reports: [], members: [], links: [], flags: [], settings: [] }), []);
+  const emptyData = useMemo(() => ({ reports: [], members: [], links: [], leaderKeys: [], settings: [] }), []);
   const lookups = useTrainingLookups(data ?? emptyData);
 
   const reports = data?.reports ?? [];
@@ -107,7 +107,7 @@ export function AdminTrainingScreen() {
           <TrainingImportPanel onImported={(y) => update({ ym: y })} />
           <TrainingReportList data={data} canDelete={!statsAdmin} />
           {reports.length > 0 && !statsAdmin && <TrainingLinkPanel data={data} />}
-          {reports.length > 0 && !statsAdmin && <TrainingLeaderPanel data={data} lookups={lookups} />}
+          {reports.length > 0 && <TrainingLeaderPanel data={data} lookups={lookups} />}
           {!statsAdmin && <TrainingLinkSettings lookups={lookups} />}
         </div>
       ) : !report ? (
@@ -122,8 +122,7 @@ export function AdminTrainingScreen() {
       ) : (
         <div className="space-y-4">
           {selected && (
-            <TrainingMemberPanel key={`${ym}-${selected}`} reports={reports} reportIndex={idx} personKey={selected} lookups={lookups}
-              canEdit={!statsAdmin} onClose={() => setPick(null)} />
+            <TrainingMemberPanel key={`${ym}-${selected}`} reports={reports} reportIndex={idx} personKey={selected} lookups={lookups} onClose={() => setPick(null)} />
           )}
           {tab === "focus" ? (
             <TrainingFocus report={report} lookups={lookups} onSelect={select} />

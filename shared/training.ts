@@ -333,6 +333,21 @@ export function tenureMonths(joinedDate: string | null | undefined, asOf: string
   return n < 0 ? 0 : n;
 }
 
+// ---------------- 運営・リーダー向けの講座をおすすめする人（自動で決める） ----------------
+
+/** 入会から何か月以上で、運営・リーダー向けの講座をおすすめするか（2年） */
+export const LEADER_MIN_TENURE_MONTHS = 24;
+/** メンバートラフィックライトレポートの最新の月のスコアが、何点以上（グリーン）なら、おすすめするか */
+export const LEADER_MIN_SCORE = 70;
+
+/** 運営・リーダー向けの講座（モジュール1・2、アンバサダー）をおすすめする人のルール。BNI経験2年以上で、最新のスコアがグリーンの人 */
+export const LEADER_RULE_TEXT = "BNIの経験が2年以上で、最新のメンバートラフィックライトレポートがグリーン（70点以上）の人";
+
+/** 入会からの月数と、メンバートラフィックライトレポートの最新のスコアから、おすすめの対象かを決める。どちらかが分からなければ対象にしない */
+export function isLeaderTrack(months: number | null, latestMtlrScore: number | null): boolean {
+  return months !== null && months >= LEADER_MIN_TENURE_MONTHS && latestMtlrScore !== null && latestMtlrScore >= LEADER_MIN_SCORE;
+}
+
 /** 入会1年未満（レポートの12か月の窓に、入会後のすべてが入っている） */
 export function isFirstYear(months: number | null): boolean {
   return months !== null && months < 12;
