@@ -13,6 +13,8 @@
 // POST   /api/profile-sheets/links                  — 自分で紹介できそうな人を追加
 // PATCH  /api/profile-sheets/links/:id              — 重点（有望）のチェックを付ける・外す
 // DELETE /api/profile-sheets/links/:id              — 紹介できそうな人から外す
+// GET    /api/profile-sheets/referral-members       — 自分の外部人脈の資料メモで「メンバーの誰に紹介できそうか」に挙がっているメンバー（人数つき）
+// GET    /api/profile-sheets/referral-candidates?memberIds=a,b — 選んだメンバーに紹介できそうな外部人脈（略歴・理由つき）
 // POST   /api/profile-sheets/match                  — 紹介できそうな人を、AIでさがす（貢献のご縁の仕組み。裏で実行）
 // =============================================================
 import { Hono } from "hono";
@@ -28,7 +30,7 @@ import {
 import { EXTERNAL_CONTACTS_LIMIT, sweepPendingCompanySummaries } from "./collab.ts";
 import { sweepPendingPrefectures } from "../services/prefecture.ts";
 import {
-  addManualLink, checkLinkTarget, linkKindFor, listSheetLinks, removeLink, restartCompanyLookup, runCompanyLookup, setLinkStarred, setMatchRun,
+  addManualLink, checkLinkTarget, linkKindFor, listReferralCandidates, listReferralMembers, listSheetLinks, removeLink, restartCompanyLookup, runCompanyLookup, setLinkStarred, setMatchRun,
 } from "../services/profile-sheet-extras.ts";
 import { createSearchJob, runSearchJobStep, STALE_JOB_SECONDS } from "../services/enishi-search-job.ts";
 import type { ProfileSheetFields, ProfileSheetSubjectType } from "@shared/types";
@@ -275,6 +277,23 @@ profileSheetRoutes.delete("/links/:id", async (c) => {
   if (!meId) return c.json(NO_MEMBER, 403);
   if (!(await removeLink(db, meId, c.req.param("id")))) return c.json(SUBJECT_NG, 404);
   return c.json({ ok: true });
+});
+
+// ---- 資料メモの「紹介できそうなメンバー」から、さがす（自分の外部人脈の分だけ） ----
+profileSheetRoutes.get("/referral-members", async (c) => {
+  const db = createDb(c.env.DB);
+  const meId = await resolveEffectiveMemberId(db, c.get("userId"), c.get("userType"));
+  if (!meId) return c.json(NO_MEMBER, 403);
+  return c.json({ data: await listReferralMembers(db, meId) });
+});
+
+profileSheetRoutes.get("/referral-candidates", async (c) => {
+  const db = createDb(c.env.DB);
+  const meId = await resolveEffectiveMemberId(db, c.get("userId"), c.get("userType"));
+  if (!meId) return c.json(NO_MEMBER, 403);
+  const ids = [...new Set((c.req.query("memberIds") ?? "").split(",").map((s) => s.trim()).filter(Boolean))];
+  if (ids.length === 0 || ids.length > 50) return c.json({ error: { code: "bad_request", message: "メンバーを1人以上選んでください" } }, 400);
+  return c.json({ data: await listReferralCandidates(db, meId, ids) });
 });
 
 /** 同時に裏で動かせる検索の数（1人あたり）。貢献のご縁の検索と同じ */

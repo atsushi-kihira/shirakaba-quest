@@ -9,7 +9,7 @@ import { and, desc, eq, inArray } from "drizzle-orm";
 import { createDb, schema } from "../db/index.ts";
 import { newId } from "./auth.ts";
 import { normalizeUrl } from "./profile-sheet.ts";
-import type { ProfileSheetLink, ProfileSheetLinksResponse, ProfileSheetSubjectType } from "@shared/types";
+import type { ProfileSheetLink, ProfileSheetLinksResponse, ProfileSheetSubjectType, SheetReferralCandidate, SheetReferralMember } from "@shared/types";
 
 type Db = ReturnType<typeof createDb>;
 
@@ -276,4 +276,78 @@ export async function deleteSheetLinksFor(db: Db, ownerId: string | null, type: 
   // この相手が「紹介の相手」として入っている記録も消す
   const kind = type === "member" ? "member" : "contact";
   await db.delete(schema.profileSheetLinks).where(and(eq(schema.profileSheetLinks.kind, kind), eq(schema.profileSheetLinks.targetId, subjectId), ...(ownerId ? [eq(schema.profileSheetLinks.ownerMemberId, ownerId)] : [])));
+}
+
+// -------------------------------------------------------
+// 3) 「略歴・GAINS・1to1資料の要約からさがす」
+//    自分の外部人脈すべての資料メモで「メンバーの誰に紹介できそうか」に挙がっているメンバーと、
+//    そのメンバーに紹介できそうな外部人脈（略歴など・理由つき）を集める。登録した本人（ownerId）の分だけ。
+// -------------------------------------------------------
+
+/** 紹介できそうなメンバーの一覧（挙がっている外部人脈の人数つき）。削除された人脈・在籍していないメンバーは数えない */
+export async function listReferralMembers(db: Db, ownerId: string): Promise<SheetReferralMember[]> {
+  const rows = await db.select({ targetId: schema.profileSheetLinks.targetId, subjectId: schema.profileSheetLinks.subjectId })
+    .from(schema.profileSheetLinks).where(and(
+      eq(schema.profileSheetLinks.ownerMemberId, ownerId), eq(schema.profileSheetLinks.subjectType, "contact"), eq(schema.profileSheetLinks.kind, "member"),
+    )).all();
+  if (rows.length === 0) return [];
+  const contactIds = [...new Set(rows.map((r) => r.subjectId))];
+  const aliveContacts = new Set<string>();
+  for (let i = 0; i < contactIds.length; i += 50) {
+    const found = await db.select({ id: schema.externalContacts.id }).from(schema.externalContacts)
+      .where(and(inArray(schema.externalContacts.id, contactIds.slice(i, i + 50)), eq(schema.externalContacts.ownerMemberId, ownerId))).all();
+    for (const f of found) aliveContacts.add(f.id);
+  }
+  const counts = new Map<string, number>();
+  for (const r of rows) if (aliveContacts.has(r.subjectId)) counts.set(r.targetId, (counts.get(r.targetId) ?? 0) + 1);
+  const memberIds = [...counts.keys()];
+  const out: SheetReferralMember[] = [];
+  for (let i = 0; i < memberIds.length; i += 50) {
+    const members = await db.select({ id: schema.members.id, name: schema.members.name, emoji: schema.members.emoji, bgColor: schema.members.bgColor, category: schema.members.category, status: schema.members.status })
+      .from(schema.members).where(inArray(schema.members.id, memberIds.slice(i, i + 50))).all();
+    for (const m of members) {
+      if (m.status !== "active" || m.id === ownerId) continue;
+      out.push({ id: m.id, name: m.name, emoji: m.emoji, bgColor: m.bgColor, category: m.category ?? "", count: counts.get(m.id) ?? 0 });
+    }
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name, "ja"));
+}
+
+/** 選んだメンバーに紹介できそうな外部人脈（略歴など・理由つき）。重点（⭐）→新しい順 */
+export async function listReferralCandidates(db: Db, ownerId: string, memberIds: string[]): Promise<SheetReferralCandidate[]> {
+  if (memberIds.length === 0) return [];
+  const links = await db.select().from(schema.profileSheetLinks).where(and(
+    eq(schema.profileSheetLinks.ownerMemberId, ownerId), eq(schema.profileSheetLinks.subjectType, "contact"), eq(schema.profileSheetLinks.kind, "member"),
+    inArray(schema.profileSheetLinks.targetId, memberIds),
+  )).orderBy(desc(schema.profileSheetLinks.starred), desc(schema.profileSheetLinks.updatedAt)).all();
+  if (links.length === 0) return [];
+  const contactIds = [...new Set(links.map((l) => l.subjectId))];
+  const contactMap = new Map<string, typeof schema.externalContacts.$inferSelect>();
+  const sheetMap = new Map<string, typeof schema.profileSheets.$inferSelect>();
+  for (let i = 0; i < contactIds.length; i += 50) {
+    const ids = contactIds.slice(i, i + 50);
+    const cs = await db.select().from(schema.externalContacts).where(and(inArray(schema.externalContacts.id, ids), eq(schema.externalContacts.ownerMemberId, ownerId))).all();
+    for (const c of cs) contactMap.set(c.id, c);
+    const ss = await db.select().from(schema.profileSheets).where(and(
+      eq(schema.profileSheets.ownerMemberId, ownerId), eq(schema.profileSheets.subjectType, "contact"), inArray(schema.profileSheets.subjectId, ids),
+    )).all();
+    for (const s of ss) sheetMap.set(s.subjectId, s);
+  }
+  const out: SheetReferralCandidate[] = [];
+  for (const l of links) {
+    const c = contactMap.get(l.subjectId);
+    if (!c) continue; // 削除された人脈は出さない
+    const s = sheetMap.get(l.subjectId);
+    let tags: string[] = [];
+    try { const v = JSON.parse(s?.tags ?? "[]"); if (Array.isArray(v)) tags = v.filter((t): t is string => typeof t === "string"); } catch { /* 壊れたタグは無視 */ }
+    out.push({
+      linkId: l.id, memberId: l.targetId, contactId: c.id, name: c.name, company: c.company ?? "", specialty: c.specialty ?? "",
+      note: c.note ?? "", businessSummary: c.businessSummary ?? "", reason: l.reason, starred: l.starred === 1, source: l.source === "manual" ? "manual" : "ai",
+      sheet: s ? {
+        title: s.title, oneononeDate: s.oneononeDate, expertise: s.expertise, wantedReferrals: s.wantedReferrals, personality: s.personality,
+        impression: s.impression, supplement: s.supplement, companyDescription: s.companyDescription, tags,
+      } : null,
+    });
+  }
+  return out;
 }

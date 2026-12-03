@@ -10,6 +10,7 @@ import { api, ApiError } from "@/lib/api";
 import { useSettings } from "@/hooks/use-settings";
 import { SearchJobsBanner, SEARCH_JOBS_KEY, type StartSearchResponse } from "./_search-jobs-banner";
 import { MemberScoreBadge, MemberCollabPanel, type CollabIdeas } from "./_member-collab-panel";
+import { SheetReferralPanel } from "./_sheet-referral-panel";
 import { MemberCard, type MemberBackTarget } from "@/screens/members/members-screen";
 import type { PublicMember } from "@shared/types";
 
@@ -1127,18 +1128,20 @@ function useMyRelationshipOptions(contacts: Contact[]): string[] {
   return [...new Set(values)].sort((a, b) => a.localeCompare(b, "ja"));
 }
 
-type GiverDirection = "to-members" | "from-contacts";
+type GiverDirection = "to-members" | "from-contacts" | "from-sheets";
 
 /** 貢献のためのご縁：「貢献したい相手を選んでさがす」と「特定の外部人脈が誰に貢献できるかさがす」を選んで、実行する */
 function GiverPanel() {
+  const { termSheetMemo } = useSettings();
   const [direction, setDirection] = useState<GiverDirection>("to-members");
   const options: { value: GiverDirection; title: string; desc: string }[] = [
     { value: "to-members", title: "貢献したい相手を選んでさがす", desc: "なかま（貢献先）を選んで、あなたの人脈の中で、誰が役に立てそうかをさがします" },
     { value: "from-contacts", title: "特定の外部人脈が誰に貢献できるかさがす", desc: "あなたの外部人脈を選んで、その人が、なかまの誰の役に立てそうかをさがします" },
+    { value: "from-sheets", title: `${termSheetMemo}からさがす`, desc: `外部人脈の「${termSheetMemo}」で、紹介できそうなメンバーに挙がっている人を見ます` },
   ];
   return (
     <div>
-      <div className="grid gap-2 sm:grid-cols-2 mb-4" role="radiogroup" aria-label="さがし方">
+      <div className="grid gap-2 sm:grid-cols-3 mb-4" role="radiogroup" aria-label="さがし方">
         {options.map((o) => {
           const on = direction === o.value;
           return (
@@ -1156,9 +1159,12 @@ function GiverPanel() {
         })}
       </div>
 
-      <AlreadyIntroducedSection />
-
-      {direction === "to-members" ? <GiverToMembersPanel /> : <GiverFromContactsPanel />}
+      {direction === "from-sheets" ? <SheetReferralPanel /> : (
+        <>
+          <AlreadyIntroducedSection />
+          {direction === "to-members" ? <GiverToMembersPanel /> : <GiverFromContactsPanel />}
+        </>
+      )}
     </div>
   );
 }

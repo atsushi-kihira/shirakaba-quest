@@ -572,3 +572,34 @@ export type ProfileSheetLinksResponse = {
   links: ProfileSheetLink[];
   run: { status: "running" | "done" | "error"; message: string; updatedAt: number } | null;
 };
+
+/** 「略歴・GAINS・1to1資料の要約からさがす」：自分の外部人脈の資料メモで「メンバーの誰に紹介できそうか」に挙がっているメンバー */
+export type SheetReferralMember = {
+  id: string;
+  name: string;
+  emoji: string;
+  bgColor: string;
+  category: string;
+  /** そのメンバーに紹介できそうな、自分の外部人脈の人数 */
+  count: number;
+};
+
+/** そのメンバーに紹介できそうな外部人脈（1人ぶん）。登録した本人だけが見られる */
+export type SheetReferralCandidate = {
+  linkId: string;
+  memberId: string;
+  contactId: string;
+  name: string;
+  company: string;
+  specialty: string;
+  note: string;
+  businessSummary: string;
+  reason: string;          // 紹介できそうな理由
+  starred: boolean;        // 重点（有望）のチェック
+  source: "ai" | "manual";
+  /** 資料メモ（略歴・GAINS・1to1資料の要約）の内容。登録がなければ null。連絡手段は含めない */
+  sheet: {
+    title: string; oneononeDate: string; expertise: string; wantedReferrals: string; personality: string;
+    impression: string; supplement: string; companyDescription: string; tags: string[];
+  } | null;
+};
