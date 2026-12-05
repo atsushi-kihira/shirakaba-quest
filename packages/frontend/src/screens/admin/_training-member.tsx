@@ -25,10 +25,13 @@ type Props = {
   reportIndex: number;
   personKey: string;
   lookups: TrainingLookups;
-  onClose: () => void;
+  /** 閉じるボタンの動作。渡さなければボタンを出さない（マイページで自分の分を見せるとき） */
+  onClose?: () => void;
+  /** 本人が自分の分を見ているとき true（「この人の」を「あなたの」に言い換える） */
+  self?: boolean;
 };
 
-export function TrainingMemberPanel({ reports, reportIndex, personKey, lookups, onClose }: Props) {
+export function TrainingMemberPanel({ reports, reportIndex, personKey, lookups, onClose, self = false }: Props) {
   const report = reports[reportIndex];
   const row = report.rows.find((r) => r.personKey === personKey);
   if (!row) return null;
@@ -72,10 +75,12 @@ export function TrainingMemberPanel({ reports, reportIndex, personKey, lookups, 
             &emsp;／&emsp;受講済み {taken} / {COUNTED_KEYS.length} 講座
           </p>
         </div>
-        <button type="button" onClick={onClose} className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-lg"
-          style={{ background: "var(--color-paper-50)", color: "var(--color-ink-600)", border: "1px solid var(--color-paper-300)" }}>
-          <X size={12} />閉じる
-        </button>
+        {onClose && (
+          <button type="button" onClick={onClose} className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-lg"
+            style={{ background: "var(--color-paper-50)", color: "var(--color-ink-600)", border: "1px solid var(--color-paper-300)" }}>
+            <X size={12} />閉じる
+          </button>
+        )}
       </div>
 
       <p className="text-xs" style={{ color: "var(--color-ink-500)" }}>
@@ -160,7 +165,9 @@ export function TrainingMemberPanel({ reports, reportIndex, personKey, lookups, 
         </ChartCard>
       )}
       {hist.length < 2 && (
-        <p className="text-xs" style={{ color: "var(--color-ink-500)" }}>毎月のレポートを取り込むと、この人の受講済数の推移がグラフで見られます。</p>
+        <p className="text-xs" style={{ color: "var(--color-ink-500)" }}>
+          {self ? "毎月のレポートが取り込まれると、あなたの受講済数の推移がグラフで見られます。" : "毎月のレポートを取り込むと、この人の受講済数の推移がグラフで見られます。"}
+        </p>
       )}
       <p className="text-[11px]" style={{ color: "var(--color-ink-400)" }}>基本の講座の受講率：{summarizeRate([row.cells], JOURNEY_KEYS).rate}%</p>
     </div>

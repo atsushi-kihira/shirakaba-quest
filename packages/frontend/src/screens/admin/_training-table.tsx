@@ -87,10 +87,13 @@ type TrainingTableProps = {
   reportIndex: number;
   lookups: TrainingLookups;
   selectedPersonKey?: string | null;
-  onSelect: (personKey: string) => void;
+  /** 名前を押したときの動作。渡さなければ名前は押せない（マイページで自分の1行だけを見せるとき） */
+  onSelect?: (personKey: string) => void;
+  /** 1人だけの表示（並び替え・人数・全員の合計の行を出さない） */
+  single?: boolean;
 };
 
-export function TrainingTable({ reports, reportIndex, lookups, selectedPersonKey, onSelect }: TrainingTableProps) {
+export function TrainingTable({ reports, reportIndex, lookups, selectedPersonKey, onSelect, single = false }: TrainingTableProps) {
   const report = reports[reportIndex];
   const [sort, setSort] = useState<SortMode>("report");
 
@@ -111,16 +114,20 @@ export function TrainingTable({ reports, reportIndex, lookups, selectedPersonKey
           🎓 トレーニングレポート&emsp;<span className="font-normal" style={{ color: "var(--color-ink-600)" }}>BNI 白樺</span>
         </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <div className="text-xs" style={{ color: "var(--color-ink-500)" }}>{fmtJpDate(report.periodFrom)} 〜 {fmtJpDate(report.periodTo)}&emsp;／&emsp;{report.rows.length}人</div>
-          <label className="text-xs flex items-center gap-1.5" style={{ color: "var(--color-ink-600)" }}>
-            並び順
-            <select value={sort} onChange={(e) => setSort(e.target.value as SortMode)} className="rounded-lg px-2 py-1 text-xs"
-              style={{ border: "1px solid var(--color-paper-300)", background: "var(--color-paper-50)", color: "var(--color-ink-900)" }}>
-              <option value="report">レポートの並び順</option>
-              <option value="fewest">受講済数が少ない順</option>
-              <option value="most">受講済数が多い順</option>
-            </select>
-          </label>
+          <div className="text-xs" style={{ color: "var(--color-ink-500)" }}>
+            {fmtJpDate(report.periodFrom)} 〜 {fmtJpDate(report.periodTo)}{!single && <>&emsp;／&emsp;{report.rows.length}人</>}
+          </div>
+          {!single && (
+            <label className="text-xs flex items-center gap-1.5" style={{ color: "var(--color-ink-600)" }}>
+              並び順
+              <select value={sort} onChange={(e) => setSort(e.target.value as SortMode)} className="rounded-lg px-2 py-1 text-xs"
+                style={{ border: "1px solid var(--color-paper-300)", background: "var(--color-paper-50)", color: "var(--color-ink-900)" }}>
+                <option value="report">レポートの並び順</option>
+                <option value="fewest">受講済数が少ない順</option>
+                <option value="most">受講済数が多い順</option>
+              </select>
+            </label>
+          )}
         </div>
       </div>
 
@@ -157,10 +164,14 @@ export function TrainingTable({ reports, reportIndex, lookups, selectedPersonKey
               return (
                 <tr key={row.personKey} style={{ background: isSel ? "var(--color-paper-200)" : undefined, borderBottom: "1px solid var(--color-paper-300)" }}>
                   <td className="sticky left-0 z-10 px-3 py-1.5 whitespace-nowrap" style={{ background: bg }}>
-                    <button type="button" onClick={() => onSelect(row.personKey)} title="このメンバーの受講状況とおすすめを見る"
-                      className="font-medium underline-offset-2 hover:underline text-left" style={{ color: "var(--color-ink-900)" }}>
-                      {row.displayName}
-                    </button>
+                    {onSelect ? (
+                      <button type="button" onClick={() => onSelect(row.personKey)} title="このメンバーの受講状況とおすすめを見る"
+                        className="font-medium underline-offset-2 hover:underline text-left" style={{ color: "var(--color-ink-900)" }}>
+                        {row.displayName}
+                      </button>
+                    ) : (
+                      <span className="font-medium" style={{ color: "var(--color-ink-900)" }}>{row.displayName}</span>
+                    )}
                     {leader && <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded-full" style={{ background: "var(--color-paper-300)", color: "var(--color-ink-700)" }}>運営・リーダー志向</span>}
                     {ev.months === null && <span className="ml-1.5 text-[10px]" style={{ color: "var(--color-ink-400)" }} title="入会日が分からないため、入会からの期間を使った判断ができません">入会日不明</span>}
                   </td>
@@ -178,7 +189,7 @@ export function TrainingTable({ reports, reportIndex, lookups, selectedPersonKey
               );
             })}
           </tbody>
-          <tfoot>
+          {!single && <tfoot>
             <tr style={{ background: "var(--color-paper-200)", borderTop: "2px solid var(--color-paper-400)" }}>
               <td className="sticky left-0 z-10 px-3 py-1.5 text-xs font-semibold" style={{ background: "var(--color-paper-200)", color: "var(--color-ink-700)" }}>受講した人数</td>
               <td />
@@ -189,7 +200,7 @@ export function TrainingTable({ reports, reportIndex, lookups, selectedPersonKey
               <td />
               {TRAINING_DEFS.map((d) => <td key={d.key} className="px-1.5 py-1.5 text-center text-xs tabular-nums" style={{ borderLeft: "1px solid var(--color-paper-300)", color: d.group === "reference" ? "var(--color-ink-400)" : "var(--color-ink-800)" }}>{perTrainingRate(cells, d.key).rate}%</td>)}
             </tr>
-          </tfoot>
+          </tfoot>}
         </table>
       </div>
 
