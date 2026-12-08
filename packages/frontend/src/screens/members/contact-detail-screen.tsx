@@ -10,6 +10,7 @@ import { api } from "@/lib/api";
 import { ProfileSheetCard } from "@/components/profile-sheet/profile-sheet-card";
 import { EditContactModal, type Contact } from "./_external-contacts-tab";
 import { VISIBILITY_LABEL } from "./contact-visibility";
+import { SnsLinks } from "@/components/contact-sns-fields";
 
 type Visibility = "private" | "existence" | "full";
 
@@ -73,6 +74,7 @@ export function ContactDetailScreen() {
               <p className="text-sm mt-3 whitespace-pre-wrap" style={{ color: "var(--color-ink-700)" }}>{contact.businessSummaryDetail || contact.businessSummary}</p>
             ) : null}
             {contact.note && <p className="text-xs mt-2 whitespace-pre-wrap" style={{ color: "var(--color-ink-500)" }}>備考: {contact.note}</p>}
+            <SnsLinks contact={contact} />
             <button onClick={() => setEditing(true)} className="inline-flex items-center gap-1.5 mt-3 px-3 py-1.5 rounded-xl text-xs font-medium"
               style={{ background: "var(--color-paper-200)", color: "var(--color-ink-700)" }}>
               <Pencil size={12} /> 名前・会社などの基本情報を編集する

@@ -22,6 +22,7 @@ import { ProfileSheetCsvImportModal } from "@/components/profile-sheet/profile-s
 import { SheetFormatGuide } from "@/components/profile-sheet/sheet-format-guide";
 import { readTableFile, TABLE_FILE_ACCEPT } from "@/lib/csv-parse";
 import { useSettings } from "@/hooks/use-settings";
+import { ContactSnsFields, SNS_DEFS, hasSns, snsFromContact, snsPayload } from "@/components/contact-sns-fields";
 import { EMPTY_BASICS, hasSheetContent, normTag, saveDeferredSheet, useSheetIndex, useSheetSearchText, useSheetTags, type ContactBasics } from "@/components/profile-sheet/profile-sheet-shared";
 import type { ProfileSheetFields } from "@shared/types";
 
@@ -36,6 +37,10 @@ export type Contact = {
   note: string | null;
   /** メールアドレス（任意。自分の人脈にだけ付く。他のメンバーには見えない） */
   email?: string | null;
+  /** SNSのつながり（任意。メールアドレスと同じく、自分の人脈にだけ付く。他のメンバーには見えない） */
+  snsMessenger?: string | null;
+  snsLinkedin?: string | null;
+  snsLine?: string | null;
   visibility: Visibility;
   source: string;
   createdAt: number;
@@ -99,13 +104,17 @@ type IntroRequest = {
 };
 
 
-type MappedField = "name" | "specialty" | "company" | "note" | "email";
+type MappedField = "name" | "specialty" | "company" | "note" | "email" | "snsMessenger" | "snsLinkedin" | "snsLine";
 const GENERIC_HINTS: Record<MappedField, string[]> = {
   name: ["名前", "氏名", "お名前"],
   specialty: ["専門分野", "専門", "業種"],
   company: ["会社名", "屋号", "会社", "組織"],
   note: ["備考", "関係性", "メモ"],
   email: ["メールアドレス", "メール", "E-mail", "Email", "e-mail", "email", "mail"],
+  // SNSのつながり。この列がない古い形式のファイルでも、取り込める（見つからなければ「使用しない」になる）
+  snsMessenger: ["Messenger", "messenger", "メッセンジャー", "Facebook", "facebook", "フェイスブック", "FB"],
+  snsLinkedin: ["LinkedIn", "Linkedin", "linkedin", "リンクトイン"],
+  snsLine: ["LINE", "Line", "ＬＩＮＥ", "ライン"],
 };
 
 const SPECIALTY_DATALIST_ID = "external-contacts-specialty-options";
@@ -150,6 +159,9 @@ function guessMapping(headers: string[], format: "generic" | "eight"): Record<Ma
       note: find(["部署名", "部署"]),
       // Eightの出力にメール列があれば使う（なくてもよい）
       email: find(GENERIC_HINTS.email),
+      snsMessenger: find(GENERIC_HINTS.snsMessenger),
+      snsLinkedin: find(GENERIC_HINTS.snsLinkedin),
+      snsLine: find(GENERIC_HINTS.snsLine),
     };
   }
   return {
@@ -158,6 +170,9 @@ function guessMapping(headers: string[], format: "generic" | "eight"): Record<Ma
     company: find(GENERIC_HINTS.company),
     note: find(GENERIC_HINTS.note),
     email: find(GENERIC_HINTS.email),
+    snsMessenger: find(GENERIC_HINTS.snsMessenger),
+    snsLinkedin: find(GENERIC_HINTS.snsLinkedin),
+    snsLine: find(GENERIC_HINTS.snsLine),
   };
 }
 
@@ -366,7 +381,7 @@ function BulkAddSection() {
   const [kind, setKind] = useState<"cards" | "sheets">("cards");
   const [sheetCsvOpen, setSheetCsvOpen] = useState(false);
   const kinds: { key: "cards" | "sheets"; title: string; desc: string }[] = [
-    { key: "cards", title: "名刺ソフト(Eight)などでの一覧出力", desc: "Eightなどからダウンロードした一覧、または名前・専門分野・会社・備考・メールの列がある表" },
+    { key: "cards", title: "名刺ソフト(Eight)などでの一覧出力", desc: "Eightなどからダウンロードした一覧、または名前・専門分野・会社・備考・メール・SNS（メッセンジャー／LinkedIn／LINE）の列がある表" },
     { key: "sheets", title: `${termSheetMemo}の一覧（10項目）`, desc: "名前・専門・強み・紹介してほしい相手・タグなど、資料の内容をまとめた表" },
   ];
   return (
@@ -562,6 +577,7 @@ function ManualAddSection() {
       const res = await api.post<{ data: { id: string } }>("/collab/contacts", {
         name: b.name.trim(), specialty: b.specialty.trim() || undefined, company: b.company.trim() || undefined,
         relationships: b.relationships, note: b.note.trim() || undefined, email: b.email.trim() || undefined, visibility: b.visibility,
+        ...snsPayload(b),
         businessSummary: b.businessSummary.trim() || undefined, businessSummaryDetail: b.businessSummaryDetail.trim() || undefined,
       });
       // 資料メモの項目が何も入っていないときは、メモは作らない
@@ -616,6 +632,8 @@ function ManualAddSection() {
           🔒 あなただけに見えます（他のメンバーには表示されません）。ミーティングや定例会に招待するときの、メールの送り先にだけ使います
         </p>
 
+        <ContactSnsFields value={b} onChange={(patch) => set(patch)} />
+
         <label className="block text-xs font-medium mb-1" style={{ color: "var(--color-ink-600)" }}>公開範囲</label>
         <select value={b.visibility} onChange={(e) => set({ visibility: e.target.value as Visibility })}
           className="w-full px-3 py-2 rounded-xl border text-sm mb-1" style={{ borderColor: "var(--color-paper-300)" }}>
@@ -635,6 +653,7 @@ function ManualAddSection() {
     ["事業の概要", draft.basics.businessSummary],
     ["備考", draft.basics.note],
     ["メールアドレス", draft.basics.email],
+    ...SNS_DEFS.map((d): [string, string] => [d.label, draft.basics[d.key]]),
     ["公開範囲", VISIBILITY_LABEL[draft.basics.visibility]],
   ] : [];
 
@@ -730,7 +749,7 @@ function ImportSection() {
   const [defaultVisibility, setDefaultVisibility] = useState<Visibility>("existence");
   const [headers, setHeaders] = useState<string[]>([]);
   const [rows, setRows] = useState<string[][]>([]);
-  const [mapping, setMapping] = useState<Record<MappedField, string | null>>({ name: null, specialty: null, company: null, note: null, email: null });
+  const [mapping, setMapping] = useState<Record<MappedField, string | null>>({ name: null, specialty: null, company: null, note: null, email: null, snsMessenger: null, snsLinkedin: null, snsLine: null });
   const [error, setError] = useState("");
   const [fileName, setFileName] = useState("");
   const [specialtyDrafts, setSpecialtyDrafts] = useState<{ value: string; apply: boolean; needsReview: boolean }[]>([]);
@@ -765,7 +784,8 @@ function ImportSection() {
 
   const mappedRows = useMemo(() => {
     const ni = colIndex(mapping.name), si = colIndex(mapping.specialty), ci = colIndex(mapping.company), noi = colIndex(mapping.note), ei = colIndex(mapping.email);
-    const mappedIdx = new Set([ni, si, ci, noi, ei].filter((i) => i >= 0));
+    const mi = colIndex(mapping.snsMessenger), li = colIndex(mapping.snsLinkedin), lni = colIndex(mapping.snsLine);
+    const mappedIdx = new Set([ni, si, ci, noi, ei, mi, li, lni].filter((i) => i >= 0));
     return rows
       .map((r) => ({
         name: ni >= 0 ? (r[ni] ?? "").trim() : "",
@@ -773,6 +793,9 @@ function ImportSection() {
         company: ci >= 0 ? (r[ci] ?? "").trim() : "",
         note: noi >= 0 ? (r[noi] ?? "").trim() : "",
         email: ei >= 0 ? (r[ei] ?? "").trim() : "",
+        snsMessenger: mi >= 0 ? (r[mi] ?? "").trim() : "",
+        snsLinkedin: li >= 0 ? (r[li] ?? "").trim() : "",
+        snsLine: lni >= 0 ? (r[lni] ?? "").trim() : "",
         // マッピングに使っていない列で値が入っているもの（Eightの独自タグ列など）を専門分野推定のヒントにする
         tagHints: headers.filter((_, i) => !mappedIdx.has(i) && (r[i] ?? "").trim()),
       }))
@@ -800,6 +823,9 @@ function ImportSection() {
       company: r.company,
       note: r.note,
       email: r.email,
+      snsMessenger: r.snsMessenger,
+      snsLinkedin: r.snsLinkedin,
+      snsLine: r.snsLine,
       specialty: specialtyDrafts[i]?.apply ? (specialtyDrafts[i]?.value ?? "") : r.specialty,
     })),
     [mappedRows, specialtyDrafts]
@@ -843,7 +869,7 @@ function ImportSection() {
         <div className="text-xs mb-3 p-3 rounded-xl" style={{ background: "var(--color-paper-200)", color: "var(--color-ink-600)" }}>
           <p className="font-medium mb-1.5" style={{ color: "var(--color-ink-700)" }}>📋 汎用フォーマットについて</p>
           <p className="mb-1.5">
-            1行目に見出し（列名）が入ったCSV・Excelファイルに対応しています。次の5項目の列を用意してください（順番は自由、見出し名が多少違っても自動で認識します）。
+            1行目に見出し（列名）が入ったCSV・Excelファイルに対応しています。次の項目の列を用意してください（順番は自由、見出し名が多少違っても自動で認識します）。名前以外はすべて任意なので、以前の5項目だけの表（SNSの列がないファイル）も、そのまま取り込めます。
           </p>
           <ul className="list-disc pl-4 mb-1.5 space-y-0.5">
             <li><span className="font-medium">名前</span>（必須）：例）名前 / 氏名 / お名前</li>
@@ -851,6 +877,7 @@ function ImportSection() {
             <li>会社名・屋号（任意）：例）会社名 / 屋号 / 会社 / 組織</li>
             <li>備考（任意）：例）備考 / 関係性 / メモ</li>
             <li>メールアドレス（任意）：例）メールアドレス / Email。ミーティングに招待するときの送り先にだけ使います（他のメンバーには見えません）。空欄でも取り込めます</li>
+            <li>SNSのつながり（任意）：「Facebookメッセンジャー」「LinkedIn」「LINE」の3列。その人を見分けられるURLまたはIDを入れてください（例）見出し名：Messenger / LinkedIn / LINE。メールアドレスと同じく、あなただけに見えます</li>
           </ul>
           <p>
             文字コードはUTF-8・Shift_JISのどちらでも自動判定します。区切り文字はカンマ（,）またはタブに対応しています。Excelで作成した表は、「.xlsx」のまま（最初のシートを読み取ります）でも、「CSV UTF-8」または「CSV」形式で保存したものでも、アップロードできます。列名が完全に一致しない場合も、アップロード後に下の「列の対応づけ」欄で手動で選び直せます。
@@ -879,10 +906,11 @@ function ImportSection() {
         <>
           <p className="text-xs font-medium mb-1" style={{ color: "var(--color-ink-600)" }}>列の対応づけ</p>
           <div className="grid grid-cols-2 gap-2 mb-3">
-            {(["name", "specialty", "company", "note", "email"] as MappedField[]).map((f) => (
+            {(["name", "specialty", "company", "note", "email", "snsMessenger", "snsLinkedin", "snsLine"] as MappedField[]).map((f) => (
               <div key={f}>
                 <label className="block text-[11px] mb-0.5" style={{ color: "var(--color-ink-400)" }}>
-                  {f === "name" ? "名前 *" : f === "specialty" ? "専門分野" : f === "company" ? "会社名/屋号" : f === "email" ? "メールアドレス（任意）" : "備考"}
+                  {f === "name" ? "名前 *" : f === "specialty" ? "専門分野" : f === "company" ? "会社名/屋号" : f === "email" ? "メールアドレス（任意）"
+                    : f === "snsMessenger" ? "Facebookメッセンジャー（任意）" : f === "snsLinkedin" ? "LinkedIn（任意）" : f === "snsLine" ? "LINE（任意）" : "備考"}
                 </label>
                 <select value={mapping[f] ?? ""} onChange={(e) => setMapping((m) => ({ ...m, [f]: e.target.value || null }))}
                   className="w-full px-2 py-1.5 rounded-lg border text-xs" style={{ borderColor: "var(--color-paper-300)" }}>
@@ -903,6 +931,9 @@ function ImportSection() {
                   <th className="text-left px-2 py-1">会社名/屋号</th>
                   <th className="text-left px-2 py-1">備考</th>
                   <th className="text-left px-2 py-1">メール</th>
+                  <th className="text-left px-2 py-1">メッセンジャー</th>
+                  <th className="text-left px-2 py-1">LinkedIn</th>
+                  <th className="text-left px-2 py-1">LINE</th>
                 </tr>
               </thead>
               <tbody>
@@ -913,6 +944,9 @@ function ImportSection() {
                     <td className="px-2 py-1">{r.company}</td>
                     <td className="px-2 py-1">{r.note}</td>
                     <td className="px-2 py-1">{r.email}</td>
+                    <td className="px-2 py-1">{r.snsMessenger}</td>
+                    <td className="px-2 py-1">{r.snsLinkedin}</td>
+                    <td className="px-2 py-1">{r.snsLine}</td>
                   </tr>
                 ))}
               </tbody>
@@ -1540,6 +1574,10 @@ function MyContactsSection() {
                         {ct.email && (
                           <span className="text-[10px] shrink-0" title="メールアドレス登録済み（あなただけに見えます）" style={{ color: "var(--color-ink-400)" }}>✉</span>
                         )}
+                        {hasSns(ct) && (
+                          <span className="text-[10px] shrink-0" title={`SNSのつながり登録済み：${SNS_DEFS.filter((d) => ct[d.key]).map((d) => d.label).join("・")}（あなただけに見えます）`}
+                            style={{ color: "var(--color-ink-400)" }}>🔗</span>
+                        )}
                       </div>
                       <p className="text-xs truncate" style={{ color: "var(--color-ink-500)" }}>
                         {[ct.specialty, ct.company, ct.prefecture ? `📍${ct.prefecture}` : null, ...ct.relationships].filter(Boolean).join(" ・ ") || "（詳細未入力）"}
@@ -1587,6 +1625,7 @@ export function EditContactModal({ contact, onClose }: { contact: Contact; onClo
   const [relationships, setRelationships] = useState<string[]>(contact.relationships);
   const [note, setNote] = useState(contact.note ?? "");
   const [email, setEmail] = useState(contact.email ?? "");
+  const [sns, setSns] = useState(snsFromContact(contact));
   const [prefecture, setPrefecture] = useState(contact.prefecture ?? "");
   const [businessSummary, setBusinessSummary] = useState(contact.businessSummary ?? "");
   const [businessSummaryDetail, setBusinessSummaryDetail] = useState(contact.businessSummaryDetail ?? "");
@@ -1596,7 +1635,7 @@ export function EditContactModal({ contact, onClose }: { contact: Contact; onClo
   const update = useMutation({
     mutationFn: () => api.patch(`/collab/contacts/${contact.id}`, {
       name: name.trim(), specialty: specialty.trim(), company: company.trim(),
-      relationships, note: note.trim(), email: email.trim(),
+      relationships, note: note.trim(), email: email.trim(), ...snsPayload(sns),
       businessSummary: businessSummary.trim(), businessSummaryDetail: businessSummaryDetail.trim(),
       // 所在地は、変えたときだけ送る（変えていない自動入力の値が、手入力として固定されないように）。空は「自動で入力」に戻す
       ...(prefecture !== (contact.prefecture ?? "") ? { prefecture } : {}),
@@ -1665,6 +1704,8 @@ export function EditContactModal({ contact, onClose }: { contact: Contact; onClo
         <p className="text-[11px] mb-3" style={{ color: "var(--color-ink-400)" }}>
           🔒 あなただけに見えます（他のメンバーには表示されません）。空欄にすると、メールアドレスを消せます
         </p>
+
+        <ContactSnsFields value={sns} onChange={(patch) => setSns((v) => ({ ...v, ...patch }))} />
 
         <label className="block text-xs font-medium mb-1" style={{ color: "var(--color-ink-600)" }}>公開範囲</label>
         <select value={visibility} onChange={(e) => setVisibility(e.target.value as Visibility)}

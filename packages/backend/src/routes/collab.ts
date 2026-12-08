@@ -19,6 +19,7 @@ import { deriveStage, computeStalled } from "../services/collab-stage.ts";
 import { MailService } from "../services/mailer.ts";
 import { addMilestone, canUseActionItems, deleteTeamWorkspaceData, onJoinApproved, onTeamCreated } from "../services/team-workspace.ts";
 import { awardVisitorOneOnOnePoints } from "../services/oneonone-event.ts";
+import { snsForInsert, snsForPatch, cleanSns, type SnsInput } from "../services/contact-sns.ts";
 import { listMapPositions, saveMapPositions, resetMapPositions, MAP_POSITION_INVALID_MESSAGE } from "../services/map-positions.ts";
 import { generateCompanySummary } from "../services/company-summary.ts";
 import { prefecturePatch, sweepPendingPrefectures } from "../services/prefecture.ts";
@@ -2137,7 +2138,7 @@ collabRoutes.post("/contacts", async (c) => {
     businessSummary?: string; businessSummaryDetail?: string;
     prefecture?: string | null; // 所在地（都道府県）。空欄なら、会社名から自動で入れる
     sourceBookingId?: string; // 外部ゲストとの予約から人脈登録した場合、その予約IDを紐づける
-  }>();
+  } & SnsInput>(); // SNSのつながり（任意。自分だけに見える）
   if (!body.name?.trim()) return c.json({ error: { code: "invalid_input", message: "名前を入力してください" } }, 400);
   const email = body.email?.trim() || null;
   if (email && !isEmail(email)) return c.json({ error: { code: "invalid_input", message: "メールアドレスの形式が正しくありません" } }, 400);
@@ -2170,6 +2171,7 @@ collabRoutes.post("/contacts", async (c) => {
       await db.update(schema.externalContacts).set({
         name: body.name.trim(), specialty: body.specialty?.trim() || null, company: newCompany, note: body.note?.trim() || null,
         email: email ?? auto.email, visibility, source: "manual", updatedAt: now,
+        snsMessenger: cleanSns(body.snsMessenger) ?? auto.snsMessenger, snsLinkedin: cleanSns(body.snsLinkedin) ?? auto.snsLinkedin, snsLine: cleanSns(body.snsLine) ?? auto.snsLine,
         businessSummary: newSummary, businessSummaryDetail: body.businessSummaryDetail?.trim() || null,
         businessSummaryStatus: newSummary ? "done" : (newCompany && visibility !== "private" ? "pending" : "skipped"),
         businessSummaryGeneratedAt: newSummary ? now : null,
@@ -2200,6 +2202,7 @@ collabRoutes.post("/contacts", async (c) => {
     company,
     note: body.note?.trim() || null,
     email,
+    ...snsForInsert(body),
     visibility,
     source: "manual",
     createdAt: now, updatedAt: now,
@@ -2247,7 +2250,8 @@ collabRoutes.post("/contacts/import", async (c) => {
   const body = await c.req.json<{
     source?: string;
     defaultVisibility?: string;
-    contacts: { name: string; specialty?: string; company?: string; note?: string; email?: string }[];
+    // SNSのつながり（snsMessenger・snsLinkedin・snsLine）は任意。これらの列がない古い形式のファイルでも、取り込める
+    contacts: ({ name: string; specialty?: string; company?: string; note?: string; email?: string } & SnsInput)[];
   }>();
 
   const visibility = ["private", "existence", "full"].includes(body.defaultVisibility ?? "") ? body.defaultVisibility! : "existence";
@@ -2280,6 +2284,7 @@ collabRoutes.post("/contacts/import", async (c) => {
       note: r.note?.trim() || null,
       // メールアドレスは任意。空欄・形式が正しくないものは、登録しない（取り込みは止めない）
       email: r.email && isEmail(r.email.trim()) ? r.email.trim() : null,
+      ...snsForInsert(r),
       visibility, source,
       createdAt: now, updatedAt: now,
       // 未生成（pending）のまま保存し、登録直後にバックグラウンドで生成を開始する（下記waitUntil）
@@ -2289,8 +2294,8 @@ collabRoutes.post("/contacts/import", async (c) => {
 
   // D1は1クエリあたりのバインド変数数に上限があり、まとめて数十件以上を
   // 一度にinsertすると "too many SQL variables" エラーになる（実測で確認済み）。
-  // 1行11パラメータ前後なので、余裕を持って5行ずつに分割する。
-  const CHUNK_SIZE = 5;
+  // 1行16パラメータ前後なので、余裕を持って4行ずつに分割する。
+  const CHUNK_SIZE = 4;
   for (let i = 0; i < values.length; i += CHUNK_SIZE) {
     await db.insert(schema.externalContacts).values(values.slice(i, i + CHUNK_SIZE));
   }
@@ -2453,7 +2458,7 @@ collabRoutes.patch("/contacts/:id", async (c) => {
     email?: string | null; // 空欄・null でメールアドレスを消す
     businessSummary?: string; businessSummaryDetail?: string;
     prefecture?: string | null; // 所在地（都道府県）。空にすると、会社名から自動で入れ直す
-  }>();
+  } & SnsInput>(); // SNSのつながり。送られてこなければ変えない。空欄・null で消す
   const now = Math.floor(Date.now() / 1000);
   const patchEmail = body.email === undefined ? undefined : (body.email?.trim() || null);
   if (patchEmail && !isEmail(patchEmail)) return c.json({ error: { code: "invalid_input", message: "メールアドレスの形式が正しくありません" } }, 400);
@@ -2487,6 +2492,7 @@ collabRoutes.patch("/contacts/:id", async (c) => {
     ...(body.company !== undefined && { company: finalCompany }),
     ...(body.note !== undefined && { note: body.note?.trim() || null }),
     ...(patchEmail !== undefined && { email: patchEmail }),
+    ...snsForPatch(body),
     ...(body.visibility !== undefined && ["private", "existence", "full"].includes(body.visibility) && { visibility: body.visibility }),
     ...summaryPatch,
     ...prefPatch,

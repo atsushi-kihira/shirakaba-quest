@@ -3,6 +3,8 @@
 // GET    /api/scheduler/bookings/guest-followups     → 人脈化を促すべき外部ゲスト予約
 // GET    /api/scheduler/bookings/pending-count       → 未決着の外部ゲスト1to1件数（バッジ用。実施前後を問わない）
 // PATCH  /api/scheduler/bookings/:id/dismiss-followup → 人脈化プロンプトを今回は表示しない
+// GET    /api/scheduler/bookings/:id/contact-match → この1to1の相手にあたる、登録済みの外部人脈（なければ null）
+// POST   /api/scheduler/bookings/:id/link-contact  → 登録済みの外部人脈の更新として、この1to1の完了を記録する
 // GET    /api/scheduler/bookings/:id      → 予約詳細
 // POST   /api/scheduler/bookings/:id/cancel → ホストからキャンセル
 // POST   /api/scheduler/bookings/:id/link-to-member → ビジターがメンバーになっていた場合、メンバーとの1to1へ移動する
@@ -17,6 +19,7 @@ import { cancelConfirmedBooking } from "../../services/bookingCancellation.ts";
 import { createConference, getAvailableConferenceTypes, cancelAutoConference, calendarDescription, updateHostCalendarEventFields } from "../../services/conferenceService.ts";
 import { newId } from "../../services/auth.ts";
 import { awardVisitorOneOnOnePoints } from "../../services/oneonone-event.ts";
+import { findContactForBooking, findOwnContact, isEmailLike, normalizeEmail } from "../../services/guest-contacts.ts";
 import type { Env, Variables } from "../../types.ts";
 
 export const schedulerBookingsRoutes = new Hono<{ Bindings: Env; Variables: Variables }>();
@@ -229,6 +232,50 @@ schedulerBookingsRoutes.patch("/:id/dismiss-followup", async (c) => {
   const pointsAwarded = outcome === "no_add" ? await awardVisitorOneOnOnePoints(db, bookingId, memberId) : 0;
 
   return c.json({ data: { dismissed: true, pointsAwarded } });
+});
+
+// ---- GET /api/scheduler/bookings/:id/contact-match ----
+// 1to1を終えた外部ゲストが、すでに登録済みの外部人脈のどの方にあたるかを返す（人脈への追加の画面で、新しく作らず更新するため）。
+// 招待のときに選んだ人脈を優先し、なければ、同じメールアドレスの人脈を探す。
+schedulerBookingsRoutes.get("/:id/contact-match", async (c) => {
+  const db = createDb(c.env.DB);
+  const memberId = await resolveEffectiveMemberId(db, c.get("userId"), c.get("userType"));
+  if (!memberId) return c.json({ error: { code: "no_member", message: "メンバーとして登録されていないためご利用いただけません" } }, 403);
+  const booking = await db.select({ id: schema.bookings.id, guestInviteId: schema.bookings.guestInviteId, guestEmail: schema.bookings.guestEmail })
+    .from(schema.bookings)
+    .where(and(eq(schema.bookings.id, c.req.param("id")), eq(schema.bookings.hostMemberId, memberId))).get();
+  if (!booking) return c.json({ error: { code: "not_found", message: "予約が見つかりません" } }, 404);
+  const match = await findContactForBooking(db, memberId, booking);
+  return c.json({ data: { contactId: match?.id ?? null, via: match?.via ?? null } });
+});
+
+// ---- POST /api/scheduler/bookings/:id/link-contact ----
+// body: { contactId }
+// 登録済みの外部人脈（自分の人脈）に、この1to1を結びつけて、完了として記録する（新しい人脈は作らない）。
+// 人脈の内容の更新は、画面側が先に PATCH /api/collab/contacts/:id で行う。
+// ・人脈にメールアドレスがなければ、この予約のメールアドレスを補う（次回から、同じ方だと自動で分かるように）
+// ・「ビジターとの1to1」イベントのポイントを、1回だけ付与する
+schedulerBookingsRoutes.post("/:id/link-contact", async (c) => {
+  const bookingId = c.req.param("id");
+  const db = createDb(c.env.DB);
+  const memberId = await resolveEffectiveMemberId(db, c.get("userId"), c.get("userType"));
+  if (!memberId) return c.json({ error: { code: "no_member", message: "メンバーとして登録されていないためご利用いただけません" } }, 403);
+  const body = await c.req.json<{ contactId?: string }>().catch(() => ({} as { contactId?: string }));
+
+  const booking = await db.select({ id: schema.bookings.id, guestEmail: schema.bookings.guestEmail, guestMemberId: schema.bookings.guestMemberId })
+    .from(schema.bookings)
+    .where(and(eq(schema.bookings.id, bookingId), eq(schema.bookings.hostMemberId, memberId))).get();
+  if (!booking) return c.json({ error: { code: "not_found", message: "予約が見つかりません" } }, 404);
+  const contact = await findOwnContact(db, memberId, body.contactId);
+  if (!contact) return c.json({ error: { code: "invalid_input", message: "選んだ外部人脈が見つかりません。選び直してください" } }, 400);
+
+  await db.update(schema.bookings).set({ externalContactId: contact.id }).where(eq(schema.bookings.id, bookingId));
+  const email = normalizeEmail(booking.guestEmail ?? "");
+  if (!contact.email && isEmailLike(email)) {
+    await db.update(schema.externalContacts).set({ email, updatedAt: Math.floor(Date.now() / 1000) }).where(eq(schema.externalContacts.id, contact.id));
+  }
+  const pointsAwarded = await awardVisitorOneOnOnePoints(db, bookingId, memberId);
+  return c.json({ data: { contactId: contact.id, pointsAwarded } });
 });
 
 // ---- PATCH /api/scheduler/bookings/:id/reschedule ----

@@ -19,6 +19,7 @@ import { OneOnOneEventSelector } from "@/components/oneonone-event-selector";
 import { OneOnOneDmMessage } from "@/components/oneonone-dm-message";
 import { DurationSelect } from "@/components/duration-select";
 import { GuestPrearrangedModal } from "./_guest-prearranged-modal";
+import { ExternalContactSelect, PickedContactChip, type PickableContact } from "@/components/external-contact-select";
 import { CandidateDateEntry, isValidCandidateSet, candidateRowsToPayload, emptyCandidateRow, type CandidateRow } from "./_candidate-date-entry";
 
 type GuestInviteResult = {
@@ -61,6 +62,8 @@ export function GuestInvitePanel() {
 
   const [guestName, setGuestName] = useState("");
   const [guestEmail, setGuestEmail] = useState("");
+  // 登録済みの外部人脈から選んだ相手（同じ方との1to1を、新しい人にせず、同じ人脈の更新として扱う）
+  const [pickedContact, setPickedContact] = useState<PickableContact | null>(null);
   const [note, setNote] = useState("");
   // 「相手にメールで案内する」の初期状態は、管理者の「外部の方との連絡」設定に従う（メール主体ならオン、DM主体ならオフ）。
   // 設定の読み込みが終わるまでは、メール主体（初期設定）として扱い、読み込み後に1度だけ反映する。
@@ -102,6 +105,7 @@ export function GuestInvitePanel() {
       candidateSlots: schedulingMethod === "candidates" ? candidateRowsToPayload(candidateRows, duration) : undefined,
       durationMinutes: duration,
       eventCampaignId: eventCampaignId || undefined,
+      contactId: pickedContact?.id,
     }),
     onSuccess: (res) => {
       qc.invalidateQueries({ queryKey: ["oneonone", "guest-invites"] });
@@ -151,6 +155,7 @@ export function GuestInvitePanel() {
     setSubmitResult(null);
     setGuestName("");
     setGuestEmail("");
+    setPickedContact(null);
     setNote("");
     setCandidateRows([emptyCandidateRow(), emptyCandidateRow()]);
   }
@@ -219,6 +224,20 @@ export function GuestInvitePanel() {
           外部の方を1to1に招待
         </p>
 
+        {/* 2回目以降の方は、登録済みの外部人脈から選べる（名前・メールアドレスが入り、1to1の記録も、その人脈の更新になる） */}
+        {pickedContact ? (
+          <PickedContactChip contact={pickedContact} onClear={() => setPickedContact(null)} />
+        ) : (
+          <ExternalContactSelect
+            label="📇 登録済みの外部人脈から選ぶ（2回目以降の方に便利です）"
+            onPick={(ct) => {
+              setPickedContact(ct);
+              setGuestName(ct.name);
+              if (ct.email) setGuestEmail(ct.email);
+            }}
+          />
+        )}
+
         <div>
           <label className="block text-xs font-medium mb-1" style={{ color: "var(--color-ink-600)" }}>
             招待する相手の名前{nameRequired && <span style={{ color: "var(--color-brand)" }}>　※必須</span>}
@@ -252,6 +271,11 @@ export function GuestInvitePanel() {
               className="w-full px-3 py-2.5 rounded-xl text-sm outline-none border disabled:cursor-not-allowed disabled:opacity-60"
               style={{ background: notifyByEmail ? "var(--color-paper-50)" : "var(--color-paper-200)", borderColor: "var(--color-paper-300)", color: "var(--color-ink-900)" }}
             />
+            {pickedContact && notifyByEmail && !pickedContact.email && (
+              <p className="text-[11px] mt-1.5 leading-relaxed" style={{ color: "var(--color-ink-400)" }}>
+                この方の人脈には、メールアドレスがまだ登録されていません。入力すると、1to1のあと、人脈にも自動で残ります。
+              </p>
+            )}
             {!notifyByEmail && (
               <p className="text-[11px] mt-1.5 leading-relaxed" style={{ color: "var(--color-ink-400)" }}>
                 メールで案内しない設定です。申込み後に表示される招待URLを、LINE・Messengerなどで相手に送ってください（メールアドレスは、相手がリンクを開いたときに入力してもらいます）。メールで案内する場合は、上のチェックをオンにしてください。
@@ -328,6 +352,7 @@ export function GuestInvitePanel() {
           initialName={guestName}
           initialEmail={guestEmail}
           initialNotify={notifyByEmail}
+          initialContact={pickedContact}
           onClose={() => setShowPrearranged(false)}
         />
       )}

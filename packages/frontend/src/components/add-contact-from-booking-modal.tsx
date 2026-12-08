@@ -2,14 +2,18 @@
 // 外部ゲストとの1to1予約から、そのゲストを外部人脈として登録するモーダル
 // 招待時は公開予約URLを送るだけの簡単な導線を保ったまま、
 // ミーティング終了後にホーム画面から人脈登録を促す（案A）
+// すでに登録済みの外部人脈の方（招待のときに選んだ方、または同じメールアドレスの方）と同じ人なら、
+// 新しい人として登録せず、その人脈の情報を更新する（同じ方と繰り返し1to1をするたびに、情報を育てていける）。
 // =============================================================
-import { useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { X, Sparkles, Loader2 } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { NotFoundPrivateNote } from "@/components/not-found-private-note";
 import { DeferredSheetField } from "@/components/profile-sheet/deferred-sheet-field";
 import { saveDeferredSheet } from "@/components/profile-sheet/profile-sheet-shared";
+import { ExternalContactSelect, useOwnContacts, type PickableContact } from "@/components/external-contact-select";
+import { ContactSnsFields, EMPTY_SNS, snsFromContact, snsPayload } from "@/components/contact-sns-fields";
 import type { ProfileSheetFields } from "@shared/types";
 
 type Visibility = "private" | "existence" | "full";
@@ -39,6 +43,51 @@ export function AddContactFromBookingModal({ bookingId, guestName, guestCompany,
   const [aiSummary, setAiSummary] = useState<{ summary: string; detail: string } | null>(null);
   const [aiError, setAiError] = useState("");
   const [sheet, setSheet] = useState<ProfileSheetFields | null>(null);
+  const [sns, setSns] = useState(EMPTY_SNS);
+
+  // すでに登録済みの人脈のどの方にあたるか（招待のときに選んだ方、または同じメールアドレスの方）。見つかれば、その方の情報を更新する
+  const [target, setTarget] = useState<PickableContact | null>(null);
+  const contacts = useOwnContacts();
+  const { data: matchData } = useQuery({
+    queryKey: ["scheduler", "bookings", "contact-match", bookingId],
+    queryFn: () => api.get<{ data: { contactId: string | null } }>(`/scheduler/bookings/${bookingId}/contact-match`),
+  });
+  /** 登録済みの方を、更新の相手にして、入力欄に今の内容を入れる */
+  function applyTarget(ct: PickableContact) {
+    setTarget(ct);
+    setName(ct.name);
+    setSpecialty(ct.specialty ?? "");
+    setCompany(ct.company ?? guestCompany ?? "");
+    // 外部ゲストの回答から自動で入った定型の備考は、引き継がない
+    setNote(ct.source === "guest" ? "" : ct.note ?? "");
+    setVisibility(ct.visibility);
+    setSns(snsFromContact(ct));
+    setAiSummary(null);
+    setAiError("");
+  }
+  // 「この方ではない」を選んだら、新しい方として、最初の入力に戻す
+  function clearTarget() {
+    setTarget(null);
+    setName(guestName);
+    setSpecialty("");
+    setCompany(guestCompany ?? "");
+    setNote("");
+    setVisibility("existence");
+    setSns(EMPTY_SNS);
+    setAiSummary(null);
+    setAiError("");
+  }
+  // 自動で見つかった方は、画面を開いたときに1回だけ、更新の相手にする（「この方ではない」を選んだあとは、勝手に戻さない）
+  const autoApplied = useRef(false);
+  useEffect(() => {
+    if (autoApplied.current) return;
+    const id = matchData?.data.contactId;
+    if (!id || contacts.length === 0) return;
+    const ct = contacts.find((x) => x.id === id);
+    if (!ct) return;
+    autoApplied.current = true;
+    applyTarget(ct);
+  }, [matchData, contacts]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const generateSummary = useMutation({
     mutationFn: () => api.post<{ data: SummaryPreview }>("/collab/contacts/generate-summary-preview", {
@@ -65,17 +114,35 @@ export function AddContactFromBookingModal({ bookingId, guestName, guestCompany,
 
   const create = useMutation({
     mutationFn: async () => {
-      const res = await api.post<{ data: { id: string } }>("/collab/contacts", {
-        name: name.trim(),
-        specialty: specialty.trim() || undefined,
-        company: company.trim() || undefined,
-        note: note.trim() || undefined,
-        visibility,
-        sourceBookingId: bookingId,
-        ...(aiSummary ? { businessSummary: aiSummary.summary, businessSummaryDetail: aiSummary.detail } : {}),
-      });
+      let contactId: string;
+      if (target) {
+        // 登録済みの人脈を、いまの内容で更新して、この1to1を結びつける（新しい人脈は作らない）
+        await api.patch(`/collab/contacts/${target.id}`, {
+          name: name.trim(),
+          specialty: specialty.trim(),
+          company: company.trim(),
+          note: note.trim(),
+          visibility,
+          ...snsPayload(sns),
+          ...(aiSummary ? { businessSummary: aiSummary.summary, businessSummaryDetail: aiSummary.detail } : {}),
+        });
+        await api.post(`/scheduler/bookings/${bookingId}/link-contact`, { contactId: target.id });
+        contactId = target.id;
+      } else {
+        const res = await api.post<{ data: { id: string } }>("/collab/contacts", {
+          name: name.trim(),
+          specialty: specialty.trim() || undefined,
+          company: company.trim() || undefined,
+          note: note.trim() || undefined,
+          visibility,
+          ...snsPayload(sns),
+          sourceBookingId: bookingId,
+          ...(aiSummary ? { businessSummary: aiSummary.summary, businessSummaryDetail: aiSummary.detail } : {}),
+        });
+        contactId = res.data.id;
+      }
       // もらった資料のメモは、人脈ができたあとで保存する。失敗しても、人脈の登録は取り消さない
-      const sheetSaved = await saveDeferredSheet(res.data.id, sheet);
+      const sheetSaved = await saveDeferredSheet(contactId, sheet);
       if (!sheetSaved) window.alert("人脈は登録しました。ただ、もらった資料のメモは保存できませんでした。外部人脈の一覧から名前を押して、もう一度取り込んでください。");
     },
     onSuccess: () => {
@@ -86,7 +153,7 @@ export function AddContactFromBookingModal({ bookingId, guestName, guestCompany,
       qc.invalidateQueries({ queryKey: ["scheduler", "bookings"] });
       onClose();
     },
-    onError: (e: Error) => setError(e.message || "登録に失敗しました"),
+    onError: (e: Error) => setError(e.message || (target ? "更新に失敗しました" : "登録に失敗しました")),
   });
 
   function handleSubmit() {
@@ -100,13 +167,34 @@ export function AddContactFromBookingModal({ bookingId, guestName, guestCompany,
       <div className="card-paper p-5 w-full max-w-sm rounded-3xl max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-1">
           <h2 className="text-base font-semibold" style={{ fontFamily: "var(--font-klee)", color: "var(--color-ink-900)" }}>
-            🌐 外部人脈に追加
+            {target ? "🌐 外部人脈を更新" : "🌐 外部人脈に追加"}
           </h2>
           <button onClick={onClose} className="shrink-0"><X size={18} style={{ color: "var(--color-ink-400)" }} /></button>
         </div>
         <p className="text-xs mb-3" style={{ color: "var(--color-ink-500)" }}>
           会社名を入れておくと、会社概要は後から自動で生成されます。連絡先（メール・電話番号など）は保存されません。
         </p>
+
+        {target ? (
+          <div className="rounded-xl px-3 py-2.5 mb-3 space-y-1.5" style={{ background: "rgba(90,140,92,0.1)" }}>
+            <p className="text-sm font-medium" style={{ color: "var(--color-ink-800)" }}>
+              📇 登録済みの「{target.name}さん」の情報を更新します
+            </p>
+            <p className="text-xs leading-relaxed" style={{ color: "var(--color-ink-600)" }}>
+              新しい人としては登録しません。今回の1to1で分かったことがあれば、下の内容を書き換えてください（今の内容が入っています）。
+            </p>
+            <button type="button" onClick={clearTarget} className="text-xs font-medium underline underline-offset-2" style={{ color: "var(--color-ink-500)" }}>
+              この方ではない場合は、こちら
+            </button>
+          </div>
+        ) : (
+          <div className="mb-3">
+            <ExternalContactSelect
+              label="📇 すでに人脈に登録している方ですか？ 選ぶと、その方の情報を更新できます"
+              onPick={applyTarget}
+            />
+          </div>
+        )}
 
         <DeferredSheetField name={name} value={sheet} defaultToday
           onChange={(v) => {
@@ -144,9 +232,11 @@ export function AddContactFromBookingModal({ bookingId, guestName, guestCompany,
           </div>
         )}
 
-        <label className="block text-xs font-medium mb-1" style={{ color: "var(--color-ink-600)" }}>備考</label>
+        <label className="block text-xs font-medium mb-1" style={{ color: "var(--color-ink-600)" }}>備考{target && "（以前の内容が入っています。書き足してください）"}</label>
         <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="例: 紹介で1to1を実施"
           className="w-full px-3 py-2 rounded-xl border text-sm mb-3" style={{ borderColor: "var(--color-paper-300)" }} />
+
+        <ContactSnsFields value={sns} onChange={(patch) => setSns((v) => ({ ...v, ...patch }))} />
 
         <label className="block text-xs font-medium mb-1" style={{ color: "var(--color-ink-600)" }}>公開範囲</label>
         <select value={visibility} onChange={(e) => setVisibility(e.target.value as Visibility)}
@@ -166,7 +256,7 @@ export function AddContactFromBookingModal({ bookingId, guestName, guestCompany,
           <button onClick={handleSubmit} disabled={create.isPending}
             className="flex-1 py-2.5 rounded-2xl text-sm font-medium text-white disabled:opacity-50"
             style={{ background: "var(--color-brand)" }}>
-            登録する
+            {create.isPending ? (target ? "更新中…" : "登録中…") : target ? "更新する" : "登録する"}
           </button>
         </div>
       </div>

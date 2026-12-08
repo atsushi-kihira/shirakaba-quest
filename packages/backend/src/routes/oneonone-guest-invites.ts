@@ -18,6 +18,7 @@ import { isGoogleCalendarConnected, getAvailableConferenceTypes } from "../servi
 import { createBookingForConfirmedSlot } from "../services/bookingCreation.ts";
 import { listOneOnOneEvents, resolveOneOnOneEvent } from "../services/oneonone-event.ts";
 import { resolveEffectiveMemberId, isMemberApproved } from "../services/resolve-member.ts";
+import { findOwnContact } from "../services/guest-contacts.ts";
 import type { Env, Variables } from "../types.ts";
 
 export const oneOnOneGuestInviteRoutes = new Hono<{ Bindings: Env; Variables: Variables }>();
@@ -71,6 +72,8 @@ oneOnOneGuestInviteRoutes.post("/", async (c) => {
     notifyByEmail?: boolean;
     /** 結びつける1to1イベント（ビジターとの1to1向け） */
     eventCampaignId?: string;
+    /** 登録済みの外部人脈から選んだ場合の、その人脈のID（同じ方との1to1を、同じ人脈の更新として扱う） */
+    contactId?: string;
   }>();
 
   if (body.arrangementMethod !== "public_url" && body.arrangementMethod !== "candidates") {
@@ -82,17 +85,24 @@ oneOnOneGuestInviteRoutes.post("/", async (c) => {
   // 誰宛のURLかを予約ページ側で示せるよう、メール案内の有無に関わらず名前は必須にする
   // （候補日提示方式は案内しない場合、相手自身がリンクを開いた際に名前を入力してもらう）。
   const notifyByEmail = body.notifyByEmail === true;
+  // 登録済みの外部人脈から選んだ場合は、名前・メールアドレスの入力が空でも、その人脈の内容を使う
+  const contact = body.contactId ? await findOwnContact(db, hostMemberId, body.contactId) : null;
+  if (body.contactId && !contact) {
+    return c.json({ error: { code: "bad_request", message: "選んだ外部人脈が見つかりません。選び直してください" } }, 400);
+  }
+  const inputName = body.guestName?.trim() || contact?.name || "";
+  const inputEmail = body.guestEmail?.trim() || (notifyByEmail ? contact?.email ?? "" : "");
   const nameRequired = notifyByEmail || body.arrangementMethod === "public_url";
-  if (nameRequired && !body.guestName?.trim()) {
+  if (nameRequired && !inputName) {
     return c.json({ error: { code: "bad_request", message: "招待する相手の名前を入力してください" } }, 400);
   }
-  if (notifyByEmail && !body.guestEmail?.trim()) {
+  if (notifyByEmail && !inputEmail) {
     return c.json({ error: { code: "bad_request", message: "メールで案内する場合は、相手のメールアドレスを入力してください" } }, 400);
   }
-  if (body.guestEmail?.trim()) {
+  if (inputEmail) {
     // メール案内しない場合でも、メールアドレスを入力したなら形式だけは検証する
     const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRe.test(body.guestEmail)) {
+    if (!emailRe.test(inputEmail)) {
       return c.json({ error: { code: "bad_request", message: "メールアドレスの形式が正しくありません" } }, 400);
     }
   }
@@ -133,8 +143,8 @@ oneOnOneGuestInviteRoutes.post("/", async (c) => {
   const validityHours = await getSchedulerLinkValidityHours(db);
   const expiresAt = now + validityHours * 3600;
 
-  const guestName = body.guestName?.trim() ?? "";
-  const guestEmail = body.guestEmail?.trim() ?? "";
+  const guestName = inputName;
+  const guestEmail = inputEmail;
 
   await db.insert(schema.oneOnOneGuestInvites).values({
     id,
@@ -149,6 +159,7 @@ oneOnOneGuestInviteRoutes.post("/", async (c) => {
     customDurationMinutes,
     customNote: body.note?.trim() || null,
     eventCampaignId,
+    contactId: contact?.id ?? null,
     createdAt: now,
   });
 
@@ -218,11 +229,17 @@ oneOnOneGuestInviteRoutes.post("/prearranged", async (c) => {
     note?: string;
     notifyByEmail?: boolean;
     eventCampaignId?: string;
+    /** 登録済みの外部人脈から選んだ場合の、その人脈のID */
+    contactId?: string;
   }>();
 
-  const guestName = body.guestName?.trim() ?? "";
-  const guestEmail = body.guestEmail?.trim() ?? "";
   const notifyByEmail = body.notifyByEmail === true;
+  const contact = body.contactId ? await findOwnContact(db, hostMemberId, body.contactId) : null;
+  if (body.contactId && !contact) {
+    return c.json({ error: { code: "bad_request", message: "選んだ外部人脈が見つかりません。選び直してください" } }, 400);
+  }
+  const guestName = body.guestName?.trim() || contact?.name || "";
+  const guestEmail = body.guestEmail?.trim() || (notifyByEmail ? contact?.email ?? "" : "");
   if (!guestName) {
     return c.json({ error: { code: "bad_request", message: "相手の名前を入力してください" } }, 400);
   }
@@ -312,6 +329,7 @@ oneOnOneGuestInviteRoutes.post("/prearranged", async (c) => {
     customNote: note || null,
     resultingBookingId: result.bookingId,
     eventCampaignId,
+    contactId: contact?.id ?? null,
     createdAt: now,
   });
 

@@ -14,6 +14,7 @@ import { DurationSelect } from "@/components/duration-select";
 import { useDefaultMeetingDuration } from "@/hooks/use-default-meeting-duration";
 import { OneOnOneEventSelector } from "@/components/oneonone-event-selector";
 import { useAuthStore } from "@/stores/auth-store";
+import { ExternalContactSelect, PickedContactChip, type PickableContact } from "@/components/external-contact-select";
 
 type ConnectedStatus = { data: { connected: boolean } };
 type ConferenceType = "zoom" | "google_meet" | "manual" | "none";
@@ -63,11 +64,14 @@ export function GuestPrearrangedModal({
   initialName = "",
   initialEmail = "",
   initialNotify = true,
+  initialContact = null,
   onClose,
 }: {
   initialName?: string;
   initialEmail?: string;
   initialNotify?: boolean;
+  /** 招待の画面で、登録済みの外部人脈から選んでいた場合のその人脈 */
+  initialContact?: PickableContact | null;
   onClose: () => void;
 }) {
   const qc = useQueryClient();
@@ -75,6 +79,8 @@ export function GuestPrearrangedModal({
   const [guestName, setGuestName] = useState(initialName);
   const [guestEmail, setGuestEmail] = useState(initialEmail);
   const [notifyByEmail, setNotifyByEmail] = useState(initialNotify);
+  // 登録済みの外部人脈から選んだ相手（同じ方との1to1を、新しい人にせず、同じ人脈の更新として扱う）
+  const [pickedContact, setPickedContact] = useState<PickableContact | null>(initialContact);
   const [eventCampaignId, setEventCampaignId] = useState("");
   const [title, setTitle] = useState("");
   const [date, setDate] = useState(todayYMD());
@@ -128,6 +134,7 @@ export function GuestPrearrangedModal({
         note: note.trim() || undefined,
         notifyByEmail,
         eventCampaignId: eventCampaignId || undefined,
+        contactId: pickedContact?.id,
       });
     },
     onSuccess: (res) => {
@@ -193,6 +200,19 @@ export function GuestPrearrangedModal({
 
             <div className="space-y-4">
               <OneOnOneEventSelector target="visitor" value={eventCampaignId} onChange={setEventCampaignId} />
+
+              {pickedContact ? (
+                <PickedContactChip contact={pickedContact} onClear={() => setPickedContact(null)} />
+              ) : (
+                <ExternalContactSelect
+                  label="📇 登録済みの外部人脈から選ぶ（2回目以降の方に便利です）"
+                  onPick={(ct) => {
+                    setPickedContact(ct);
+                    setGuestName(ct.name);
+                    if (ct.email) setGuestEmail(ct.email);
+                  }}
+                />
+              )}
 
               <div>
                 <label className="block text-xs font-medium mb-1" style={{ color: "var(--color-ink-600)" }}>

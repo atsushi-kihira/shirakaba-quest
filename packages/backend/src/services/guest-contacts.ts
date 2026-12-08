@@ -73,6 +73,41 @@ export async function registerGuestAsContact(
   return insertGuestContact(db, ownerMemberId, { name, email, company }, "existence");
 }
 
+/** 招待のときに選ばれた外部人脈が、本当に自分の人脈か確かめて返す（他の人の人脈は使えない） */
+export async function findOwnContact(
+  db: Db, ownerMemberId: string, contactId: string | null | undefined,
+): Promise<{ id: string; name: string; email: string | null } | null> {
+  if (!contactId) return null;
+  const row = await db.select({ id: schema.externalContacts.id, name: schema.externalContacts.name, email: schema.externalContacts.email })
+    .from(schema.externalContacts)
+    .where(and(eq(schema.externalContacts.id, contactId), eq(schema.externalContacts.ownerMemberId, ownerMemberId))).get();
+  return row ?? null;
+}
+
+/**
+ * 1to1を終えた外部ゲストが、すでに登録済みの外部人脈のどの方にあたるかを探す。
+ *   1) 招待のときに、登録済みの人脈から選んでいれば、その方
+ *   2) そうでなければ、予約のメールアドレスと同じメールアドレスの人脈
+ * 見つからなければ null（新しい方として登録する）
+ */
+export async function findContactForBooking(
+  db: Db, ownerMemberId: string, booking: { guestInviteId: string | null; guestEmail: string },
+): Promise<{ id: string; via: "invite" | "email" } | null> {
+  if (booking.guestInviteId) {
+    const invite = await db.select({ contactId: schema.oneOnOneGuestInvites.contactId }).from(schema.oneOnOneGuestInvites)
+      .where(eq(schema.oneOnOneGuestInvites.id, booking.guestInviteId)).get();
+    const picked = await findOwnContact(db, ownerMemberId, invite?.contactId);
+    if (picked) return { id: picked.id, via: "invite" };
+  }
+  const email = normalizeEmail(booking.guestEmail ?? "");
+  if (isEmailLike(email)) {
+    const byEmail = await db.select({ id: schema.externalContacts.id }).from(schema.externalContacts)
+      .where(and(eq(schema.externalContacts.ownerMemberId, ownerMemberId), sql`lower(${schema.externalContacts.email}) = ${email}`)).get();
+    if (byEmail) return { id: byEmail.id, via: "email" };
+  }
+  return null;
+}
+
 export async function countPublicContacts(db: Db, ownerMemberId: string): Promise<number> {
   return (await db.select({ id: schema.externalContacts.id }).from(schema.externalContacts)
     .where(and(eq(schema.externalContacts.ownerMemberId, ownerMemberId), ne(schema.externalContacts.visibility, "private"))).all()).length;

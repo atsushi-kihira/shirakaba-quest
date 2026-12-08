@@ -261,6 +261,10 @@ export const externalContacts = sqliteTable("external_contacts", {
   visibility:    text("visibility").notNull().default("existence"), // 'private' | 'existence' | 'full'
   // メールアドレス（任意）。招待メールの送り先にだけ使う。登録した本人以外には、どの画面・AIにも渡さない
   email:         text("email"),
+  // SNSのつながり（任意）。その人を見分けられるURLまたはID。メールアドレスと同じく、登録した本人以外には、どの画面・AIにも渡さない
+  snsMessenger:  text("sns_messenger"), // Facebookメッセンジャー
+  snsLinkedin:   text("sns_linkedin"),  // LinkedIn
+  snsLine:       text("sns_line"),      // LINE
   source:        text("source").notNull().default("manual"),   // 'manual' | 'generic' | 'eight'
   createdAt:     integer("created_at").notNull(),
   updatedAt:     integer("updated_at").notNull(),
@@ -653,6 +657,7 @@ export const oneOnOneGuestInvites = sqliteTable("one_on_one_guest_invites", {
   selectedSlotId:        text("selected_slot_id"), // one_on_one_guest_invite_candidate_slots.id
   resultingBookingId:    text("resulting_booking_id"), // bookings.id
   eventCampaignId:       text("event_campaign_id"), // 招待時に選んだ「ビジターとの1to1」イベント
+  contactId:             text("contact_id"), // 招待時に選んだ、登録済みの外部人脈（external_contacts.id）。同じ方との1to1を、同じ人脈の更新として扱う
   createdAt:             integer("created_at").notNull(),
 });
 
