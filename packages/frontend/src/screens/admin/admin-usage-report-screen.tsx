@@ -6,11 +6,11 @@ import { ChevronUp, ChevronDown, ChevronRight, Loader2 } from "lucide-react";
 import { AccessChart } from "./_access-chart";
 import { PeriodSwitcher, rangeTitle } from "./_period-switcher";
 import { AdminMemberUsageModal } from "./_admin-member-usage-modal";
-import { FEATURES, STATUS_LABEL, fmtDate, useUsagePeriod, useUsageReport, type MemberUsage, type FeatureKey } from "./_usage-shared";
+import { FEATURES, REFERENCES, STATUS_LABEL, fmtDate, useUsagePeriod, useUsageReport, type MemberUsage, type FeatureKey, type ReferenceKey } from "./_usage-shared";
 import { UsageSummaryCards } from "./_usage-summary-cards";
 
 /** `screen:home` のように、画面ごとの閲覧数の列を指す */
-type SortKey = "name" | "status" | "lastLoginAt" | FeatureKey | "visits" | "views" | "actions" | `screen:${string}`;
+type SortKey = "name" | "status" | "lastLoginAt" | FeatureKey | ReferenceKey | "visits" | "views" | "actions" | `screen:${string}`;
 
 function sortValue(r: MemberUsage, key: SortKey): string | number | null {
   if (key.startsWith("screen:")) return r.viewsByScreen[key.slice("screen:".length)] ?? 0;
@@ -71,6 +71,13 @@ export function AdminUsageReportScreen() {
     totalExclTop: mostActive ? rows.filter((r) => r.id !== mostActive.id).reduce((s, r) => s + (r[f.key] as number), 0) : 0,
   }));
   const maxFeatureTotal = Math.max(1, ...featureTotals.map((f) => f.total));
+  // レポートの参照（操作件数には含めない）。機能別の合計の下に、別に並べる
+  const referenceTotals = REFERENCES.map((f) => ({
+    ...f,
+    total: rows.reduce((s, r) => s + r[f.key], 0),
+    totalExclTop: mostActive ? rows.filter((r) => r.id !== mostActive.id).reduce((s, r) => s + r[f.key], 0) : 0,
+  }));
+  const maxReferenceTotal = Math.max(1, ...referenceTotals.map((f) => f.total));
   // 画面別の閲覧数（全体）。閲覧のない画面も、0件として並べる
   const viewTotals = screens.map((s) => ({ ...s, total: data?.viewBreakdown.find((v) => v.screen === s.screen)?.count ?? 0 }));
   const maxViewTotal = Math.max(1, ...viewTotals.map((v) => v.total));
@@ -151,9 +158,27 @@ export function AdminUsageReportScreen() {
                 </div>
               ))}
             </div>
+            {/* レポートの参照：操作件数には含めず、別に確認できるようにする */}
+            <p className="text-xs font-medium mt-4 mb-2" style={{ color: "var(--color-ink-600)" }}>レポートの参照（上の操作件数には含みません）</p>
+            <div className="space-y-2">
+              {referenceTotals.map((f) => (
+                <div key={f.key} className="flex items-center gap-3">
+                  <span className="w-28 shrink-0 text-xs" style={{ color: "var(--color-ink-600)" }}>{f.label}</span>
+                  <div className="flex-1 h-2 rounded-full overflow-hidden" style={{ background: "var(--color-paper-200)" }}>
+                    <div className="h-full rounded-full" style={{ width: `${f.total === 0 ? 0 : Math.max(4, Math.round((f.total / maxReferenceTotal) * 100))}%`, background: "var(--color-accent)" }} />
+                  </div>
+                  <span className="w-24 shrink-0 text-right text-xs font-semibold tabular-nums" style={{ color: "var(--color-ink-800)" }}>
+                    {f.total.toLocaleString()}
+                    {f.totalExclTop !== f.total && (
+                      <span className="font-normal ml-1" style={{ color: "var(--color-ink-400)" }}>({f.totalExclTop})</span>
+                    )}
+                  </span>
+                </div>
+              ))}
+            </div>
             <p className="text-xs mt-3" style={{ color: "var(--color-ink-500)" }}>
-              1to1・人脈登録・金の卵・金のガチョウ・ミーティング主催・クエスト挑戦・カード発注・ご縁さがしの件数です。ログインや、画面を見ただけの利用は含めていません。
-              画面を見た回数は、メンバー別の「画面閲覧数」と、下の「画面別の閲覧数」にまとめています。
+              上の棒は、1to1・人脈登録・金の卵・金のガチョウ・ミーティング主催・クエスト挑戦・カード発注・ご縁さがしの件数です。ログインや、画面を見ただけの利用は含めていません。
+              「レポートの参照」は、メンバーが自分のレポートを開いた回数です（同じ画面の5分以内の連続閲覧は1回）。画面を見た回数でもあるので、メンバー別の「画面閲覧数」と、下の「画面別の閲覧数」にも入っています。記録は、この機能を分けて数え始めた日以降の分だけです。
             </p>
             {mostActive && (
               <p className="text-xs mt-3" style={{ color: "var(--color-ink-400)" }}>
@@ -191,7 +216,7 @@ export function AdminUsageReportScreen() {
             </h2>
             <p className="text-xs mb-3" style={{ color: "var(--color-ink-500)" }}>
               列見出しをタップ・クリックすると並び替えできます。ゲストと休会中の方は、最初は表示しません（下のチェックで表示できます）。上のサマリーや機能別の件数には、これらの方も含まれています。メンバーの行をタップ・クリックすると、そのメンバーの詳しい利用状況（プロフィール・訪問回数・機能ごとの操作件数・よくやりとりしている相手）を見られます。
-              「訪問回数」は、アプリを使った回数です。ログイン・アプリを開いた・画面を見た・何かを登録した、などの利用の時刻をつなげて、最後の利用から30分あいたら、別の訪問と数えます。「画面閲覧数」は、見た画面の数です（ホーム・ミーティング・通知などと、協働マップ・チーム詳細などの協働画面の合計。同じ画面の5分以内の連続閲覧は1回）。「操作件数」は、1to1・人脈登録・金の卵・金のガチョウ・ミーティング主催・クエスト挑戦・カード発注・ご縁さがしの件数を足したものです。
+              「訪問回数」は、アプリを使った回数です。ログイン・アプリを開いた・画面を見た・何かを登録した、などの利用の時刻をつなげて、最後の利用から30分あいたら、別の訪問と数えます。「画面閲覧数」は、見た画面の数です（ホーム・ミーティング・通知などと、協働マップ・チーム詳細などの協働画面の合計。同じ画面の5分以内の連続閲覧は1回）。「操作件数」は、1to1・人脈登録・金の卵・金のガチョウ・ミーティング主催・クエスト挑戦・カード発注・ご縁さがしの件数を足したものです。操作件数の右の「メンバートラフィックライトレポート参照」「トレーニングレポート参照」は、メンバーが自分のレポートを開いた回数で、操作件数には含みません（画面閲覧数には入っています）。
               画面の閲覧とアプリを開いた記録は、記録の仕組みができた日以降にしかありません。それ以前の訪問は、1to1や人脈の登録などの操作があった時刻から数えています。
               「1to1」は、メンバー同士の1to1に、外部ゲストとの予約・予約ページ経由の1to1（キャンセルを除く）を加えた件数です。{unit !== "all" && "（件数は上で選んだ期間のもの。最終ログインは、期間に関係なく最も新しい日です）"}
             </p>
@@ -213,7 +238,7 @@ export function AdminUsageReportScreen() {
             </div>
             {/* 人数が多くて下まで見えないときも、列のタイトル行が見えたままになるよう、表の枠の中で縦にもスクロールさせる */}
             <div className="overflow-auto rounded-2xl" style={{ border: "1px solid var(--color-paper-300)", maxHeight: "min(70vh, 640px)" }}>
-              <table className="w-full" style={{ minWidth: splitViews ? 1120 + screens.length * 72 : 1120 }}>
+              <table className="w-full" style={{ minWidth: (splitViews ? 1120 + screens.length * 72 : 1120) + REFERENCES.length * 110 }}>
                 <thead>
                   <tr>
                     <th onClick={() => handleSort("name")} className="px-2.5 py-2.5 text-left text-xs font-medium cursor-pointer select-none whitespace-nowrap sticky top-0 left-0 z-20"
@@ -231,7 +256,8 @@ export function AdminUsageReportScreen() {
                     <ThSort label="画面閲覧数" sortKeyValue="views" hint="見た画面の数です（ホーム・ミーティング・通知などと、協働画面の合計。同じ画面の5分以内の連続閲覧は1回）" />
                     {splitViews && screens.map((s) => <ThSort key={s.screen} label={`👀${s.label}`} sortKeyValue={`screen:${s.screen}`} hint={`「${s.label}」画面の閲覧数`} />)}
                     {FEATURES.map((f) => <ThSort key={f.key} label={f.label} sortKeyValue={f.key} />)}
-                    <ThSort label="操作件数" sortKeyValue="actions" hint="1to1・人脈登録・金の卵・金のガチョウ・ミーティング主催・クエスト挑戦・カード発注・ご縁さがしの件数の合計です（ログイン・訪問・画面の閲覧は含みません）" />
+                    <ThSort label="操作件数" sortKeyValue="actions" hint="1to1・人脈登録・金の卵・金のガチョウ・ミーティング主催・クエスト挑戦・カード発注・ご縁さがしの件数の合計です（ログイン・訪問・画面の閲覧・レポートの参照は含みません）" />
+                    {REFERENCES.map((f) => <ThSort key={f.key} label={f.label} sortKeyValue={f.key} hint="自分のレポートを開いた回数です（操作件数には含みません）" />)}
                   </tr>
                 </thead>
                 <tbody>
@@ -270,6 +296,9 @@ export function AdminUsageReportScreen() {
                       <td className="px-2.5 py-2 text-right text-sm tabular-nums" style={{ color: r.cardOrder === 0 ? "var(--color-ink-400)" : "var(--color-ink-800)" }}>{r.cardOrder}</td>
                       <td className="px-2.5 py-2 text-right text-sm tabular-nums" style={{ color: r.enishi === 0 ? "var(--color-ink-400)" : "var(--color-ink-800)" }}>{r.enishi}</td>
                       <td className="px-2.5 py-2 text-right text-sm font-bold tabular-nums" style={{ color: r.actions === 0 ? "var(--color-ink-400)" : "var(--color-brand)" }}>{r.actions}</td>
+                      {REFERENCES.map((f) => (
+                        <td key={f.key} className="px-2.5 py-2 text-right text-sm tabular-nums" style={{ color: r[f.key] === 0 ? "var(--color-ink-400)" : "var(--color-ink-800)" }}>{r[f.key]}</td>
+                      ))}
                     </tr>
                   ))}
                 </tbody>

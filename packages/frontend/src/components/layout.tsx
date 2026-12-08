@@ -68,7 +68,10 @@ function useScreenViewTracking() {
   const isMember = user?.userType === "member";
   useEffect(() => {
     if (!isMember) return;
-    const screen = VIEW_SCREEN_BY_SEGMENT[pathname.split("/")[1] ?? ""];
+    // マイページの中の「メンバートラフィックライトレポート」「トレーニングレポート」は、マイページとは別に数える
+    const screen = pathname.startsWith("/me/stats") ? "mtlr"
+      : pathname.startsWith("/me/training") ? "training"
+      : VIEW_SCREEN_BY_SEGMENT[pathname.split("/")[1] ?? ""];
     if (!screen) return;
     api.post("/access/view", { screen }).catch(() => {});
   }, [pathname, isMember]);

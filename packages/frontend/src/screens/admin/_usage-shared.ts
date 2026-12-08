@@ -35,6 +35,10 @@ export type MemberUsage = {
   quest: number;
   cardOrder: number;
   enishi: number;
+  /** 自分のメンバートラフィックライトレポートを参照した回数（画面閲覧数の一部。操作件数には含めない） */
+  mtlrView: number;
+  /** 自分のトレーニングレポートを参照した回数（画面閲覧数の一部。操作件数には含めない） */
+  trainingView: number;
   /** 操作件数（1to1・人脈登録など、何かを作った・実行した件数。ログイン・訪問・画面の閲覧は含めない） */
   actions: number;
 };
@@ -70,6 +74,14 @@ export const FEATURES: { key: FeatureKey; label: string }[] = [
   { key: "quest", label: "クエスト挑戦" },
   { key: "cardOrder", label: "カード発注" },
   { key: "enishi", label: "ご縁さがし" },
+];
+
+/** レポートの参照の内訳（操作件数には含めず、別に確認できるようにしている） */
+export type ReferenceKey = "mtlrView" | "trainingView";
+
+export const REFERENCES: { key: ReferenceKey; label: string }[] = [
+  { key: "mtlrView", label: "メンバートラフィックライトレポート参照" },
+  { key: "trainingView", label: "トレーニングレポート参照" },
 ];
 
 export function fmtDate(ts: number | null): string {

@@ -17,7 +17,7 @@ import { fmtDateISO } from "@/lib/date";
 import { AdminMemberDetailModal, type AdminMemberDetailBase } from "./_admin-member-detail-modal";
 import { AccessChart } from "./_access-chart";
 import { PeriodSwitcher } from "./_period-switcher";
-import { FEATURES, STATUS_LABEL, fmtDate, useUsagePeriod, type MemberUsage } from "./_usage-shared";
+import { FEATURES, REFERENCES, STATUS_LABEL, fmtDate, useUsagePeriod, type MemberUsage } from "./_usage-shared";
 import type { PeriodChoice } from "./_period-switcher";
 
 type Partner = {
@@ -198,9 +198,23 @@ export function AdminMemberUsageModal({ memberId, initialUnit, initialDate, onCl
                   );
                 })}
               </div>
+              <p className="text-xs mt-3 mb-2" style={{ color: "var(--color-ink-500)" }}>レポートの参照（操作件数には含みません）</p>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                {REFERENCES.map((f) => {
+                  const value = row[f.key];
+                  return (
+                    <div key={f.key} className="rounded-xl px-3 py-2" style={{ background: "var(--color-paper-200)" }}>
+                      <p className="text-[11px]" style={{ color: "var(--color-ink-500)" }}>{f.label}</p>
+                      <p className="text-lg font-bold tabular-nums" style={{ color: value === 0 ? "var(--color-ink-400)" : "var(--color-ink-800)" }}>
+                        {value}<span className="text-xs font-normal ml-0.5" style={{ color: "var(--color-ink-500)" }}>回</span>
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
               <p className="text-xs mt-3" style={{ color: "var(--color-ink-500)" }}>
                 訪問回数は、最後の利用から30分あいたら別の訪問と数えます。画面閲覧数は、見た画面の数です（同じ画面の5分以内の連続閲覧は1回）。
-                操作件数は、上の内訳の合計です（ログイン・訪問・画面の閲覧は含みません）。
+                操作件数は、「操作件数の内訳」の合計です（ログイン・訪問・画面の閲覧は含みません）。
               </p>
             </>
           )}

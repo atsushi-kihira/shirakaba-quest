@@ -5,6 +5,7 @@
 //   ・訪問回数（visits）: 最後の利用から30分あいたら別の訪問と数える（services/usage-visits.ts）
 //   ・画面閲覧数（views）: 見た画面の数（情報参照 view ＋ 協働画面 collabView）
 //   ・操作件数（actions）: データを作る・更新する操作の件数（ログインや画面の閲覧は含めない）
+//   ・レポートの参照（mtlrView・trainingView）: 自分のメンバートラフィックライトレポート／トレーニングレポートを開いた回数（画面閲覧数の一部。操作件数には含めない）
 // GET /api/admin/usage-report/access?unit=day|week|month|all&date=YYYY-MM-DD&tz=Asia/Tokyo[&memberId=] — 訪問回数（棒グラフ用。all は月ごと）
 // GET /api/admin/usage-report/members/:id?unit=...&date=...&tz=... — メンバー1人の内訳と、よくやりとりしている相手
 //
@@ -197,6 +198,9 @@ async function buildUsageReport(db: Db, unit: AccessUnit | "all", date: string, 
   // 画面の閲覧は、協働画面（協働マップ・チーム詳細など）と、それ以外（情報参照）に分けて数え、合計を画面閲覧数とする
   const viewMap = countByMember(screenViewRows.filter((r) => r.screen !== COLLAB_SCREEN));
   const collabViewMap = countByMember(screenViewRows.filter((r) => r.screen === COLLAB_SCREEN));
+  // 自分のレポートの参照（マイページの「メンバートラフィックライトレポート」「トレーニングレポート」を開いた回数）。画面閲覧数にも含まれるが、機能ごとに別に確認できるよう、単独でも数える
+  const mtlrViewMap = countByMember(screenViewRows.filter((r) => r.screen === "mtlr"));
+  const trainingViewMap = countByMember(screenViewRows.filter((r) => r.screen === "training"));
   // 画面ごとの閲覧回数の内訳（メンバーごと、および対象メンバー全体。管理画面の「画面閲覧数」の内訳に使う）
   const memberIdSet = new Set(members.map((m) => m.id));
   const viewsByScreenMap = new Map<string, Record<string, number>>();
@@ -236,6 +240,9 @@ async function buildUsageReport(db: Db, unit: AccessUnit | "all", date: string, 
       views: view + collabView,
       view, collabView,
       viewsByScreen: viewsByScreenMap.get(m.id) ?? {},
+      // レポートの参照（操作件数には含めない）
+      mtlrView: mtlrViewMap.get(m.id) ?? 0,
+      trainingView: trainingViewMap.get(m.id) ?? 0,
       oneonone, contact, contactEight, egg, goose, meeting, quest, cardOrder, enishi,
       // 操作件数は、データを作る・更新する操作の件数（ログイン・訪問・画面の閲覧は含めない）
       actions: oneonone + contact + egg + goose + meeting + quest + cardOrder + enishi,
