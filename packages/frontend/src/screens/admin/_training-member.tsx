@@ -3,6 +3,7 @@
 // ・入会1年未満の人 … 入会初期の「推奨期間」（2か月・6か月）に受けているかを見て、過ぎていれば受講を勧める説明を出す
 // ・入会1年以上の人 … 「未受講」が、受けたことがないのか、期限切れなのか区別できないことを伝える
 // =============================================================
+import { useEffect, useRef } from "react";
 import { X } from "lucide-react";
 import {
   COUNTED_KEYS, JOURNEY_KEYS, LEADER_RULE_TEXT, TRAINING_BY_KEY, TRAINING_DEFS, countTaken, isTaken, overdueMessage, summarizeRate, veteranMessage,
@@ -34,6 +35,12 @@ type Props = {
 export function TrainingMemberPanel({ reports, reportIndex, personKey, lookups, onClose, self = false }: Props) {
   const report = reports[reportIndex];
   const row = report.rows.find((r) => r.personKey === personKey);
+  const topRef = useRef<HTMLDivElement>(null);
+  // 管理画面で表の名前を押したとき、開いたレポートの先頭まで画面を動かす（表を見たままで気づかないため）。マイページ（閉じるボタンなし）では動かさない
+  useEffect(() => {
+    if (onClose && row) topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   if (!row) return null;
 
   const ev = evaluateRow(row, reports, reportIndex, lookups);
@@ -60,7 +67,7 @@ export function TrainingMemberPanel({ reports, reportIndex, personKey, lookups, 
   const tltMissing = first && !isTaken(row.cells.tlt);
 
   return (
-    <div className="card-paper p-5 space-y-4">
+    <div ref={topRef} className="card-paper p-5 space-y-4 scroll-mt-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold" style={{ fontFamily: "var(--font-klee)", color: "var(--color-ink-900)" }}>
@@ -83,11 +90,13 @@ export function TrainingMemberPanel({ reports, reportIndex, personKey, lookups, 
         )}
       </div>
 
-      <p className="text-xs" style={{ color: "var(--color-ink-500)" }}>
-        {leader
-          ? <>🧭 運営・リーダー向けの講座（BNIスタンダードのモジュール1・2、アンバサダー）をおすすめしています。（{LEADER_RULE_TEXT}に、自動でおすすめしています）</>
-          : <>運営・リーダー向けの講座（BNIスタンダードのモジュール1・2、アンバサダー）は、おすすめに出していません。（{LEADER_RULE_TEXT}に、自動でおすすめしています）</>}
-      </p>
+      {!self && (
+        <p className="text-xs" style={{ color: "var(--color-ink-500)" }}>
+          {leader
+            ? <>🧭 運営・リーダー向けの講座（BNIスタンダードのモジュール1・2、アンバサダー）をおすすめしています。（{LEADER_RULE_TEXT}に、自動でおすすめしています）</>
+            : <>運営・リーダー向けの講座（BNIスタンダードのモジュール1・2、アンバサダー）は、おすすめに出していません。（{LEADER_RULE_TEXT}に、自動でおすすめしています）</>}
+        </p>
+      )}
 
       {first && (
         <section>
