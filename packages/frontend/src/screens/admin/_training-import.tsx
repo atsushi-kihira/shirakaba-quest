@@ -1,15 +1,18 @@
 // =============================================================
-// 管理画面「トレーニングレポート」— レポートの取り込み（PDFを選ぶ、または表の文字を貼り付ける → 確認 → 取り込む）
+// 管理画面「トレーニングレポート」— レポートの取り込み
+//   ①BNIのPDFレポート ②表の文字の貼り付け ③生の受講データ（Excel・CSV）のどれかを選ぶ → 確認 → 取り込む
 // =============================================================
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle2, FileUp, Loader2 } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { extractPdfLines } from "@/lib/mtlr-pdf";
+import { readTableFile, TABLE_FILE_ACCEPT } from "@/lib/csv-parse";
 import { mtlrDisplayName, mtlrYmLabel, mtlrYmOf } from "@shared/mtlr";
 import { COUNTED_KEYS, countTaken, footerMatches, parseTrainingLines, type ParsedTraining } from "@shared/training";
+import { carryForwardFromPrevious, looksLikeEventTable, parseTrainingEvents } from "@shared/training-events";
 import { fmtImportedAt } from "./_stats-shared";
-import { TRAINING_QUERY_KEY } from "./_training-shared";
+import { TRAINING_QUERY_KEY, useTrainingData } from "./_training-shared";
 
 type PersonMatch = {
   personKey: string;
@@ -22,6 +25,16 @@ type PreviewResult = { people: PersonMatch[]; existing: { ym: string; rowCount: 
 type ImportResult = { ym: string; rowCount: number; replaced: boolean; unmatched: string[] };
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
+
+/** 生の受講データから取り込んだときの、確認用のメモ */
+type EventNote = {
+  eventCount: number;
+  unmapped: { type: string; count: number }[];
+  skippedRows: number;
+  carriedCells: number;
+  previousYm: string | null;
+  missingPeople: string[];
+};
 
 const VIA_LABEL: Record<PersonMatch["via"], string> = {
   link: "✅ ひも付け済み",
@@ -44,14 +57,17 @@ export function TrainingImportPanel({ onImported }: { onImported: (ym: string) =
   const [periodTo, setPeriodTo] = useState("");
   const [confirmReplace, setConfirmReplace] = useState(false);
   const [done, setDone] = useState<ImportResult | null>(null);
+  const [eventNote, setEventNote] = useState<EventNote | null>(null);
+  const trainingData = useTrainingData();
 
-  function accept(p: ParsedTraining, name: string) {
+  function accept(p: ParsedTraining, name: string, note: EventNote | null = null) {
     setError(null);
+    setEventNote(note);
     setDone(null);
     setConfirmReplace(false);
     if (p.rows.length === 0) {
       setParsed(null);
-      setError("表の内容が読み取れませんでした。BNIのトレーニングレポート（PDF）かどうか確認してください。PDFが画像だけのときは、表の文字をコピーして、下の欄に貼り付けてください。");
+      setError("表の内容が読み取れませんでした。BNIのトレーニングレポート（PDF）か、生の受講データ（Excel）かどうか確認してください。PDFが画像だけのときは、表の文字をコピーして、下の欄に貼り付けてください。");
       return;
     }
     setParsed(p);
@@ -61,9 +77,46 @@ export function TrainingImportPanel({ onImported }: { onImported: (ym: string) =
     setParseId((n) => n + 1);
   }
 
+  /** 生の受講データ（Excel・CSV）：1行が1人の1回の受講。講座ごとに最新の受講日にまとめ、前の月のレポートから足りない分を引き継ぐ */
+  async function readEvents(file: File) {
+    setParsing(true);
+    setError(null);
+    try {
+      const table = await readTableFile(file);
+      if (!looksLikeEventTable(table)) {
+        setParsed(null);
+        setError("生の受講データとして読み取れませんでした。「姓」「名」「イベント日」「イベントタイプ」の列がある表か確認してください。");
+        return;
+      }
+      const ev = parseTrainingEvents(table);
+      if (!ev || ev.people.length === 0 || !ev.periodFrom || !ev.periodTo) {
+        setParsed(null);
+        setError("受講の記録が読み取れませんでした。日付が入っているか確認してください。");
+        return;
+      }
+      const ym = mtlrYmOf(ev.periodTo);
+      const previous = [...(trainingData.data?.reports ?? [])].filter((r) => r.ym < ym).sort((a, b) => b.ym.localeCompare(a.ym))[0] ?? null;
+      const carry = carryForwardFromPrevious(ev.people, previous?.rows ?? [], ev.periodFrom);
+      accept(
+        { periodFrom: ev.periodFrom, periodTo: ev.periodTo, rows: carry.rows, footer: null, skipped: [] },
+        file.name,
+        { eventCount: ev.eventCount, unmapped: ev.unmapped, skippedRows: ev.skippedRows, carriedCells: carry.carriedCells, previousYm: previous?.ym ?? null, missingPeople: carry.missingPeople },
+      );
+    } catch (e) {
+      setParsed(null);
+      setError(e instanceof Error && e.message ? e.message : "ファイルを読み取れませんでした。ファイルが壊れていないか確認してください。");
+    } finally {
+      setParsing(false);
+    }
+  }
+
   async function readFile(file: File) {
+    if (/\.(xlsx|xls|csv|tsv|txt)$/i.test(file.name)) {
+      await readEvents(file);
+      return;
+    }
     if (!/\.pdf$/i.test(file.name) && file.type !== "application/pdf") {
-      setError("PDFファイルを選んでください。");
+      setError("PDFファイル、または生の受講データ（Excel）を選んでください。");
       return;
     }
     setParsing(true);
@@ -94,6 +147,7 @@ export function TrainingImportPanel({ onImported }: { onImported: (ym: string) =
   const existing = preview.data?.existing ?? null;
 
   // 読み取りの確認：各人の「受講済数」と、レポートの末尾の合計
+  const hasPrinted = rows.some((r) => r.printedCount !== null);
   const countMismatch = rows.filter((r) => r.printedCount !== null && countTaken(r.cells) !== r.printedCount);
   const total = rows.reduce((s, r) => s + countTaken(r.cells), 0);
   const footer = parsed?.footer ?? null;
@@ -121,7 +175,8 @@ export function TrainingImportPanel({ onImported }: { onImported: (ym: string) =
       <div className="card-paper p-5">
         <h2 className="font-semibold text-base mb-1" style={{ color: "var(--color-ink-800)" }}>📥 レポートを取り込む</h2>
         <p className="text-sm mb-4" style={{ color: "var(--color-ink-600)" }}>
-          BNIのトレーニングレポート（PDF）を選んでください。1か月に1つのPDFです。毎月取り込むと、受講率の推移が見られます。同じ月をもう一度取り込むと、置き換わります。
+          BNIのトレーニングレポート（PDF）、または、BNIコネクトから出力した生の受講データ（Excel）を選んでください。毎月取り込むと、受講率の推移が見られます。同じ月をもう一度取り込むと、置き換わります。
+          生の受講データ（1行が1人の1回の受講）を選んだときは、講座ごとに、いちばん新しい受講日を使います。
         </p>
 
         <label
@@ -132,8 +187,8 @@ export function TrainingImportPanel({ onImported }: { onImported: (ym: string) =
           style={{ border: `2px dashed ${dragging ? "var(--color-brand)" : "var(--color-paper-400)"}`, background: dragging ? "var(--color-paper-200)" : "var(--color-paper-100)" }}
         >
           {parsing ? <Loader2 size={28} className="animate-spin" style={{ color: "var(--color-ink-400)" }} /> : <FileUp size={28} style={{ color: "var(--color-ink-500)" }} />}
-          <span className="text-sm font-medium" style={{ color: "var(--color-ink-800)" }}>{parsing ? "PDFを読み取っています…" : "ここにPDFをドラッグ、またはクリックして選ぶ"}</span>
-          <input ref={fileRef} type="file" accept="application/pdf,.pdf" className="hidden"
+          <span className="text-sm font-medium" style={{ color: "var(--color-ink-800)" }}>{parsing ? "読み取っています…" : "ここにPDF・Excelをドラッグ、またはクリックして選ぶ"}</span>
+          <input ref={fileRef} type="file" accept={`application/pdf,.pdf,${TABLE_FILE_ACCEPT}`} className="hidden"
             onChange={(e) => { const f = e.target.files?.[0]; if (f) void readFile(f); e.target.value = ""; }} />
         </label>
 
@@ -189,7 +244,36 @@ export function TrainingImportPanel({ onImported }: { onImported: (ym: string) =
               <ul className="mt-1 text-xs list-disc pl-5">{parsed.skipped.slice(0, 5).map((s) => <li key={s}>{s}</li>)}</ul>
             </div>
           )}
-          {countMismatch.length > 0 ? (
+          {eventNote && (
+            <div className="rounded-xl px-3 py-2.5 text-sm space-y-1" style={{ background: "var(--color-paper-100)", color: "var(--color-ink-800)" }}>
+              <p className="font-medium">📋 生の受講データ（{eventNote.eventCount}件の受講の記録）から作りました</p>
+              <p className="text-xs">講座ごとに、いちばん新しい受講日を使っています。期間は、記録のいちばん新しい月までの12か月にしています（下で直せます）。</p>
+              {eventNote.carriedCells > 0 && (
+                <p className="text-xs">
+                  📎 {eventNote.carriedCells}マスは、{eventNote.previousYm ? mtlrYmLabel(eventNote.previousYm) : "前の月"}のレポートから引き継ぎました。
+                  生の受講データに入らない分（データが始まる前の受講や、日付が残らないMSP・MSアドオンの「受講済」）です。
+                </p>
+              )}
+              {!eventNote.previousYm && (
+                <p className="text-xs" style={{ color: "var(--color-brand-dk)" }}>
+                  ⚠️ 前の月のレポートがないため、引き継ぎはしていません。MSP・MSアドオンの「受講済」は、記録にある分だけになります。
+                </p>
+              )}
+              {eventNote.unmapped.length > 0 && (
+                <p className="text-xs" style={{ color: "var(--color-brand-dk)" }}>
+                  ⚠️ どの講座にも当てはめられず、レポートに入れていないイベントがあります：{eventNote.unmapped.map((u) => `${u.type}（${u.count}件）`).join("、")}
+                </p>
+              )}
+              {eventNote.skippedRows > 0 && <p className="text-xs" style={{ color: "var(--color-brand-dk)" }}>⚠️ 名前・日付・イベントタイプが読めず、飛ばした行が{eventNote.skippedRows}行あります。</p>}
+              {eventNote.missingPeople.length > 0 && (
+                <p className="text-xs">
+                  ℹ️ 前の月のレポートにいて、今回の受講の記録がない人が{eventNote.missingPeople.length}人います（{eventNote.missingPeople.slice(0, 6).map((n) => mtlrDisplayName(n)).join("、")}{eventNote.missingPeople.length > 6 ? " ほか" : ""}）。
+                  この人たちは、今回のレポートには入りません。
+                </p>
+              )}
+            </div>
+          )}
+          {!hasPrinted ? null : countMismatch.length > 0 ? (
             <div className="rounded-xl px-3 py-2.5 text-sm" style={{ background: "#fff6e0", color: "var(--color-ink-800)" }}>
               <p className="font-medium">⚠️ 数えた受講済数と、レポートの受講済数が違う人が{countMismatch.length}人います</p>
               <p className="text-xs mt-1">読み取りに間違いがあるかもしれません。&emsp;{countMismatch.slice(0, 5).map((r) => mtlrDisplayName(r.rawName)).join("、")}{countMismatch.length > 5 ? " ほか" : ""}</p>
