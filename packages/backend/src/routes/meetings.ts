@@ -66,6 +66,7 @@ import { parseCustomFields, parseStoredCustomFields, withCustomFieldLines } from
 import { resolveGuests, type GuestInput } from "../services/meeting-guests.ts";
 import { loadGroupForCreate, mergeGuestInputs } from "../services/meeting-groups.ts";
 import { searchCommonFreeSlots } from "../services/meetingSlotSearch.ts";
+import { utcMsToLocalDateStr } from "../services/slotCalculator.ts";
 import type { Env, Variables } from "../types.ts";
 
 type Availability = "yes" | "maybe" | "no";
@@ -1161,6 +1162,11 @@ meetingRoutes.get("/pending-attendance", async (c) => {
   // 出席の記録は、承認されたメンバーだけが対象（ゲストユーザーには出さない）
   if (!(await isMemberApproved(db, memberId))) return c.json({ data: [] });
   const now = Math.floor(Date.now() / 1000);
+  // 開催日の翌日までは表示し、翌々日になったら自動で消す（その人のタイムゾーンの日付で数える）
+  const tz = (await db.select({ timezone: schema.members.timezone }).from(schema.members).where(eq(schema.members.id, memberId)).get())?.timezone
+    ?? (await db.select({ timezone: schema.cardDesigns.timezone }).from(schema.cardDesigns).get())?.timezone
+    ?? "Asia/Tokyo";
+  const today = utcMsToLocalDateStr(now * 1000, tz);
 
   // 確定済みで時間が過ぎたミーティングを取得
   const confirmedMeetings = await db.select().from(schema.meetings)
@@ -1175,9 +1181,17 @@ meetingRoutes.get("/pending-attendance", async (c) => {
       .all()).map((a) => a.meetingId)
   );
 
+  // 本人が「表示を消す」を押したミーティングID
+  const dismissedIds = new Set(
+    (await db.select({ meetingId: schema.meetingAttendanceDismissals.meetingId })
+      .from(schema.meetingAttendanceDismissals)
+      .where(eq(schema.meetingAttendanceDismissals.memberId, memberId))
+      .all()).map((a) => a.meetingId)
+  );
+
   const result = [];
   for (const meeting of confirmedMeetings) {
-    if (attendedIds.has(meeting.id)) continue;
+    if (attendedIds.has(meeting.id) || dismissedIds.has(meeting.id)) continue;
     // 出欠を確認しない（お知らせのみの）会は、出席の記録を求めない
     if (meeting.noAttendanceCheck === 1) continue;
 
@@ -1193,6 +1207,8 @@ meetingRoutes.get("/pending-attendance", async (c) => {
       .all();
     const earliest = confirmedCands[0];
     if (!earliest || earliest.startsAt >= now) continue;
+    // 開催日の翌日を過ぎたら、出席確認の表示は出さない
+    if (today > utcMsToLocalDateStr((earliest.startsAt + 86400) * 1000, tz)) continue;
 
     // 自分がこのミーティングの対象か確認
     const targets = await getTargetMembers(db, meeting);
@@ -1203,6 +1219,22 @@ meetingRoutes.get("/pending-attendance", async (c) => {
   }
 
   return c.json({ data: result });
+});
+
+// ----------------------------------------------------------------
+// POST /api/meetings/:id/dismiss-attendance — 「出席確認をしてください」の表示を消す（出席・欠席は記録しない）
+// ----------------------------------------------------------------
+meetingRoutes.post("/:id/dismiss-attendance", async (c) => {
+  const db = createDb(c.env.DB);
+  const memberId = await resolveEffectiveMemberId(db, c.get("userId"), c.get("userType"));
+  if (!memberId) return c.json({ error: { code: "no_member", message: "メンバーとして登録されていないためご利用いただけません" } }, 403);
+  const { id } = c.req.param();
+  const meeting = await db.select({ id: schema.meetings.id }).from(schema.meetings).where(eq(schema.meetings.id, id)).get();
+  if (!meeting) return c.json({ error: { code: "not_found", message: "ミーティングが見つかりません" } }, 404);
+  await db.insert(schema.meetingAttendanceDismissals)
+    .values({ meetingId: id, memberId, createdAt: Math.floor(Date.now() / 1000) })
+    .onConflictDoNothing();
+  return c.json({ ok: true });
 });
 
 // ----------------------------------------------------------------

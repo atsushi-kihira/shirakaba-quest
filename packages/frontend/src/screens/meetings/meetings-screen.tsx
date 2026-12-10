@@ -8,6 +8,7 @@ import { Loader2, Plus, Calendar, CheckCircle, Clock, XCircle, Handshake, Chevro
 import { api } from "@/lib/api";
 import { useAuthStore, isApprovedMember } from "@/stores/auth-store";
 import { useTimezone } from "@/hooks/use-timezone";
+import { DismissAttendanceButton } from "@/components/dismiss-attendance-button";
 import { fmtDateJP, fmtTime, fmtDateShort } from "@/lib/date";
 import { useMeetingAlerts } from "@/hooks/use-meeting-alerts";
 import { useOneOnOneSessions, filterInFlightOneOnOneForBadge } from "@/hooks/use-oneonone-status";
@@ -550,20 +551,18 @@ function RegularMeetingsTab() {
           </h2>
           <div className="space-y-2">
             {alerts.pendingAttendances.map((m) => (
-              <Link
-                key={m.id}
-                to={`/meetings/${m.id}`}
-                className="card-paper rounded-2xl px-4 py-3 flex items-center gap-3 transition active:opacity-80"
-                style={{ borderLeft: "3px solid var(--color-accent)" }}
-              >
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold truncate" style={{ color: m.titleColor ?? "var(--color-ink-800)" }}>{m.typeEmoji ? `${m.typeEmoji} ` : ""}{m.title}</p>
-                  <p className="text-xs" style={{ color: "var(--color-ink-500)" }}>
-                    {fmtDateShort(m.confirmedStartsAt, tz)} 開催 · 出席状況を記録してください
-                  </p>
-                </div>
-                <ChevronRight size={16} style={{ color: "var(--color-accent)" }} />
-              </Link>
+              <div key={m.id} className="card-paper rounded-2xl flex items-center gap-1 pr-2" style={{ borderLeft: "3px solid var(--color-accent)" }}>
+                <Link to={`/meetings/${m.id}`} className="flex-1 min-w-0 px-4 py-3 flex items-center gap-3 transition active:opacity-80">
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-semibold truncate" style={{ color: m.titleColor ?? "var(--color-ink-800)" }}>{m.typeEmoji ? `${m.typeEmoji} ` : ""}{m.title}</p>
+                    <p className="text-xs" style={{ color: "var(--color-ink-500)" }}>
+                      {fmtDateShort(m.confirmedStartsAt, tz)} 開催 · 出席状況を記録してください
+                    </p>
+                  </div>
+                  <ChevronRight size={16} style={{ color: "var(--color-accent)" }} />
+                </Link>
+                <DismissAttendanceButton meetingId={m.id} />
+              </div>
             ))}
           </div>
         </section>

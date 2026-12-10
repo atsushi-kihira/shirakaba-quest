@@ -1123,6 +1123,13 @@ export const meetingAttendances = sqliteTable("meeting_attendances", {
   pointsAwarded: integer("points_awarded"),
 });
 
+// 「出席確認をしてください」の表示を、本人が消した記録（出席・欠席は記録せず、表示だけを消す）
+export const meetingAttendanceDismissals = sqliteTable("meeting_attendance_dismissals", {
+  meetingId: text("meeting_id").notNull(),
+  memberId:  text("member_id").notNull(),
+  createdAt: integer("created_at").notNull(),
+}, (t) => [primaryKey({ columns: [t.meetingId, t.memberId] })]);
+
 // ---- スケジューラー（1on1日程調整機能 Phase 1）----
 
 // 1メンバーが複数のGoogleアカウントを連携できる（例: 個人用・仕事用）。

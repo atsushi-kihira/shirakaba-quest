@@ -189,6 +189,7 @@ export async function hardDeleteMember(db: Db, env: AutoConferenceEnv, memberId:
   await db.delete(m.meetingNotifications).where(eq(m.meetingNotifications.memberId, memberId));
   await db.delete(m.meetingDeclines).where(eq(m.meetingDeclines.memberId, memberId));
   await db.delete(m.meetingAttendances).where(eq(m.meetingAttendances.memberId, memberId));
+  await db.delete(m.meetingAttendanceDismissals).where(eq(m.meetingAttendanceDismissals.memberId, memberId));
 
   // ---- 定例会（同様に、本人主催分はキャンセル扱いに留める）----
   await db.update(m.meetingSeries).set({ status: "cancelled", updatedAt: now })

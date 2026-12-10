@@ -23,12 +23,11 @@ import { ReferralPlansSection } from "./_referral-plans-section";
 import { useAuthStore, isApprovedMember } from "@/stores/auth-store";
 import { useSettings } from "@/hooks/use-settings";
 import { useTimezone } from "@/hooks/use-timezone";
+import { DismissAttendanceButton } from "@/components/dismiss-attendance-button";
 import { fmtDateShort, fmtTime, isToday } from "@/lib/date";
 
-import type { Season } from "@shared/types";
 
 type MyRankResponse  = { data: { points: number; rank: number | null } };
-type ActiveSeasonResponse = { data: Season | null };
 type OnoSession = {
   id: string;
   status: string;
@@ -153,7 +152,6 @@ export function HomeScreen() {
   const tz = useTimezone();
   const navigate = useNavigate();
   const qc = useQueryClient();
-  const [seasonExpanded, setSeasonExpanded] = useState(false);
   const [pointsExpanded, setPointsExpanded] = useState(false);
   const [openReactionNotif, setOpenReactionNotif] = useState<CollabReactionNotification | null>(null);
   const [commentTarget, setCommentTarget] = useState<PendingConfirmation | null>(null);
@@ -251,10 +249,6 @@ export function HomeScreen() {
     enabled: !!user,
   });
 
-  const { data: seasonData } = useQuery({
-    queryKey: ["season"],
-    queryFn: () => api.get<ActiveSeasonResponse>("/season"),
-  });
 
   const { data: upcomingMeetingsData } = useQuery({
     queryKey: ["meetings", "upcoming"],
@@ -418,7 +412,6 @@ export function HomeScreen() {
   const rank                = rankData?.data;
   const sessions            = onoData?.data ?? [];
   const quests              = (questData?.data ?? []).filter((q) => q.isThisWeek && !q.isSolved).slice(0, 2);
-  const activeSeason        = seasonData?.data ?? null;
   const upcomingMeetings    = upcomingMeetingsData?.data ?? [];
   const meetingNotifications = meetingNotifsData?.data ?? [];
   const pendingAttendances = pendingAttendanceData?.data ?? [];
@@ -608,10 +601,13 @@ export function HomeScreen() {
       {/* プッシュ通知のご案内（オンにしていない方だけ） */}
       {approved && <PushPromptCard />}
 
-      {/* PC（lg以上）: 左=いま対応すること／右=予定・ポイント・お題。下段=カレンダー、その下に「やること」を2列。スマホは今まで通りの縦並び */}
-      <div className="space-y-5 lg:space-y-0 lg:grid lg:grid-cols-12 lg:grid-rows-[auto_auto_1fr_auto_auto_auto] lg:gap-x-5 lg:gap-y-4 lg:items-start">
-      <ZoneHeading emoji="🔔" title="いま、やること・これからの予定" sub="対応が必要なものと、近づいている予定" className="lg:col-span-12 lg:row-start-1" />
-      <div className="space-y-5 empty:hidden lg:col-span-7 lg:row-start-2 lg:row-span-2">
+      {/* PC（lg以上）: 左=いま対応すること／右=予定・ポイント・お題。最上段=カレンダー、下段=リファーラル予定と「やること」を2列。スマホは今まで通りの縦並び */}
+      <div className="space-y-5 lg:space-y-0 lg:grid lg:grid-cols-12 lg:grid-rows-[auto_auto_auto_1fr_auto_auto] lg:gap-x-5 lg:gap-y-4 lg:items-start">
+      <div className="empty:hidden lg:col-span-12 lg:row-start-1">
+      {approved && !isGuest && <HomeCalendar tz={tz} />}
+      </div>
+      <ZoneHeading emoji="🔔" title="いま、やること・これからの予定" sub="対応が必要なものと、近づいている予定" className="lg:col-span-12 lg:row-start-2 lg:mt-5" />
+      <div className="space-y-5 empty:hidden lg:col-span-7 lg:row-start-3 lg:row-span-2">
       {/* もうすぐの予定（リマインド） */}
       {reminderNotices.length > 0 && (
         <section className="space-y-2">
@@ -638,32 +634,6 @@ export function HomeScreen() {
             </div>
           ))}
         </section>
-      )}
-
-      {/* アクティブシーズン */}
-      {activeSeason && !isGuest && (
-        <button
-          onClick={() => activeSeason.theme && setSeasonExpanded((v) => !v)}
-          className="w-full text-left px-4 py-3 rounded-2xl transition active:opacity-80"
-          style={{ background: "rgba(181,56,75,0.07)", border: "1px solid rgba(181,56,75,0.2)", cursor: activeSeason.theme ? "pointer" : "default" }}
-        >
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-semibold mb-0.5" style={{ color: "var(--color-brand)" }}>🌸 現在のシーズン</p>
-              <p className="font-semibold text-sm" style={{ color: "var(--color-ink-800)" }}>{activeSeason.name}</p>
-            </div>
-            {activeSeason.theme && (
-              <ChevronDown
-                size={16}
-                className="shrink-0 transition-transform"
-                style={{ color: "var(--color-brand)", transform: seasonExpanded ? "rotate(180deg)" : "rotate(0deg)" }}
-              />
-            )}
-          </div>
-          {seasonExpanded && activeSeason.theme && (
-            <p className="text-sm mt-2 leading-relaxed" style={{ color: "var(--color-ink-700)" }}>{activeSeason.theme}</p>
-          )}
-        </button>
       )}
 
       {/* 1to1 要対応バナー（承諾待ち：赤バナーのみ・名前全員表示） */}
@@ -777,22 +747,20 @@ export function HomeScreen() {
             {pendingAttendances.map((m) => {
               const dateStr = fmtDateShort(m.confirmedStartsAt, tz);
               return (
-                <Link
-                  key={m.id}
-                  to={`/meetings/${m.id}`}
-                  className="card-paper rounded-2xl px-4 py-3 flex items-center gap-3 transition active:opacity-80"
-                  style={{ borderLeft: "3px solid var(--color-accent)" }}
-                >
-                  <div className="w-10 h-10 rounded-xl flex items-center justify-center text-xl shrink-0"
-                    style={{ background: "rgba(212,160,59,0.15)" }}>
-                    📋
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-semibold truncate" style={{ color: m.titleColor ?? "var(--color-ink-800)" }}>{m.typeEmoji ? `${m.typeEmoji} ` : ""}{m.title}</p>
-                    <p className="text-xs" style={{ color: "var(--color-ink-500)" }}>{dateStr} 開催 · 出席状況を記録してください</p>
-                  </div>
-                  <ChevronRight size={16} style={{ color: "var(--color-accent)" }} />
-                </Link>
+                <div key={m.id} className="card-paper rounded-2xl flex items-center gap-1 pr-2" style={{ borderLeft: "3px solid var(--color-accent)" }}>
+                  <Link to={`/meetings/${m.id}`} className="flex-1 min-w-0 px-4 py-3 flex items-center gap-3 transition active:opacity-80">
+                    <div className="w-10 h-10 rounded-xl flex items-center justify-center text-xl shrink-0"
+                      style={{ background: "rgba(212,160,59,0.15)" }}>
+                      📋
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-semibold truncate" style={{ color: m.titleColor ?? "var(--color-ink-800)" }}>{m.typeEmoji ? `${m.typeEmoji} ` : ""}{m.title}</p>
+                      <p className="text-xs" style={{ color: "var(--color-ink-500)" }}>{dateStr} 開催 · 出席状況を記録してください</p>
+                    </div>
+                    <ChevronRight size={16} style={{ color: "var(--color-accent)" }} />
+                  </Link>
+                  <DismissAttendanceButton meetingId={m.id} />
+                </div>
               );
             })}
           </div>
@@ -1236,7 +1204,7 @@ export function HomeScreen() {
       )}
 
       </div>
-      <div className="space-y-5 empty:hidden lg:col-start-8 lg:col-span-5 lg:row-start-2">
+      <div className="space-y-5 empty:hidden lg:col-start-8 lg:col-span-5 lg:row-start-3">
       {/* 近日ミーティング */}
       {upcomingMeetings.length > 0 && (
         <section>
@@ -1342,13 +1310,10 @@ export function HomeScreen() {
 
       {/* ミーティング/イベントカレンダー（確定した1to1・ミーティング・定例会。上の直近の予定の案内は、そのまま残す） */}
       </div>
-      <div className="empty:hidden lg:col-span-12 lg:row-start-4 lg:mt-5">
-      {approved && !isGuest && <HomeCalendar tz={tz} />}
-      </div>
       <div className="empty:hidden lg:col-span-12 lg:row-start-5 lg:mt-5">
       {approved && !isGuest && <ReferralPlansSection tz={tz} />}
       </div>
-      <div className="space-y-5 empty:hidden lg:col-start-8 lg:col-span-5 lg:row-start-3">
+      <div className="space-y-5 empty:hidden lg:col-start-8 lg:col-span-5 lg:row-start-4">
 
       {/* ポイント（ゲストユーザーには、シーズンに関する表示を出さない） */}
       {isGuest ? null : !approved ? (
