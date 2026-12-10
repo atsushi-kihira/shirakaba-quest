@@ -606,8 +606,8 @@ export function HomeScreen() {
       {/* プッシュ通知のご案内（オンにしていない方だけ） */}
       {approved && <PushPromptCard />}
 
-      {/* PC（lg以上）: 左=いま対応すること／右=予定・ポイント・お題。下段=カレンダー。スマホは今まで通りの縦並び */}
-      <div className="space-y-5 lg:space-y-0 lg:grid lg:grid-cols-12 lg:grid-rows-[auto_1fr_auto] lg:gap-5 lg:items-start">
+      {/* PC（lg以上）: 左=いま対応すること／右=予定・ポイント・お題。下段=カレンダー、その下に「やること」を2列。スマホは今まで通りの縦並び */}
+      <div className="space-y-5 lg:space-y-0 lg:grid lg:grid-cols-12 lg:grid-rows-[auto_1fr_auto_auto] lg:gap-5 lg:items-start">
       <div className="space-y-5 empty:hidden lg:col-span-7 lg:row-span-2">
       {/* もうすぐの予定（リマインド） */}
       {reminderNotices.length > 0 && (
@@ -1454,12 +1454,14 @@ export function HomeScreen() {
         </section>
       )}
 
+      </div>
+      <div className="empty:hidden lg:col-span-12 lg:row-start-4">
       {/* クイックアクション */}
       <section>
         <h2 className="text-sm font-semibold mb-2" style={{ fontFamily: "var(--font-klee)", color: "var(--color-ink-700)" }}>
           🎮 やること
         </h2>
-        <div className="grid grid-cols-1 gap-2">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-2">
           <QuickLink to="/members"  icon={<Users size={18} />}      label="なかまを探して1to1しよう" sub="+1pt"  color="var(--color-brand)"
             description="気になるメンバーを探して1to1を申し込みましょう" disabled={!approved} />
           <QuickLink to="/collab"   icon={<Handshake size={18} />}  label="協働の様子を確認しよう"    sub=""       color="var(--color-success)"
