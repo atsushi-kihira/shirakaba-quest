@@ -8,6 +8,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { fmtTime } from "@/lib/date";
+import { useDefaultMeetingDuration } from "@/hooks/use-default-meeting-duration";
 import { addDays, dayStartSec, parseKey, weekdayOf, type DayKey } from "@/lib/calendar-grid";
 import { layoutLanes, segmentInDay } from "@/lib/calendar-layout";
 import type { CalendarEvent } from "@shared/types";
@@ -37,6 +38,9 @@ type Props = {
   onGoogleMove?: (g: GoogleEvent, deltaSec: number) => void;
   /** 空いている時間の枠を選んで「＋追加」を押したとき（日付と、0時からの分） */
   onAddAt?: (day: DayKey, minutes: number) => void;
+  /** いま選んでいる時間の枠（日付と、0時からの分）。画面の上の「予定を追加」ボタンも、この時間を使う */
+  slot: { key: DayKey; min: number } | null;
+  onSlotChange: (slot: { key: DayKey; min: number } | null) => void;
   holidayOf: (key: DayKey) => string | null;
   dayColor: (key: DayKey) => string;
 };
@@ -47,11 +51,12 @@ const SNAP_MIN = 15;
 /** いまドラッグしている予定の状態 */
 type DragState = { key: string; g: GoogleEvent; startX: number; startY: number; dx: number; dy: number; moved: boolean; colW: number };
 
-export function WeekTimeGrid({ days, tz, today, selected, onPick, appByDay, google, onGoogleClick, onGoogleMove, onAddAt, holidayOf, dayColor }: Props) {
+export function WeekTimeGrid({ days, tz, today, selected, onPick, appByDay, google, onGoogleClick, onGoogleMove, onAddAt, slot, onSlotChange: setSlot, holidayOf, dayColor }: Props) {
   const colsRef = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<DragState | null>(null);
-  // 空いている時間をクリックしたときの「＋追加」の印（日付と、0時からの分。30分きざみ）
-  const [slot, setSlot] = useState<{ key: DayKey; min: number } | null>(null);
+  // 枠の長さは、マイページの日程調整設定の「所要時間」（デフォルトの会議時間）
+  const { duration: slotDuration } = useDefaultMeetingDuration();
+  const hm = (m: number) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`;
 
   /** ドラッグの移動量を、「何日・何分」動かすかに直す（15分きざみ。日の幅に合わせて、日をまたげる） */
   function snapOf(d: DragState): { dayDelta: number; minDelta: number } {
@@ -226,15 +231,16 @@ export function WeekTimeGrid({ days, tz, today, selected, onPick, appByDay, goog
                   {/* 選んだ時間の枠：「＋ 9:30」を押すと、その日時で予定を追加できる */}
                   {onAddAt && slot && slot.key === d.key && (
                     <button type="button"
-                      onClick={(e) => { e.stopPropagation(); onAddAt(d.key, slot.min); setSlot(null); }}
+                      onClick={(e) => { e.stopPropagation(); onAddAt(d.key, slot.min); }}
                       aria-label={`${parseKey(d.key).m}月${parseKey(d.key).d}日 ${Math.floor(slot.min / 60)}時${String(slot.min % 60).padStart(2, "0")}分に予定を追加`}
                       title="この日時に予定を追加"
-                      className="absolute left-px right-px rounded text-[10px] font-medium leading-tight tabular-nums truncate px-0.5 text-left"
+                      className="absolute left-px right-px rounded text-[10px] font-medium leading-tight tabular-nums px-0.5 text-left overflow-hidden"
                       style={{
-                        top: `${minToPx(slot.min)}px`, height: `${CELL_HEIGHT_PX / 2}px`, zIndex: 7,
+                        top: `${minToPx(slot.min)}px`, height: `${Math.max(16, (Math.min(slotDuration, 24 * 60 - slot.min) / 60) * CELL_HEIGHT_PX)}px`, zIndex: 7,
                         background: "rgba(181,56,75,0.12)", border: "1.5px dashed var(--color-brand)", color: "var(--color-brand)",
                       }}>
-                      ＋ {Math.floor(slot.min / 60)}:{String(slot.min % 60).padStart(2, "0")}
+                      <span className="block truncate">＋ {hm(slot.min)}</span>
+                      {slotDuration >= 45 && <span className="block truncate font-normal opacity-80">〜{hm(Math.min(slot.min + slotDuration, 24 * 60))}</span>}
                     </button>
                   )}
 

@@ -24,6 +24,7 @@ import { GoogleEventDetailModal } from "./_google-event-detail-modal";
 import { MyEventModal, type MyCalendarOption } from "../public-booking/_my-calendar-event-modal";
 import { AddEventModal } from "./_add-event-modal";
 import { DEFAULT_START_TIME } from "@/lib/meeting-time";
+import { useDefaultMeetingDuration } from "@/hooks/use-default-meeting-duration";
 import type { PrefillDateTime } from "@/lib/calendar-prefill";
 
 type ViewMode = "month" | "week";
@@ -272,6 +273,9 @@ export function HomeCalendar({ tz }: { tz: string }) {
   const googleCalendars = googleData?.data.calendars ?? [];
 
   // ---- 予定を追加する（「＋ 予定を追加」・空いている時間の枠・選んだ日の「＋」から） ----
+  const { duration: defaultDuration } = useDefaultMeetingDuration();
+  // 週表示で選んだ時間の枠（日付と、0時からの分）。「予定を追加」ボタンも、この時間を使う
+  const [slot, setSlot] = useState<{ key: DayKey; min: number } | null>(null);
   const [addAt, setAddAt] = useState<PrefillDateTime | null>(null);
   const [newGoogleAt, setNewGoogleAt] = useState<PrefillDateTime | null>(null);
   // 自分のGoogleカレンダーに入れるときの、カレンダーの一覧（重ねて表示していなくても、使えるように、追加の画面を開いたときに読み込む）
@@ -283,6 +287,8 @@ export function HomeCalendar({ tz }: { tz: string }) {
   });
   const addCalendars = googleCalendars.length > 0 ? googleCalendars : addCalData?.data.calendars ?? [];
   function openAdd(date: DayKey, minutes?: number) {
+    // 時間を指定していないとき（上の「予定を追加」など）は、週表示で選んでいる時間の枠が、その日にあれば、その時間を使う
+    if (minutes === undefined && view === "week" && slot && slot.key === date) minutes = slot.min;
     const time = minutes === undefined
       ? DEFAULT_START_TIME
       : `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
@@ -611,6 +617,8 @@ export function HomeCalendar({ tz }: { tz: string }) {
             onGoogleClick={setDetailG}
             onGoogleMove={moveGoogleEvent}
             onAddAt={(day, min) => openAdd(day, min)}
+            slot={slot}
+            onSlotChange={setSlot}
             holidayOf={holidayOf}
             dayColor={(k) => dayColor(k)}
           />
@@ -748,6 +756,7 @@ export function HomeCalendar({ tz }: { tz: string }) {
           calendars={addCalendars}
           defaultStart={new Date(`${newGoogleAt.date}T${newGoogleAt.time}:00+09:00`)}
           exactStart
+          defaultDurationMin={defaultDuration}
           onClose={() => setNewGoogleAt(null)}
           onSaved={() => { setShowGoogle(true); qc.invalidateQueries({ queryKey: ["calendar", "google"] }); setNewGoogleAt(null); }}
         />
