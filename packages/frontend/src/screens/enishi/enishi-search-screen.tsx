@@ -5,7 +5,8 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
-import { Loader2, Search, Gift, Users, ChevronRight, ChevronLeft, History, Star, Trash2, FileDown } from "lucide-react";
+import { Loader2, Search, Gift, Users, ChevronRight, ChevronLeft, History, Star, Trash2, FileDown, Bookmark } from "lucide-react";
+import { ReferralPlanButton } from "@/components/referral-plan-save";
 import { api, ApiError } from "@/lib/api";
 import { useSettings } from "@/hooks/use-settings";
 import { SearchJobsBanner, SEARCH_JOBS_KEY, type StartSearchResponse } from "./_search-jobs-banner";
@@ -146,6 +147,13 @@ export function EnishiSearchScreen() {
           <span className="flex items-center gap-1.5"><Users size={15} /> 人脈検索</span>
           <span className="text-[10px] font-normal opacity-90">条件に合う人を全員の人脈からさがす</span>
         </button>
+        {/* 「保存」した紹介の組み合わせの一覧ページ（人脈検索の下） */}
+        <Link to="/enishi/candidates"
+          className="flex-1 py-3 rounded-xl text-sm font-medium transition flex flex-col items-center gap-0.5"
+          style={{ background: "transparent", color: "var(--color-ink-600)", border: "1px dashed var(--color-paper-300)" }}>
+          <span className="flex items-center gap-1.5"><Bookmark size={15} /> リファーラル候補</span>
+          <span className="text-[10px] font-normal opacity-90">「保存」した紹介の組み合わせ</span>
+        </Link>
       </div>
 
       <SearchJobsBanner />
@@ -474,6 +482,11 @@ export function ResultGroups({ result, historyId, mode, pageSize, readOnly, onTo
   );
 }
 
+/** 貢献のための検索結果の、自分の人脈の名前（道筋の先頭「あなたの人脈：○○」から取り出す） */
+function myContactName(r: ResultCard): string {
+  return (r.path[r.contactPathIndex] ?? r.path[0] ?? "").replace(/^あなたの人脈[:：]/, "").trim() || "この人脈";
+}
+
 function ResultRow({ r, historyId, mode, readOnly, onToggleGoodMatch, onRemoveTransacted, onRemoveHidden, onRemoveIntroduced, onRemoveCard, selectMode, selected, onToggleSelect }: {
   r: ResultCard; historyId: string; mode: "for-me" | "giver" | "contact-search"; readOnly?: boolean;
   onToggleGoodMatch: (cardId: string, goodMatch: boolean) => void;
@@ -660,6 +673,10 @@ function ResultRow({ r, historyId, mode, readOnly, onToggleGoodMatch, onRemoveTr
               この{termEnishi}で繋がりました（この結果では未対応）
             </span>
           )
+        )}
+        {/* 貢献のための検索結果：この人脈 → このメンバーを、期限つきで「紹介する予定」として保存できる（検索履歴からも） */}
+        {!readOnly && mode === "giver" && r.myContactId && r.counterpart.memberId && (
+          <ReferralPlanButton contactId={r.myContactId} contactName={myContactName(r)} memberId={r.counterpart.memberId} memberName={r.counterpart.name} reason={r.why || r.dealDescription} />
         )}
         {!readOnly && mode === "giver" && (
           r.myContactId ? (

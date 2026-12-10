@@ -1,6 +1,6 @@
 // =============================================================
 // 保存した「紹介する予定」（外部人脈 → メンバーの組み合わせ）
-//   GET    /api/referral-plans              — まだ紹介していない予定の一覧（期限が近い順）
+//   GET    /api/referral-plans              — まだ紹介していない予定の一覧（期限が近い順）。?all=1 なら、紹介済みのものも含める
 //   PUT    /api/referral-plans              — 組み合わせと期限を保存する（同じ組み合わせは上書き）。Googleタスクにも保存できる
 //   PATCH  /api/referral-plans/:id          — 紹介が済んだ（完了）／まだに戻す
 //   DELETE /api/referral-plans/:id          — 保存をやめる
@@ -50,8 +50,11 @@ referralPlanRoutes.get("/", async (c) => {
   const db = createDb(c.env.DB);
   const meId = await resolveEffectiveMemberId(db, c.get("userId"), c.get("userType"));
   if (!meId) return c.json(NO_MEMBER, 403);
+  const includeCompleted = c.req.query("all") === "1";
   const rows = await db.select().from(schema.referralPlans)
-    .where(and(eq(schema.referralPlans.ownerMemberId, meId), isNull(schema.referralPlans.completedAt)))
+    .where(includeCompleted
+      ? eq(schema.referralPlans.ownerMemberId, meId)
+      : and(eq(schema.referralPlans.ownerMemberId, meId), isNull(schema.referralPlans.completedAt)))
     .orderBy(asc(schema.referralPlans.dueAt)).all();
   return c.json({ data: await toPlans(db, rows) });
 });
@@ -85,7 +88,7 @@ referralPlanRoutes.put("/", async (c) => {
   const db = createDb(c.env.DB);
   const meId = await resolveEffectiveMemberId(db, c.get("userId"), c.get("userType"));
   if (!meId) return c.json(NO_MEMBER, 403);
-  const body = await c.req.json<{ contactId?: string; memberId?: string; dueAt?: number; dueDate?: string; dueLabel?: string; saveToGoogleTask?: boolean }>().catch(() => null);
+  const body = await c.req.json<{ contactId?: string; memberId?: string; dueAt?: number; dueDate?: string; dueLabel?: string; saveToGoogleTask?: boolean; reason?: string }>().catch(() => null);
   const now = Math.floor(Date.now() / 1000);
   if (!body?.contactId || !body.memberId || !Number.isFinite(body.dueAt) || !body.dueDate || !/^\d{4}-\d{2}-\d{2}$/.test(body.dueDate)) {
     return c.json({ error: { code: "bad_request", message: "紹介する期限（日付）を入力してください" } }, 400);
@@ -103,7 +106,7 @@ referralPlanRoutes.put("/", async (c) => {
     .from(schema.members).where(eq(schema.members.id, body.memberId)).get();
   if (!contact || !member || member.status !== "active" || member.id === meId) return c.json(NOT_FOUND, 404);
 
-  // 「紹介できそう」として挙がっている組み合わせ（外部人脈側・メンバー側のどちらから見た記録でもよい）
+  // 「紹介できそう」として挙がっている組み合わせの記録（外部人脈側・メンバー側のどちらから見た記録でもよい）
   const link = await db.select().from(schema.profileSheetLinks).where(and(
     eq(schema.profileSheetLinks.ownerMemberId, meId),
     or(
@@ -111,14 +114,15 @@ referralPlanRoutes.put("/", async (c) => {
       and(eq(schema.profileSheetLinks.subjectType, "member"), eq(schema.profileSheetLinks.subjectId, member.id), eq(schema.profileSheetLinks.kind, "contact"), eq(schema.profileSheetLinks.targetId, contact.id)),
     ),
   )).get();
-  if (!link) return c.json(NOT_FOUND, 404);
+  // 検索結果などから直接保存することもあるので、「紹介できそう」の記録がなくても保存できる（理由は、記録があればそれを、なければ画面から渡されたものを使う）
+  const reason = (link?.reason || body.reason || "").trim().slice(0, 500);
 
   const existing = await db.select().from(schema.referralPlans).where(and(
     eq(schema.referralPlans.ownerMemberId, meId), eq(schema.referralPlans.contactId, contact.id), eq(schema.referralPlans.memberId, member.id),
   )).get();
 
   const title = `【紹介】${contact.name}さんを、${member.name}さんへ`;
-  const notes = [link.reason ? `紹介できそうな理由：${link.reason}` : "", body.dueLabel ? `紹介する期限：${body.dueLabel.slice(0, 40)}` : "", "（白樺クエストから保存しました）"].filter(Boolean).join("\n");
+  const notes = [reason ? `紹介できそうな理由：${reason}` : "", body.dueLabel ? `紹介する期限：${body.dueLabel.slice(0, 40)}` : "", "（白樺クエストから保存しました）"].filter(Boolean).join("\n");
 
   let googleTaskId = existing?.googleTaskId ?? null;
   let googleAccountId = existing?.googleAccountId ?? null;
@@ -144,10 +148,10 @@ referralPlanRoutes.put("/", async (c) => {
 
   let id = existing?.id;
   if (existing) {
-    await db.update(schema.referralPlans).set({ reason: link.reason, dueAt, googleTaskId, googleAccountId, completedAt: null, updatedAt: now }).where(eq(schema.referralPlans.id, existing.id));
+    await db.update(schema.referralPlans).set({ reason, dueAt, googleTaskId, googleAccountId, completedAt: null, updatedAt: now }).where(eq(schema.referralPlans.id, existing.id));
   } else {
     id = newId();
-    await db.insert(schema.referralPlans).values({ id, ownerMemberId: meId, contactId: contact.id, memberId: member.id, reason: link.reason, dueAt, googleTaskId, googleAccountId, completedAt: null, createdAt: now, updatedAt: now });
+    await db.insert(schema.referralPlans).values({ id, ownerMemberId: meId, contactId: contact.id, memberId: member.id, reason, dueAt, googleTaskId, googleAccountId, completedAt: null, createdAt: now, updatedAt: now });
   }
   const saved = await db.select().from(schema.referralPlans).where(eq(schema.referralPlans.id, id as string)).get();
   return c.json({ data: (await toPlans(db, saved ? [saved] : []))[0] ?? null });

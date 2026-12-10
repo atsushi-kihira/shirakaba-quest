@@ -5,12 +5,13 @@ import type { ReferralPlan } from "@shared/types";
 
 export const REFERRAL_PLANS_KEY = ["referral-plans"] as const;
 
-/** まだ紹介していない予定の一覧（期限が近い順） */
-export function useReferralPlans(enabled = true) {
+/** 保存した紹介の予定の一覧。ふだんは「まだ紹介していないもの」だけ（期限が近い順）。all=true で、紹介が済んだものも含める */
+export function useReferralPlans(options: { all?: boolean; enabled?: boolean } = {}) {
+  const { all = false, enabled = true } = options;
   return useQuery({
-    queryKey: REFERRAL_PLANS_KEY,
+    queryKey: all ? [...REFERRAL_PLANS_KEY, "all"] : REFERRAL_PLANS_KEY,
     enabled,
-    queryFn: async () => (await api.get<{ data: ReferralPlan[] }>("/referral-plans")).data,
+    queryFn: async () => (await api.get<{ data: ReferralPlan[] }>(`/referral-plans${all ? "?all=1" : ""}`)).data,
     staleTime: 60_000,
   });
 }
@@ -25,6 +26,8 @@ export type SaveReferralPlanInput = {
   /** 期限の見せ方（例：2026/12/20(日)）。Googleタスクのメモに書く */
   dueLabel: string;
   saveToGoogleTask: boolean;
+  /** 紹介できそうな理由（検索結果などから保存するとき、画面の理由を残すために渡す） */
+  reason?: string;
 };
 
 export function useSaveReferralPlan() {

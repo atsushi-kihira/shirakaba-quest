@@ -15,7 +15,7 @@ import { useTimezone } from "@/hooks/use-timezone";
 import { useDeleteReferralPlan, useReferralPlans, useSaveReferralPlan } from "@/hooks/use-referral-plans";
 import type { ReferralPlan } from "@shared/types";
 
-type Pair = { contactId: string; contactName: string; memberId: string; memberName: string };
+type Pair = { contactId: string; contactName: string; memberId: string; memberName: string; /** 紹介できそうな理由（検索結果から保存するときに渡す） */ reason?: string };
 
 /** 期限の日付（"2026-12-20"）から、その日の終わり（23:59:59）のunix秒にする（その人のタイムゾーン）。期限の日の夜までは「期限内」として扱う */
 function toTs(date: string, tz: string): number {
@@ -46,7 +46,7 @@ export function ReferralPlanButton(pair: Pair) {
 
 type ModalProps = Pair & { plan: ReferralPlan | null; onClose: () => void };
 
-function ReferralPlanSaveModal({ contactId, contactName, memberId, memberName, plan, onClose }: ModalProps) {
+function ReferralPlanSaveModal({ contactId, contactName, memberId, memberName, reason, plan, onClose }: ModalProps) {
   const tz = useTimezone();
   const save = useSaveReferralPlan();
   const remove = useDeleteReferralPlan();
@@ -66,7 +66,7 @@ function ReferralPlanSaveModal({ contactId, contactName, memberId, memberName, p
     if (!date) { setError({ code: "", message: "期限の日付を入力してください" }); return; }
     const dueAt = toTs(date, tz);
     save.mutate(
-      { contactId, memberId, dueAt, dueDate: date, dueLabel: fmtDateFull(dueAt, tz), saveToGoogleTask: toGoogle },
+      { contactId, memberId, dueAt, dueDate: date, dueLabel: fmtDateFull(dueAt, tz), saveToGoogleTask: toGoogle, reason },
       {
         onSuccess: onClose,
         onError: (e) => setError(e instanceof ApiError ? { code: e.code ?? "", message: e.message } : { code: "", message: "保存できませんでした。もう一度お試しください" }),
