@@ -10,6 +10,7 @@ import { AccessChart } from "./_access-chart";
 import { PeriodSwitcher } from "./_period-switcher";
 import { useUsagePeriod, useUsageReport } from "./_usage-shared";
 import { UsageSummaryCards } from "./_usage-summary-cards";
+import { ZoneHeading } from "@/components/zone-heading";
 
 type Member = { id: string; status: string; name: string };
 type Quest = { id: string; status: string; title: string };
@@ -153,7 +154,8 @@ export function AdminDashboardScreen() {
       </p>
 
       {/* PC（lg以上）だけ: いま対応が必要な数を、いちばん上にまとめて表示 */}
-      <div className="hidden lg:grid lg:grid-cols-4 gap-4 mb-6">
+      <ZoneHeading emoji="🚨" title="いま対応が必要なこと" />
+      <div className="hidden lg:grid lg:grid-cols-4 gap-4 mb-8">
         {[
           { to: "/admin/members", label: "メンバーの承認待ち", value: pendingCount, urgent: pendingCount > 0 },
           { to: "/admin/usps", label: "USPの申請の承認待ち", value: uspPendingCount, urgent: uspPendingCount > 0 },
@@ -174,7 +176,7 @@ export function AdminDashboardScreen() {
 
       {/* 利用状況の概要（くわしい内訳は「利用状況」で見られる） */}
       <section className="mb-8 space-y-3" aria-label="利用状況の概要">
-        <div className="flex items-center justify-between gap-2">
+        <div className="zone-title flex items-center justify-between gap-2">
           <h2 className="font-semibold text-base" style={{ fontFamily: "var(--font-klee)", color: "var(--color-ink-800)" }}>📊 利用状況の概要</h2>
           <Link to="/admin/usage-report" className="text-xs underline flex items-center" style={{ color: "var(--color-brand)" }}>
             くわしく見る<ChevronRight size={13} />
@@ -200,7 +202,7 @@ export function AdminDashboardScreen() {
         </div>
       </section>
 
-      <h2 className="font-semibold text-base mb-3" style={{ fontFamily: "var(--font-klee)", color: "var(--color-ink-800)" }}>🧭 管理メニュー</h2>
+      <h2 className="zone-title font-semibold text-base mb-3" style={{ fontFamily: "var(--font-klee)", color: "var(--color-ink-800)" }}>🧭 管理メニュー</h2>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {cards.map((card) => (
           <Link

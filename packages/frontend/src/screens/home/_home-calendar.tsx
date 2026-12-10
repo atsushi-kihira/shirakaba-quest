@@ -314,8 +314,8 @@ export function HomeCalendar({ tz }: { tz: string }) {
 
   return (
     <section aria-label="ミーティング・イベントカレンダー">
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-2 mb-2">
-        <h2 className="text-sm font-semibold" style={{ fontFamily: "var(--font-klee)", color: "var(--color-ink-700)" }}>
+      <div className="zone-title flex flex-wrap items-center gap-x-2 gap-y-2 mb-2">
+        <h2 className="text-sm lg:text-base font-semibold" style={{ fontFamily: "var(--font-klee)", color: "var(--color-ink-700)" }}>
           🗓️ ミーティング/イベントカレンダー
         </h2>
         <div className="relative order-last sm:order-none w-full sm:w-auto sm:flex-1 sm:max-w-xs sm:ml-2">

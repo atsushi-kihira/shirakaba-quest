@@ -533,3 +533,27 @@ label:has(> input.sr-only) {
   --mtlr-cat-ceu: #3aa6b9;
   --mtlr-cat-sponsors: #9a6fc4;
 }
+
+/* ===== PC（lg以上）の「区切り見出し」（1列⇔2列の切り替わりで、画面にメリハリをつける） =====
+   見出しの下に太めの線を引き、左端だけローズ色にする。スマホでは何も変えない。 */
+@media (min-width: 1024px) {
+  .zone-title {
+    position: relative;
+    padding-bottom: 0.4rem;
+    margin-bottom: 0.75rem;
+    border-bottom: 2px solid var(--color-paper-300);
+  }
+  .zone-title::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    bottom: -2px;
+    width: 84px;
+    height: 2px;
+    background: var(--color-brand);
+  }
+  .zone-title:is(h2, h3),
+  .zone-title :is(h2, h3) {
+    color: var(--color-brand-dk) !important;
+  }
+}

@@ -23,6 +23,7 @@ import { CreateCollabTeamModal } from "./_create-team-modal";
 import { TeamDraftCards } from "./_team-draft-cards";
 import { TalentBoard } from "./_talent-board";
 import { ActivityAndRecords } from "./_activity-and-records";
+import { ZoneHeading } from "@/components/zone-heading";
 import { useSheetSearchText } from "@/components/profile-sheet/profile-sheet-shared";
 
 type GraphNode = { id: string; name: string; emoji: string; bgColor: string; isMe: boolean; hasActivity: boolean };
@@ -183,6 +184,7 @@ function CollabMap() {
 
           <SelfSummaryPanel graph={graph} />
 
+          <ZoneHeading emoji="🗺️" title="つながりの地図" sub="広く見たいので、1列で大きく表示します" />
           <div className="px-4 lg:px-0 mb-2 flex items-center justify-between gap-2">
             <RefreshSectionButton label="🗺️ マップを再表示" busy={mapFetching} onClick={refreshMap} />
             <button onClick={() => setShowContacts((v) => !v)}
@@ -221,6 +223,7 @@ function CollabMap() {
           )}
 
           {/* PC（lg以上）: 協働マップは広く1列のまま。その下の「協働チーム」と「活動記録」を左右2列に並べる */}
+          <ZoneHeading emoji="🦄" title="協働チームと活動記録" sub="左右を見比べながら確認できます" className="lg:mt-10" />
           <div className="lg:grid lg:grid-cols-2 lg:gap-6 lg:items-start">
           <div className="px-4 lg:px-0 mt-6 min-w-0">
             <div className="flex items-center justify-between mb-2">
