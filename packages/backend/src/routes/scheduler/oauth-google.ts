@@ -64,7 +64,7 @@ oauthGoogleRoutes.get("/start", async (c) => {
 
   const redirectUri = `${new URL(c.req.url).origin}/api/scheduler/oauth/google/callback`;
 
-  // ?tasks=1 のときだけ、「Googleタスクを使う許可」も一緒にお願いする（紹介する予定をGoogleタスクに保存したい人向け）。
+  // ?tasks=1 のときだけ、「Googleタスクを使う許可」も一緒にお願いする（リファーラル予定をGoogleタスクに保存したい人向け）。
   // すでに許可済みの権限は、include_granted_scopes で引き継ぐ。
   const wantTasks = c.req.query("tasks") === "1";
   const params = new URLSearchParams({
@@ -289,7 +289,7 @@ oauthGoogleRoutes.get("/status", async (c) => {
         connectedAt: r.connectedAt,
         isDefault: !!r.isDefault,
         busyCalendars: parseBusyCalendars(r.busyCalendars, r.primaryCalendarId),
-        // Googleタスクを使う許可をもらっているか（紹介する予定をGoogleタスクに保存するのに必要）
+        // Googleタスクを使う許可をもらっているか（リファーラル予定をGoogleタスクに保存するのに必要）
         tasksEnabled: r.scopes.split(/\s+/).includes(TASKS_SCOPE),
       })),
       // 後方互換フィールド（デフォルトアカウントの情報。以前の「1メンバー1アカウント」時代のAPI形状）。

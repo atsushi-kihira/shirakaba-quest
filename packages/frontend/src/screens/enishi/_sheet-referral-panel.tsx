@@ -185,7 +185,7 @@ function CandidateCard({ c, memberName }: { c: SheetReferralCandidate; memberNam
         <p className="text-[11px] font-semibold mb-0.5" style={{ color: "var(--color-ink-600)" }}>{memberName}さんに紹介できそうな理由</p>
         <p className="text-xs whitespace-pre-wrap break-words" style={{ color: "var(--color-ink-800)" }}>{c.reason || "（理由は、まだ書かれていません）"}</p>
       </div>
-      {/* この組み合わせを、期限つきで「紹介する予定」として保存できる（ホームに並ぶ・Googleタスクにも保存可） */}
+      {/* この組み合わせを、期限つきで「リファーラル予定」として保存できる（ホームに並ぶ・Googleタスクにも保存可） */}
       <div className="mt-1.5">
         <ReferralPlanButton contactId={c.contactId} contactName={c.name} memberId={c.memberId} memberName={memberName} />
       </div>

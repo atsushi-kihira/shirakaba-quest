@@ -674,7 +674,7 @@ function ResultRow({ r, historyId, mode, readOnly, onToggleGoodMatch, onRemoveTr
             </span>
           )
         )}
-        {/* 貢献のための検索結果：この人脈 → このメンバーを、期限つきで「紹介する予定」として保存できる（検索履歴からも） */}
+        {/* 貢献のための検索結果：この人脈 → このメンバーを、期限つきで「リファーラル予定」として保存できる（検索履歴からも） */}
         {!readOnly && mode === "giver" && r.myContactId && r.counterpart.memberId && (
           <ReferralPlanButton contactId={r.myContactId} contactName={myContactName(r)} memberId={r.counterpart.memberId} memberName={r.counterpart.name} reason={r.why || r.dealDescription} />
         )}

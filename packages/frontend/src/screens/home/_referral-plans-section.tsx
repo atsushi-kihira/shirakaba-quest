@@ -1,5 +1,5 @@
 // =============================================================
-// ホーム画面の「紹介する予定」
+// ホーム画面の「リファーラル予定」
 //   リファーラルや外部人脈で「保存」した、外部人脈 → メンバーの組み合わせを、期限の近い順に2列で並べる。
 //   ホームに出すのは4件まで。それより多いときは、「リファーラル候補」ページで、すべて見られる。
 //   紹介が済んだら、左のチェックで終了できる（間違えたときは、すぐ「元に戻す」で戻せる）。
@@ -25,10 +25,10 @@ export function ReferralPlansSection({ tz }: { tz: string }) {
   const rest = plans.length - shown.length;
 
   return (
-    <section aria-label="紹介する予定">
+    <section aria-label="リファーラル予定">
       <div className="zone-title mb-2 lg:mb-3 flex items-baseline gap-2 flex-wrap">
         <h2 className="text-sm lg:text-base font-semibold" style={{ fontFamily: "var(--font-klee)", color: "var(--color-ink-700)" }}>
-          🤝 紹介する予定
+          🤝 リファーラル予定
         </h2>
         <span className="text-xs" style={{ color: "var(--color-ink-500)" }}>リファーラルで「保存」した、紹介の組み合わせです</span>
         <Link to="/enishi/candidates" className="ml-auto text-xs font-medium inline-flex items-center gap-0.5" style={{ color: "var(--color-brand)" }}>

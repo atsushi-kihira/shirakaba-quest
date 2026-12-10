@@ -1,4 +1,4 @@
-// 保存した「紹介する予定」（外部人脈 → メンバー）の取得・保存・完了・削除
+// 保存した「リファーラル予定」（外部人脈 → メンバー）の取得・保存・完了・削除
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type { ReferralPlan } from "@shared/types";

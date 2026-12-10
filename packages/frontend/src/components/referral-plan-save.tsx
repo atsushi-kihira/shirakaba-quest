@@ -1,8 +1,8 @@
 // =============================================================
-// 「紹介する予定」として保存する（外部人脈 → メンバーの組み合わせ）
+// 「リファーラル予定」として保存する（外部人脈 → メンバーの組み合わせ）
 //   ・いつまでに紹介するか（期限の日付）を決めて保存する
 //   ・「Googleタスクにも保存する」にチェックすると、自分のGoogleタスクにも入る
-//   保存したものは、ホーム画面の「紹介する予定」に並び、紹介が済んだらチェックして終了できる。
+//   保存したものは、ホーム画面の「リファーラル予定」に並び、紹介が済んだらチェックして終了できる。
 // リファーラルの「略歴・GAINS・1to1資料の要約からさがす」と、外部人脈の「メンバーの誰に紹介できそうか」の両方で使う。
 // =============================================================
 import { useState } from "react";
@@ -31,7 +31,7 @@ export function ReferralPlanButton(pair: Pair) {
   return (
     <>
       <button type="button" onClick={() => setOpen(true)}
-        title={plan ? "紹介する期限を変える・保存をやめる" : "紹介する予定として保存する"}
+        title={plan ? "紹介する期限を変える・保存をやめる" : "リファーラル予定として保存する"}
         className="inline-flex items-center gap-1 text-[11px] font-medium px-2.5 py-1 rounded-full"
         style={plan
           ? { background: "rgba(90,140,92,0.16)", color: "var(--color-success-dk, var(--color-ink-700))", border: "1px solid rgba(90,140,92,0.4)" }
@@ -80,9 +80,9 @@ function ReferralPlanSaveModal({ contactId, contactName, memberId, memberName, r
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4" style={{ background: "rgba(0,0,0,0.4)" }} onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-label="紹介する予定として保存" className="card-paper p-5 w-full max-w-sm rounded-3xl max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+      <div role="dialog" aria-modal="true" aria-label="リファーラル予定として保存" className="card-paper p-5 w-full max-w-sm rounded-3xl max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-2 mb-1">
-          <h2 className="text-base font-semibold" style={{ fontFamily: "var(--font-klee)", color: "var(--color-ink-900)" }}>📌 紹介する予定として保存</h2>
+          <h2 className="text-base font-semibold" style={{ fontFamily: "var(--font-klee)", color: "var(--color-ink-900)" }}>📌 リファーラル予定として保存</h2>
           <button onClick={onClose} aria-label="閉じる" className="p-1 rounded-lg" style={{ color: "var(--color-ink-400)" }}><X size={18} /></button>
         </div>
         <p className="text-sm mb-3 break-words" style={{ color: "var(--color-ink-700)" }}>
@@ -121,7 +121,7 @@ function ReferralPlanSaveModal({ contactId, contactName, memberId, memberName, r
         <div className="flex gap-2">
           {plan && (
             <button type="button" disabled={busy}
-              onClick={() => { if (confirm("この「紹介する予定」の保存をやめますか？（Googleタスクに保存していた場合は、そちらも消します）")) remove.mutate(plan.id, { onSuccess: onClose }); }}
+              onClick={() => { if (confirm("この「リファーラル予定」の保存をやめますか？（Googleタスクに保存していた場合は、そちらも消します）")) remove.mutate(plan.id, { onSuccess: onClose }); }}
               className="px-4 py-3 rounded-2xl text-sm disabled:opacity-50" style={{ background: "rgba(181,56,75,0.08)", color: "var(--color-brand)" }}>
               {remove.isPending ? <Loader2 size={16} className="animate-spin" /> : "保存をやめる"}
             </button>

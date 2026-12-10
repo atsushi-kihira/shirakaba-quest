@@ -1610,7 +1610,7 @@ export const profileSheetLinks = sqliteTable(
   (t) => [uniqueIndex("uniq_profile_sheet_link").on(t.ownerMemberId, t.subjectType, t.subjectId, t.kind, t.targetId)]
 );
 
-// 保存した「紹介する予定」（外部人脈 → メンバーの組み合わせ。登録した本人だけが見られる）
+// 保存した「リファーラル予定」（外部人脈 → メンバーの組み合わせ。登録した本人だけが見られる）
 export const referralPlans = sqliteTable(
   "referral_plans",
   {

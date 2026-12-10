@@ -139,7 +139,7 @@ export function ReferralLinksPanel({ type, subjectId, subjectName }: Props) {
                 </div>
                 {l.subtitle && <p className="text-[11px] mt-0.5" style={{ color: "var(--color-ink-500)" }}>{l.subtitle}</p>}
                 {l.reason && <p className="text-xs mt-1 whitespace-pre-wrap" style={{ color: "var(--color-ink-700)" }}>{l.reason}</p>}
-                {/* 外部人脈 → メンバーの組み合わせを、「紹介する予定」として保存できる（期限つき・Googleタスクにも保存可） */}
+                {/* 外部人脈 → メンバーの組み合わせを、「リファーラル予定」として保存できる（期限つき・Googleタスクにも保存可） */}
                 <div className="mt-1.5">
                   <ReferralPlanButton
                     contactId={toMembers ? subjectId : l.targetId}
