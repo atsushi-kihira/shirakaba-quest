@@ -11,6 +11,8 @@ import { X, Loader2, CalendarClock } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { useAuthStore } from "@/stores/auth-store";
 import { DEFAULT_START_TIME, addMinutesToTime } from "@/lib/meeting-time";
+import { SingleSlotCalendarPicker } from "../meetings/_single-slot-calendar-picker";
+import type { PrefillDateTime } from "@/lib/calendar-prefill";
 
 type ZoomStatus = { data: { connected: boolean } };
 type GoogleStatus = { data: { connected: boolean } };
@@ -27,11 +29,14 @@ function todayYMD(): string {
 export function PrearrangedRequestModal({
   responderId,
   responderName,
+  initialDateTime,
   onClose,
   onSuccess,
 }: {
   responderId: string;
   responderName: string;
+  /** ホームのカレンダーで選んだ日時。あるときは、日付・開始時刻の初期値にする */
+  initialDateTime?: PrefillDateTime;
   onClose: () => void;
   onSuccess: (conferenceUrl: string | null) => void;
 }) {
@@ -40,8 +45,8 @@ export function PrearrangedRequestModal({
   // 空のままなら、カレンダーなどには、両者の名前が入った「AさんとBさんの1to1」が付く（相手から見ても誰との1to1か分かるように）
   const myName = useAuthStore((s) => s.user?.name) ?? "あなた";
   const [title, setTitle] = useState("");
-  const [date, setDate] = useState(todayYMD());
-  const [time, setTime] = useState(DEFAULT_START_TIME);
+  const [date, setDate] = useState(initialDateTime?.date ?? todayYMD());
+  const [time, setTime] = useState(initialDateTime?.time ?? DEFAULT_START_TIME);
   // 所要時間の初期値は、マイページ（日程調整設定）の「デフォルトの会議時間」（読み込み後に、まだ本人が変えていなければ、一度だけ反映する）
   const { duration: defaultDuration, loaded: defaultDurationLoaded } = useDefaultMeetingDuration();
   const [duration, setDuration] = useState(defaultDuration);
@@ -156,6 +161,9 @@ export function PrearrangedRequestModal({
           </div>
 
           <DurationSelect value={duration} onChange={(v) => { durationTouched.current = true; setDuration(v); }} label="所要時間" />
+
+          <SingleSlotCalendarPicker connected={googleConnected} date={date} time={time} duration={duration}
+            onPick={(d, t) => { setDate(d); setTime(t); }} />
 
           <div>
             <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--color-ink-600)" }}>会議ツール</label>

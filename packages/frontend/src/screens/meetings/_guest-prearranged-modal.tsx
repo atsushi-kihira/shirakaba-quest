@@ -15,6 +15,8 @@ import { useDefaultMeetingDuration } from "@/hooks/use-default-meeting-duration"
 import { OneOnOneEventSelector } from "@/components/oneonone-event-selector";
 import { useAuthStore } from "@/stores/auth-store";
 import { ExternalContactSelect, PickedContactChip, type PickableContact } from "@/components/external-contact-select";
+import { SingleSlotCalendarPicker } from "./_single-slot-calendar-picker";
+import type { PrefillDateTime } from "@/lib/calendar-prefill";
 
 type ConnectedStatus = { data: { connected: boolean } };
 type ConferenceType = "zoom" | "google_meet" | "manual" | "none";
@@ -65,6 +67,7 @@ export function GuestPrearrangedModal({
   initialEmail = "",
   initialNotify = true,
   initialContact = null,
+  initialDateTime,
   onClose,
 }: {
   initialName?: string;
@@ -72,6 +75,8 @@ export function GuestPrearrangedModal({
   initialNotify?: boolean;
   /** 招待の画面で、登録済みの外部人脈から選んでいた場合のその人脈 */
   initialContact?: PickableContact | null;
+  /** ホームのカレンダーで選んだ日時。あるときは、日付・開始時刻の初期値にする */
+  initialDateTime?: PrefillDateTime;
   onClose: () => void;
 }) {
   const qc = useQueryClient();
@@ -83,8 +88,8 @@ export function GuestPrearrangedModal({
   const [pickedContact, setPickedContact] = useState<PickableContact | null>(initialContact);
   const [eventCampaignId, setEventCampaignId] = useState("");
   const [title, setTitle] = useState("");
-  const [date, setDate] = useState(todayYMD());
-  const [time, setTime] = useState(DEFAULT_START_TIME);
+  const [date, setDate] = useState(initialDateTime?.date ?? todayYMD());
+  const [time, setTime] = useState(initialDateTime?.time ?? DEFAULT_START_TIME);
   // 所要時間の初期値は、日程調整設定の「デフォルトの会議時間」（読み込み後に、まだ本人が変えていなければ、一度だけ反映する）
   const { duration: defaultDuration, loaded: defaultDurationLoaded } = useDefaultMeetingDuration();
   const [duration, setDuration] = useState(defaultDuration);
@@ -271,6 +276,9 @@ export function GuestPrearrangedModal({
               </div>
 
               <DurationSelect value={duration} onChange={(v) => { durationTouched.current = true; setDuration(v); }} label="所要時間" />
+
+              <SingleSlotCalendarPicker connected={googleConnected} date={date} time={time} duration={duration}
+                onPick={(d, t) => { setDate(d); setTime(t); }} />
 
               <div>
                 <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--color-ink-600)" }}>会議ツール</label>

@@ -361,6 +361,7 @@ export function GuestInvitePanel({ initialCandidate }: { initialCandidate?: Pref
           initialEmail={guestEmail}
           initialNotify={notifyByEmail}
           initialContact={pickedContact}
+          initialDateTime={initialCandidate}
           onClose={() => setShowPrearranged(false)}
         />
       )}

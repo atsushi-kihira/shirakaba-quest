@@ -205,6 +205,7 @@ function MemberOneOnOnePanel({ onDone, prefill }: { onDone: () => void; prefill:
         <PrearrangedRequestModal
           responderId={selectedMember.id}
           responderName={selectedMember.name}
+          initialDateTime={prefill ?? undefined}
           onClose={() => setShowPrearranged(false)}
           onSuccess={() => {
             setShowPrearranged(false);
