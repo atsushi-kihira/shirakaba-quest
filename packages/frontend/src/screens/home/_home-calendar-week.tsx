@@ -5,7 +5,7 @@
 //   ・重ねたGoogleカレンダーの予定は、斜線の枠（終日の予定は、表の上に並べる）
 //   ・同じ時間に重なる予定は、横に並べて表示する
 // =============================================================
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { fmtTime } from "@/lib/date";
 import { addDays, dayStartSec, parseKey, weekdayOf, type DayKey } from "@/lib/calendar-grid";
@@ -31,11 +31,40 @@ type Props = {
   appByDay: Map<DayKey, CalendarEvent[]>;
   /** 重ねるGoogleカレンダーの予定（重ねないときは null） */
   google: GoogleEvent[] | null;
+  /** Googleカレンダーの予定をクリックしたとき（詳細を開く） */
+  onGoogleClick?: (g: GoogleEvent) => void;
+  /** Googleカレンダーの予定をドラッグして離したとき。deltaSec ぶん（秒）、時間を動かす */
+  onGoogleMove?: (g: GoogleEvent, deltaSec: number) => void;
   holidayOf: (key: DayKey) => string | null;
   dayColor: (key: DayKey) => string;
 };
 
-export function WeekTimeGrid({ days, tz, today, selected, onPick, appByDay, google, holidayOf, dayColor }: Props) {
+/** ドラッグで動かせる時間の単位（分） */
+const SNAP_MIN = 15;
+
+/** いまドラッグしている予定の状態 */
+type DragState = { key: string; g: GoogleEvent; startX: number; startY: number; dx: number; dy: number; moved: boolean; colW: number };
+
+export function WeekTimeGrid({ days, tz, today, selected, onPick, appByDay, google, onGoogleClick, onGoogleMove, holidayOf, dayColor }: Props) {
+  const colsRef = useRef<HTMLDivElement>(null);
+  const [drag, setDrag] = useState<DragState | null>(null);
+
+  /** ドラッグの移動量を、「何日・何分」動かすかに直す（15分きざみ。日の幅に合わせて、日をまたげる） */
+  function snapOf(d: DragState): { dayDelta: number; minDelta: number } {
+    const dayDelta = d.colW > 0 ? Math.round(d.dx / d.colW) : 0;
+    const minDelta = Math.round(((d.dy / CELL_HEIGHT_PX) * 60) / SNAP_MIN) * SNAP_MIN;
+    return { dayDelta, minDelta };
+  }
+
+  function endDrag(commit: boolean) {
+    const d = drag;
+    setDrag(null);
+    if (!d || !commit) return;
+    if (!d.moved) { onGoogleClick?.(d.g); return; }
+    const { dayDelta, minDelta } = snapOf(d);
+    onGoogleMove?.(d.g, dayDelta * 86400 + minDelta * 60);
+  }
+
   // 日ごとに、時間のある予定を「その日の分（0〜1440）」にして並べる
   const perDay = useMemo(() => {
     return days.map((key) => {
@@ -140,10 +169,11 @@ export function WeekTimeGrid({ days, tz, today, selected, onPick, appByDay, goog
             {perDay.map((d) => (
               <div key={d.key} className="flex-1 min-w-0 px-0.5 space-y-px" style={{ borderLeft: "1px solid var(--color-paper-300)" }}>
                 {d.allDay.slice(0, 2).map((g) => (
-                  <div key={g.id} title={g.title} className="rounded px-1 text-[9px] leading-tight truncate"
-                    style={{ background: googleTint(0.16), border: `1px solid ${googleTint(0.4)}`, color: "var(--color-ink-600)" }}>
+                  <button key={g.id} type="button" title={g.title} onClick={() => onGoogleClick?.(g)}
+                    className="block w-full text-left rounded px-1 text-[9px] leading-tight truncate"
+                    style={{ background: googleTint(0.16), border: `1px solid ${googleTint(0.4)}`, color: "var(--color-ink-600)", cursor: onGoogleClick ? "pointer" : "default" }}>
                     {g.title}
-                  </div>
+                  </button>
                 ))}
                 {d.allDay.length > 2 && <div className="text-[9px] px-1" style={{ color: "var(--color-ink-500)" }}>他{d.allDay.length - 2}件</div>}
               </div>
@@ -153,7 +183,7 @@ export function WeekTimeGrid({ days, tz, today, selected, onPick, appByDay, goog
 
         {/* 時間軸＋予定（縦に長いので、枠の中でスクロールする） */}
         <div ref={scrollRef} className="overflow-y-auto rounded-b-xl" style={{ maxHeight: "26rem" }}>
-          <div className="flex relative" style={{ height: `${gridHeight}px` }}>
+          <div ref={colsRef} className="flex relative" style={{ height: `${gridHeight}px` }}>
             <div className="shrink-0" style={{ width: `${TIME_COL_PX}px` }}>
               {hours.map((h) => (
                 <div key={h} className="text-right pr-1 text-[10px] leading-none tabular-nums"
@@ -193,14 +223,55 @@ export function WeekTimeGrid({ days, tz, today, selected, onPick, appByDay, goog
                     const widthPct = 100 / it.lanes;
                     const pos = { top: `${top}px`, height: `${height}px`, left: `calc(${it.lane * widthPct}% + 1px)`, width: `calc(${widthPct}% - 2px)` };
                     if (it.type === "google") {
+                      const g = it.ev;
+                      const dragging = drag?.key === it.key ? drag : null;
+                      const snapped = dragging?.moved ? snapOf(dragging) : null;
                       return (
-                        <div key={it.key} title={`${it.ev.title}（Googleカレンダー）`} className="absolute rounded overflow-hidden pointer-events-none"
+                        <div key={it.key} role="button" tabIndex={0}
+                          title={`${g.title}（Googleカレンダー）${onGoogleMove ? " クリックで詳細・ドラッグで時間を変更" : ""}`}
+                          aria-label={`${g.title}の詳細を開く`}
+                          className="absolute rounded overflow-hidden"
+                          // 予定のドラッグはパソコン（マウス）だけ。スマホのタップは「詳細を開く」
+                          onPointerDown={(e) => {
+                            if (e.button !== 0 || e.pointerType !== "mouse") return;
+                            e.stopPropagation();
+                            e.currentTarget.setPointerCapture(e.pointerId);
+                            // 1日ぶんの横幅は、ドラッグを始めたときに測っておく
+                            const colW = ((colsRef.current?.getBoundingClientRect().width ?? 0) - TIME_COL_PX) / days.length;
+                            setDrag({ key: it.key, g, startX: e.clientX, startY: e.clientY, dx: 0, dy: 0, moved: false, colW });
+                          }}
+                          onPointerMove={(e) => {
+                            if (!dragging) return;
+                            const dx = e.clientX - dragging.startX;
+                            const dy = e.clientY - dragging.startY;
+                            setDrag({ ...dragging, dx, dy, moved: dragging.moved || Math.abs(dx) > 4 || Math.abs(dy) > 4 });
+                          }}
+                          onPointerUp={(e) => { e.stopPropagation(); if (dragging) endDrag(true); }}
+                          onPointerCancel={() => endDrag(false)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            // マウス以外（タップ・キーボード）のクリックは、ここで詳細を開く
+                            if (!dragging && (e.nativeEvent as PointerEvent).pointerType !== "mouse") onGoogleClick?.(g);
+                          }}
+                          onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onGoogleClick?.(g); } }}
                           style={{
                             ...pos,
                             background: `repeating-linear-gradient(45deg, ${googleTint(0.10)}, ${googleTint(0.10)} 4px, ${googleTint(0.18)} 4px, ${googleTint(0.18)} 8px)`,
                             border: `1px solid ${googleTint(0.4)}`,
+                            cursor: onGoogleMove ? (dragging?.moved ? "grabbing" : "grab") : "pointer",
+                            zIndex: dragging ? 20 : 4,
+                            touchAction: "manipulation",
+                            ...(snapped ? {
+                              transform: `translate(${snapped.dayDelta * (dragging?.colW ?? 0)}px, ${(snapped.minDelta / 60) * CELL_HEIGHT_PX}px)`,
+                              opacity: 0.85, boxShadow: "0 4px 12px rgba(0,0,0,0.25)",
+                            } : {}),
                           }}>
-                          <span className="block px-0.5 text-[9px] leading-tight truncate" style={{ color: "var(--color-ink-700)" }}>{it.ev.title}</span>
+                          <span className="block px-0.5 text-[9px] leading-tight truncate" style={{ color: "var(--color-ink-700)" }}>{g.title}</span>
+                          {snapped && (
+                            <span className="block px-0.5 text-[9px] leading-tight tabular-nums" style={{ color: "var(--color-ink-700)" }}>
+                              {fmtTime(g.startsAt + snapped.dayDelta * 86400 + snapped.minDelta * 60, tz)}〜
+                            </span>
+                          )}
                         </div>
                       );
                     }

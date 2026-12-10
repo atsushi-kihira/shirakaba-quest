@@ -11,6 +11,7 @@ import { Loader2, Plus, Search, Star, X } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { useAuthStore } from "@/stores/auth-store";
 import type { ProfileSheetSubjectType } from "@shared/types";
+import { ReferralPlanButton } from "@/components/referral-plan-save";
 import { useAddLink, useRemoveLink, useSheetLinks, useStartMatch, useToggleLinkStar } from "./profile-sheet-shared";
 
 type Props = { type: ProfileSheetSubjectType; subjectId: string; subjectName: string };
@@ -138,6 +139,15 @@ export function ReferralLinksPanel({ type, subjectId, subjectName }: Props) {
                 </div>
                 {l.subtitle && <p className="text-[11px] mt-0.5" style={{ color: "var(--color-ink-500)" }}>{l.subtitle}</p>}
                 {l.reason && <p className="text-xs mt-1 whitespace-pre-wrap" style={{ color: "var(--color-ink-700)" }}>{l.reason}</p>}
+                {/* 外部人脈 → メンバーの組み合わせを、「紹介する予定」として保存できる（期限つき・Googleタスクにも保存可） */}
+                <div className="mt-1.5">
+                  <ReferralPlanButton
+                    contactId={toMembers ? subjectId : l.targetId}
+                    contactName={toMembers ? subjectName : l.name}
+                    memberId={toMembers ? l.targetId : subjectId}
+                    memberName={toMembers ? l.name : subjectName}
+                  />
+                </div>
               </div>
               <button onClick={() => remove.mutate(l.id)} aria-label={`${l.name}さんを外す`} title="一覧から外す" className="shrink-0 p-1 rounded-md"
                 style={{ color: "var(--color-ink-400)" }}>

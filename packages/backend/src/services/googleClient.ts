@@ -156,7 +156,22 @@ export type CalendarEventItem = {
   transparency: "opaque" | "transparent";
   location: string | null;
   description: string | null;
+  /** 会議のURL（Google Meet・Zoom・Teams など）。なければ null */
+  meetUrl: string | null;
+  /** Googleカレンダーで、その予定を開くリンク。なければ null */
+  htmlLink: string | null;
 };
+
+/** 予定の場所・説明から、オンライン会議のURLを探す（Google Meet 以外の会議URLを、手で書いている場合のため） */
+const MEETING_URL_RE = /https?:\/\/[^\s<>"')]*(?:zoom\.us|zoom\.com|teams\.microsoft\.com|teams\.live\.com|meet\.google\.com|webex\.com|whereby\.com|around\.co|chime\.aws)[^\s<>"')]*/i;
+
+export function findMeetingUrl(...texts: (string | null | undefined)[]): string | null {
+  for (const t of texts) {
+    const m = t ? MEETING_URL_RE.exec(t) : null;
+    if (m) return m[0];
+  }
+  return null;
+}
 
 /** 指定カレンダーの予定一覧（タイトル付き）を取得する。終日予定は allDay:true として日付を00:00起点で返す */
 export async function listEvents(
@@ -188,6 +203,9 @@ export async function listEvents(
       transparency?: "opaque" | "transparent";
       location?: string;
       description?: string;
+      htmlLink?: string;
+      hangoutLink?: string;
+      conferenceData?: { entryPoints?: { entryPointType?: string; uri?: string }[] };
       start?: { dateTime?: string; date?: string };
       end?: { dateTime?: string; date?: string };
     }[];
@@ -206,6 +224,10 @@ export async function listEvents(
         transparency: it.transparency ?? "opaque",
         location: it.location ?? null,
         description: it.description ?? null,
+        meetUrl: it.hangoutLink
+          ?? it.conferenceData?.entryPoints?.find((e) => e.entryPointType === "video" && e.uri)?.uri
+          ?? findMeetingUrl(it.location, it.description),
+        htmlLink: it.htmlLink ?? null,
       };
     });
 }

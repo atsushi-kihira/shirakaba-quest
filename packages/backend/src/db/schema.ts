@@ -1610,6 +1610,25 @@ export const profileSheetLinks = sqliteTable(
   (t) => [uniqueIndex("uniq_profile_sheet_link").on(t.ownerMemberId, t.subjectType, t.subjectId, t.kind, t.targetId)]
 );
 
+// 保存した「紹介する予定」（外部人脈 → メンバーの組み合わせ。登録した本人だけが見られる）
+export const referralPlans = sqliteTable(
+  "referral_plans",
+  {
+    id:              text("id").primaryKey(),
+    ownerMemberId:   text("owner_member_id").notNull(),
+    contactId:       text("contact_id").notNull(),
+    memberId:        text("member_id").notNull(),
+    reason:          text("reason").notNull().default(""),
+    dueAt:           integer("due_at").notNull(),            // 紹介する期限（unix秒）
+    googleTaskId:    text("google_task_id"),                 // Googleタスクに保存したときのタスクID
+    googleAccountId: text("google_account_id"),              // そのタスクを作ったGoogleアカウント
+    completedAt:     integer("completed_at"),                // 紹介を完了した日時（unix秒）
+    createdAt:       integer("created_at").notNull(),
+    updatedAt:       integer("updated_at").notNull(),
+  },
+  (t) => [uniqueIndex("uniq_referral_plan").on(t.ownerMemberId, t.contactId, t.memberId)]
+);
+
 // 「AIでさがす」の実行の状況（相手ごとに1件）
 export const profileSheetMatchRuns = sqliteTable(
   "profile_sheet_match_runs",

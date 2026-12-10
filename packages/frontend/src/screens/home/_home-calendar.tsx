@@ -8,9 +8,9 @@
 // =============================================================
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, ChevronLeft, ChevronRight, Search, X } from "lucide-react";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import { fmtDateShort, fmtTime, tsToDateInput } from "@/lib/date";
 import { getJpHoliday } from "@/lib/jp-holidays";
 import {
@@ -20,6 +20,8 @@ import {
 import type { CalendarEvent, CalendarEventKind, CalendarEventMyStatus, CalendarTypeInfo } from "@shared/types";
 import { KIND_INFO, WEEKDAY_LABELS, isMaybe, isMuted, isParticipating, isReference, type GoogleEvent } from "./_home-calendar-shared";
 import { WeekTimeGrid } from "./_home-calendar-week";
+import { GoogleEventDetailModal } from "./_google-event-detail-modal";
+import { MyEventModal, type MyCalendarOption } from "../public-booking/_my-calendar-event-modal";
 
 type ViewMode = "month" | "week";
 
@@ -47,7 +49,11 @@ function loadGoogle(): boolean {
 }
 
 /** Googleカレンダーから返ってくる予定（必要な項目だけ） */
-type RawGoogleEvent = { id: string; summary: string; startUtc: string; endUtc: string; allDay: boolean };
+type RawGoogleEvent = {
+  id: string; calendarId: string; summary: string; startUtc: string; endUtc: string; allDay: boolean;
+  location: string | null; description: string | null; meetUrl: string | null; htmlLink: string | null;
+  accountId?: string; accountEmail?: string;
+};
 
 /** 2つの日付（含む・含まない）のあいだの日付の一覧（日数が極端に多い予定でも、14日までにする） */
 function dayKeysBetween(startKey: DayKey, endExclusive: DayKey): DayKey[] {
@@ -230,7 +236,7 @@ export function HomeCalendar({ tz }: { tz: string }) {
   const googleTo = addDays(days[days.length - 1], 1);
   const { data: googleData, isError: googleError, isFetching: googleFetching } = useQuery({
     queryKey: ["calendar", "google", googleFrom, googleTo],
-    queryFn: () => api.get<{ data: { connected: boolean; events: RawGoogleEvent[] } }>(`/scheduler/me/calendar-events?from=${googleFrom}&to=${googleTo}`),
+    queryFn: () => api.get<{ data: { connected: boolean; events: RawGoogleEvent[]; calendars?: MyCalendarOption[] } }>(`/scheduler/me/calendar-events?from=${googleFrom}&to=${googleTo}`),
     enabled: googleOn,
     staleTime: 120_000,
     placeholderData: (prev) => prev,
@@ -242,17 +248,61 @@ export function HomeCalendar({ tz }: { tz: string }) {
     const appSpans = new Set(visibleEvents.map((e) => `${e.startsAt}-${e.endsAt}`));
     const out: GoogleEvent[] = [];
     for (const g of googleData?.data.events ?? []) {
+      const extra = { meetUrl: g.meetUrl ?? null, htmlLink: g.htmlLink ?? null, location: g.location ?? null, description: g.description ?? null, my: g };
       if (g.allDay) {
-        out.push({ id: g.id, title: g.summary, allDay: true, startsAt: 0, endsAt: 0, startDate: g.startUtc.slice(0, 10), endDate: g.endUtc.slice(0, 10) });
+        out.push({ id: g.id, title: g.summary, allDay: true, startsAt: 0, endsAt: 0, startDate: g.startUtc.slice(0, 10), endDate: g.endUtc.slice(0, 10), ...extra });
         continue;
       }
       const s = Math.floor(Date.parse(g.startUtc) / 1000);
       const e = Math.floor(Date.parse(g.endUtc) / 1000);
       if (appSpans.has(`${s}-${e}`)) continue;
-      out.push({ id: g.id, title: g.summary, allDay: false, startsAt: s, endsAt: e, startDate: null, endDate: null });
+      out.push({ id: g.id, title: g.summary, allDay: false, startsAt: s, endsAt: e, startDate: null, endDate: null, ...extra });
     }
     return out;
   }, [googleOn, googleData, visibleEvents]);
+
+  // ---- 自分のGoogleカレンダーの予定：詳細を見る・編集・削除・ドラッグで時間を変える ----
+  const qc = useQueryClient();
+  const [detailG, setDetailG] = useState<GoogleEvent | null>(null);
+  const [editG, setEditG] = useState<GoogleEvent | null>(null);
+  const [moveError, setMoveError] = useState("");
+  const googleCalendars = googleData?.data.calendars ?? [];
+  const moveMutation = useMutation({
+    mutationFn: ({ g, startUtc, endUtc }: { g: GoogleEvent; startUtc: string; endUtc: string }) =>
+      api.patch(`/scheduler/me/calendar-events/${g.id}`, {
+        accountId: g.my.accountId, calendarId: g.my.calendarId, summary: g.title,
+        startUtc, endUtc, location: g.location ?? "", description: g.description ?? "",
+      }),
+    // 動かした直後から、新しい位置で表示する（失敗したら、元に戻す）
+    onMutate: async ({ g, startUtc, endUtc }) => {
+      setMoveError("");
+      await qc.cancelQueries({ queryKey: ["calendar", "google"] });
+      const prev = qc.getQueriesData<{ data: { events: RawGoogleEvent[] } }>({ queryKey: ["calendar", "google"] });
+      qc.setQueriesData<{ data: { events: RawGoogleEvent[] } }>({ queryKey: ["calendar", "google"] }, (old) => old && {
+        ...old, data: { ...old.data, events: old.data.events.map((e) => e.id === g.id && e.calendarId === g.my.calendarId ? { ...e, startUtc, endUtc } : e) },
+      });
+      return { prev };
+    },
+    onError: (e, _v, ctx) => {
+      ctx?.prev.forEach(([key, val]) => qc.setQueryData(key, val));
+      setMoveError(e instanceof ApiError ? e.message : "予定を動かせませんでした。もう一度お試しください。");
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ["calendar", "google"] }),
+  });
+  /** 週表示で予定をドラッグして離したとき。deltaSec ぶん、開始・終了を動かす（長さは変えない） */
+  function moveGoogleEvent(g: GoogleEvent, deltaSec: number) {
+    if (deltaSec === 0 || g.allDay) return;
+    moveMutation.mutate({
+      g,
+      startUtc: new Date(Date.parse(g.my.startUtc) + deltaSec * 1000).toISOString(),
+      endUtc: new Date(Date.parse(g.my.endUtc) + deltaSec * 1000).toISOString(),
+    });
+  }
+  function afterGoogleEdit() {
+    qc.invalidateQueries({ queryKey: ["calendar", "google"] });
+    setEditG(null);
+    setDetailG(null);
+  }
 
   const googleByDay = useMemo(() => {
     const map = new Map<DayKey, GoogleEvent[]>();
@@ -532,6 +582,8 @@ export function HomeCalendar({ tz }: { tz: string }) {
             onPick={pick}
             appByDay={eventsByDay}
             google={googleOn ? googleEvents : null}
+            onGoogleClick={setDetailG}
+            onGoogleMove={moveGoogleEvent}
             holidayOf={holidayOf}
             dayColor={(k) => dayColor(k)}
           />
@@ -606,7 +658,12 @@ export function HomeCalendar({ tz }: { tz: string }) {
                 return (
                   <div
                     key={`g-${g.id}`}
-                    className="rounded-2xl px-4 py-2.5 flex items-center gap-3"
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => setDetailG(g)}
+                    onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setDetailG(g); } }}
+                    aria-label={`${g.title}の詳細を開く`}
+                    className="rounded-2xl px-4 py-2.5 flex items-center gap-3 cursor-pointer transition active:opacity-80"
                     style={{ background: "color-mix(in srgb, var(--color-saturday) 8%, transparent)", border: "1px dashed color-mix(in srgb, var(--color-saturday) 35%, transparent)" }}
                   >
                     <div className="shrink-0 w-10 h-10 rounded-xl flex items-center justify-center text-base" style={{ background: "var(--color-paper-200)" }}>🗓️</div>
@@ -617,6 +674,12 @@ export function HomeCalendar({ tz }: { tz: string }) {
                         <span className="ml-1.5">Googleカレンダー</span>
                       </p>
                     </div>
+                    {g.meetUrl && (
+                      <a href={g.meetUrl} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}
+                        className="shrink-0 text-[11px] font-medium px-2.5 py-1 rounded-full text-white" style={{ background: "var(--color-brand)" }}>
+                        🎥 会議へ
+                      </a>
+                    )}
                   </div>
                 );
               }
@@ -626,6 +689,27 @@ export function HomeCalendar({ tz }: { tz: string }) {
         )}
       </div>
       </div>
+      {moveError && (
+        <p role="alert" className="mt-2 text-xs px-3 py-2 rounded-xl" style={{ background: "rgba(181,56,75,0.08)", color: "var(--color-brand)" }}>{moveError}</p>
+      )}
+
+      {detailG && !editG && (
+        <GoogleEventDetailModal
+          event={detailG}
+          tz={tz}
+          onClose={() => setDetailG(null)}
+          onEdit={() => setEditG(detailG)}
+          onDeleted={afterGoogleEdit}
+        />
+      )}
+      {editG && (
+        <MyEventModal
+          calendars={googleCalendars}
+          initial={editG.my}
+          onClose={() => setEditG(null)}
+          onSaved={afterGoogleEdit}
+        />
+      )}
     </section>
   );
 }

@@ -603,3 +603,24 @@ export type SheetReferralCandidate = {
     impression: string; supplement: string; companyDescription: string; tags: string[];
   } | null;
 };
+
+
+/** 保存した「紹介する予定」（外部人脈 → メンバーの組み合わせ。登録した本人だけが見られる） */
+export type ReferralPlan = {
+  id: string;
+  contactId: string;
+  contactName: string;
+  contactCompany: string;
+  memberId: string;
+  memberName: string;
+  memberEmoji: string;
+  memberBgColor: string;
+  /** 紹介できそうな理由（保存したときの内容） */
+  reason: string;
+  /** 紹介する期限（unix秒） */
+  dueAt: number;
+  /** 完了した日時（unix秒）。未完了は null */
+  completedAt: number | null;
+  /** Googleタスクにも保存してあるか */
+  googleTask: boolean;
+};

@@ -1,5 +1,6 @@
 // ホームのカレンダー（月表示・週表示）で共通して使うもの
 import type { CalendarEvent, CalendarEventKind } from "@shared/types";
+import type { MyEvent } from "@/components/unified-calendar-grid";
 
 export const WEEKDAY_LABELS = ["日", "月", "火", "水", "木", "金", "土"];
 
@@ -50,4 +51,12 @@ export type GoogleEvent = {
   /** 終日の予定：開始日・終了日（"YYYY-MM-DD"。終了日は含まない） */
   startDate: string | null;
   endDate: string | null;
+  /** 会議のURL（Google Meet・Zoom・Teams など）。なければ null */
+  meetUrl: string | null;
+  /** Googleカレンダーでその予定を開くリンク */
+  htmlLink: string | null;
+  location: string | null;
+  description: string | null;
+  /** 編集・削除の画面に渡す、もとのデータ（日時はGoogleから届いたまま） */
+  my: MyEvent;
 };

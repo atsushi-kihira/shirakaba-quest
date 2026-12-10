@@ -16,6 +16,7 @@ import { getValidGoogleAccessTokenForAccount, parseBusyCalendars, type BusyCalen
 import { getFrontendUrl } from "../../services/frontendUrl.ts";
 import { resolveEffectiveMemberId } from "../../services/resolve-member.ts";
 import { newId } from "../../services/auth.ts";
+import { TASKS_SCOPE } from "../../services/googleTasks.ts";
 import type { Env, Variables } from "../../types.ts";
 
 export const oauthGoogleRoutes = new Hono<{ Bindings: Env; Variables: Variables }>();
@@ -31,6 +32,11 @@ const SCOPES = [
 
 // KV の state キーのプレフィックス
 const STATE_PREFIX = "oauth_state:";
+
+/** 許可のあとに戻る、アプリ内の画面のパス（"/" で始まるアプリ内のパスだけ。ほかのサイトへは飛ばさない） */
+function safeReturnPath(v: string | undefined): string | null {
+  return v && /^\/[A-Za-z0-9_\-/]*$/.test(v) && !v.startsWith("//") ? v : null;
+}
 
 /** OAuth 開始 — Bearer 認証が必要 */
 oauthGoogleRoutes.get("/start", async (c) => {
@@ -52,17 +58,21 @@ oauthGoogleRoutes.get("/start", async (c) => {
   // state → memberId を KV に 10 分 TTL で保存
   await c.env.KV.put(
     `${STATE_PREFIX}${state}`,
-    JSON.stringify({ memberId }),
+    JSON.stringify({ memberId, returnPath: safeReturnPath(c.req.query("return")) }),
     { expirationTtl: 600 }
   );
 
   const redirectUri = `${new URL(c.req.url).origin}/api/scheduler/oauth/google/callback`;
 
+  // ?tasks=1 のときだけ、「Googleタスクを使う許可」も一緒にお願いする（紹介する予定をGoogleタスクに保存したい人向け）。
+  // すでに許可済みの権限は、include_granted_scopes で引き継ぐ。
+  const wantTasks = c.req.query("tasks") === "1";
   const params = new URLSearchParams({
     client_id: c.env.GOOGLE_OAUTH_CLIENT_ID,
     redirect_uri: redirectUri,
     response_type: "code",
-    scope: SCOPES,
+    scope: wantTasks ? `${SCOPES} ${TASKS_SCOPE}` : SCOPES,
+    ...(wantTasks ? { include_granted_scopes: "true" } : {}),
     access_type: "offline",
     // select_account: 既にブラウザでログイン中のGoogleアカウントへ暗黙に連携されてしまわないよう、
     // 2つ目以降のアカウントを追加する際も必ずアカウント選択画面を経由させる。
@@ -81,13 +91,13 @@ oauthGoogleRoutes.get("/start", async (c) => {
 /** OAuth コールバック — 認証不要（index.ts で authMiddleware の前に登録） */
 oauthGoogleRoutes.get("/callback", async (c) => {
   // フォールバック用に早期取得（getFrontendUrl が失敗しても後続で使えるよう）
-  let redirectBase = "http://localhost:5173/scheduler/integrations";
+  let frontendBase = "http://localhost:5173";
   try {
-    const frontendUrl = getFrontendUrl(c.env);
-    redirectBase = `${frontendUrl}/scheduler/integrations`;
+    frontendBase = getFrontendUrl(c.env);
   } catch (e) {
     console.error("getFrontendUrl failed:", e);
   }
+  let redirectBase = `${frontendBase}/scheduler/integrations`;
 
   const { code, state, error } = c.req.query();
 
@@ -102,8 +112,9 @@ oauthGoogleRoutes.get("/callback", async (c) => {
     if (!stateData) {
       return c.redirect(`${redirectBase}?google_error=state_mismatch`);
     }
-    const parsed = JSON.parse(stateData) as { memberId: string };
+    const parsed = JSON.parse(stateData) as { memberId: string; returnPath?: string | null };
     memberId = parsed.memberId;
+    if (parsed.returnPath) redirectBase = `${frontendBase}${parsed.returnPath}`;
     await c.env.KV.delete(`${STATE_PREFIX}${state}`);
   } catch (e) {
     console.error("KV state read failed:", e);
@@ -260,6 +271,7 @@ oauthGoogleRoutes.get("/status", async (c) => {
       isDefault: schema.googleCalendarAccounts.isDefault,
       primaryCalendarId: schema.googleCalendarAccounts.primaryCalendarId,
       busyCalendars: schema.googleCalendarAccounts.busyCalendars,
+      scopes: schema.googleCalendarAccounts.scopes,
     })
     .from(schema.googleCalendarAccounts)
     .where(eq(schema.googleCalendarAccounts.memberId, memberId))
@@ -277,6 +289,8 @@ oauthGoogleRoutes.get("/status", async (c) => {
         connectedAt: r.connectedAt,
         isDefault: !!r.isDefault,
         busyCalendars: parseBusyCalendars(r.busyCalendars, r.primaryCalendarId),
+        // Googleタスクを使う許可をもらっているか（紹介する予定をGoogleタスクに保存するのに必要）
+        tasksEnabled: r.scopes.split(/\s+/).includes(TASKS_SCOPE),
       })),
       // 後方互換フィールド（デフォルトアカウントの情報。以前の「1メンバー1アカウント」時代のAPI形状）。
       // 自動化の可否だけを見たい画面はこちらを参照し続けられる。

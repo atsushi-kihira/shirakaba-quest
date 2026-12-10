@@ -19,6 +19,7 @@ import { InfoTooltip } from "@/components/info-tooltip";
 import { EditOneOnOneScheduleModal } from "@/screens/meetings/_edit-oneonone-schedule-modal";
 import { HomeCalendar } from "./_home-calendar";
 import { ZoneHeading } from "@/components/zone-heading";
+import { ReferralPlansSection } from "./_referral-plans-section";
 import { useAuthStore, isApprovedMember } from "@/stores/auth-store";
 import { useSettings } from "@/hooks/use-settings";
 import { useTimezone } from "@/hooks/use-timezone";
@@ -608,7 +609,7 @@ export function HomeScreen() {
       {approved && <PushPromptCard />}
 
       {/* PC（lg以上）: 左=いま対応すること／右=予定・ポイント・お題。下段=カレンダー、その下に「やること」を2列。スマホは今まで通りの縦並び */}
-      <div className="space-y-5 lg:space-y-0 lg:grid lg:grid-cols-12 lg:grid-rows-[auto_auto_1fr_auto_auto] lg:gap-x-5 lg:gap-y-4 lg:items-start">
+      <div className="space-y-5 lg:space-y-0 lg:grid lg:grid-cols-12 lg:grid-rows-[auto_auto_1fr_auto_auto_auto] lg:gap-x-5 lg:gap-y-4 lg:items-start">
       <ZoneHeading emoji="🔔" title="いま、やること・これからの予定" sub="対応が必要なものと、近づいている予定" className="lg:col-span-12 lg:row-start-1" />
       <div className="space-y-5 empty:hidden lg:col-span-7 lg:row-start-2 lg:row-span-2">
       {/* もうすぐの予定（リマインド） */}
@@ -1344,6 +1345,9 @@ export function HomeScreen() {
       <div className="empty:hidden lg:col-span-12 lg:row-start-4 lg:mt-5">
       {approved && !isGuest && <HomeCalendar tz={tz} />}
       </div>
+      <div className="empty:hidden lg:col-span-12 lg:row-start-5 lg:mt-5">
+      {approved && !isGuest && <ReferralPlansSection tz={tz} />}
+      </div>
       <div className="space-y-5 empty:hidden lg:col-start-8 lg:col-span-5 lg:row-start-3">
 
       {/* ポイント（ゲストユーザーには、シーズンに関する表示を出さない） */}
@@ -1457,7 +1461,7 @@ export function HomeScreen() {
       )}
 
       </div>
-      <div className="empty:hidden lg:col-span-12 lg:row-start-5 lg:mt-5">
+      <div className="empty:hidden lg:col-span-12 lg:row-start-6 lg:mt-5">
       {/* クイックアクション */}
       <section>
         <div className="zone-title mb-2 lg:mb-3">
