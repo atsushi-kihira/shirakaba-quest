@@ -11,6 +11,24 @@ import type { Env } from "../types.ts";
 
 export const TASKS_SCOPE = "https://www.googleapis.com/auth/tasks";
 
+/** Googleタスクとのやりとりで失敗したときのエラー（Googleが返した状態と理由を持つ） */
+export class GoogleTasksError extends Error {
+  constructor(public status: number, public reason: string, body: string) {
+    super(`Google Tasks failed: ${status} ${reason} ${body.slice(0, 300)}`);
+  }
+}
+
+/** Googleの返事から、失敗の理由（例：SERVICE_DISABLED・insufficientPermissions）を取り出す */
+async function failure(res: Response): Promise<GoogleTasksError> {
+  const body = await res.text();
+  let reason = "";
+  try {
+    const j = JSON.parse(body) as { error?: { status?: string; errors?: { reason?: string }[]; details?: { reason?: string }[] } };
+    reason = j.error?.details?.find((d) => d.reason)?.reason ?? j.error?.errors?.[0]?.reason ?? j.error?.status ?? "";
+  } catch { /* 理由が読み取れなくても、状態の番号は残る */ }
+  return new GoogleTasksError(res.status, reason, body);
+}
+
 export type TasksAccessResult =
   | { ok: true; accountId: string; accessToken: string }
   | { ok: false; code: "not_connected" | "no_tasks_scope" | "unavailable" };
@@ -47,7 +65,7 @@ export async function createGoogleTask(accessToken: string, args: { title: strin
     headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
     body: JSON.stringify({ title: args.title, notes: args.notes, due: dueField(args.dueDate) }),
   });
-  if (!res.ok) throw new Error(`Google Tasks insert failed: ${res.status} ${await res.text()}`);
+  if (!res.ok) throw await failure(res);
   const json = (await res.json()) as { id?: string };
   if (!json.id) throw new Error("Google Tasks insert: no id");
   return json.id;
@@ -73,11 +91,11 @@ export async function patchGoogleTask(
     body: JSON.stringify(body),
   });
   if (res.status === 404 || res.status === 410) return false;
-  if (!res.ok) throw new Error(`Google Tasks patch failed: ${res.status} ${await res.text()}`);
+  if (!res.ok) throw await failure(res);
   return true;
 }
 
 export async function deleteGoogleTask(accessToken: string, taskId: string): Promise<void> {
   const res = await fetch(`${BASE}/${encodeURIComponent(taskId)}`, { method: "DELETE", headers: { Authorization: `Bearer ${accessToken}` } });
-  if (!res.ok && res.status !== 404 && res.status !== 410) throw new Error(`Google Tasks delete failed: ${res.status}`);
+  if (!res.ok && res.status !== 404 && res.status !== 410) throw await failure(res);
 }

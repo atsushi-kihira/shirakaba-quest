@@ -12,7 +12,7 @@ import { createDb, schema } from "../db/index.ts";
 import { authMiddleware } from "../middleware/auth.ts";
 import { newId } from "../services/auth.ts";
 import { resolveEffectiveMemberId } from "../services/resolve-member.ts";
-import { createGoogleTask, deleteGoogleTask, getTasksAccess, patchGoogleTask, type TasksAccessResult } from "../services/googleTasks.ts";
+import { createGoogleTask, deleteGoogleTask, getTasksAccess, GoogleTasksError, patchGoogleTask, type TasksAccessResult } from "../services/googleTasks.ts";
 import type { ReferralPlan } from "@shared/types";
 import type { Env, Variables } from "../types.ts";
 
@@ -66,6 +66,21 @@ function tasksErrorResponse(code: Extract<TasksAccessResult, { ok: false }>["cod
   return { error: { code: "tasks_unavailable", message: "Googleタスクに、いまは保存できませんでした。少し待ってから、もう一度お試しください" } };
 }
 
+/** Googleから返ってきた失敗を、何をすればよいかが分かる言葉にする（理由の記号も添えて、原因を調べやすくする） */
+function googleFailureResponse(e: unknown) {
+  if (e instanceof GoogleTasksError) {
+    const tag = `（${e.status}${e.reason ? ` ${e.reason}` : ""}）`;
+    if (e.status === 403 && /SERVICE_DISABLED|accessNotConfigured|has not been used|is disabled/i.test(`${e.reason} ${e.message}`)) {
+      return { error: { code: "tasks_api_disabled", message: `Google Cloud で「Google Tasks API」が有効になっていないようです。管理者の設定が終わってから、数分待って、もう一度お試しください${tag}` } };
+    }
+    if (e.status === 401 || e.status === 403) {
+      return { error: { code: "tasks_not_authorized", message: `Googleタスクを使う許可が、うまく反映されていないようです。下の「Googleタスクの許可をする」から、もう一度許可してください${tag}` } };
+    }
+    return { error: { code: "tasks_unavailable", message: `Googleタスクに、いまは保存できませんでした。少し待ってから、もう一度お試しください${tag}` } };
+  }
+  return tasksErrorResponse("unavailable");
+}
+
 referralPlanRoutes.put("/", async (c) => {
   const db = createDb(c.env.DB);
   const meId = await resolveEffectiveMemberId(db, c.get("userId"), c.get("userType"));
@@ -117,7 +132,7 @@ referralPlanRoutes.put("/", async (c) => {
       googleAccountId = access.accountId;
     } catch (e) {
       console.error("[referral-plans] google task save failed:", e);
-      return c.json(tasksErrorResponse("unavailable"), 503);
+      return c.json(googleFailureResponse(e), 503);
     }
   } else if (googleTaskId) {
     // 「Googleタスクに保存」のチェックを外して保存し直したときは、Googleタスク側のタスクも消す（失敗しても保存は進める）
