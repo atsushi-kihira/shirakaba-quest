@@ -9,7 +9,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Loader2, ChevronLeft, ChevronRight, Search, X } from "lucide-react";
+import { Loader2, ChevronLeft, ChevronRight, Plus, Search, X } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { fmtDateShort, fmtTime, tsToDateInput } from "@/lib/date";
 import { getJpHoliday } from "@/lib/jp-holidays";
@@ -22,6 +22,9 @@ import { KIND_INFO, WEEKDAY_LABELS, isMaybe, isMuted, isParticipating, isReferen
 import { WeekTimeGrid } from "./_home-calendar-week";
 import { GoogleEventDetailModal } from "./_google-event-detail-modal";
 import { MyEventModal, type MyCalendarOption } from "../public-booking/_my-calendar-event-modal";
+import { AddEventModal } from "./_add-event-modal";
+import { DEFAULT_START_TIME } from "@/lib/meeting-time";
+import type { PrefillDateTime } from "@/lib/calendar-prefill";
 
 type ViewMode = "month" | "week";
 
@@ -267,6 +270,24 @@ export function HomeCalendar({ tz }: { tz: string }) {
   const [editG, setEditG] = useState<GoogleEvent | null>(null);
   const [moveError, setMoveError] = useState("");
   const googleCalendars = googleData?.data.calendars ?? [];
+
+  // ---- 予定を追加する（「＋ 予定を追加」・空いている時間の枠・選んだ日の「＋」から） ----
+  const [addAt, setAddAt] = useState<PrefillDateTime | null>(null);
+  const [newGoogleAt, setNewGoogleAt] = useState<PrefillDateTime | null>(null);
+  // 自分のGoogleカレンダーに入れるときの、カレンダーの一覧（重ねて表示していなくても、使えるように、追加の画面を開いたときに読み込む）
+  const { data: addCalData, isError: addCalError } = useQuery({
+    queryKey: ["calendar", "google-calendars", selected],
+    queryFn: () => api.get<{ data: { calendars?: MyCalendarOption[] } }>(`/scheduler/me/calendar-events?from=${selected}&to=${selected}`),
+    enabled: googleConnected && (addAt !== null || newGoogleAt !== null) && googleCalendars.length === 0,
+    staleTime: 5 * 60_000,
+  });
+  const addCalendars = googleCalendars.length > 0 ? googleCalendars : addCalData?.data.calendars ?? [];
+  function openAdd(date: DayKey, minutes?: number) {
+    const time = minutes === undefined
+      ? DEFAULT_START_TIME
+      : `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+    setAddAt({ date, time });
+  }
   const moveMutation = useMutation({
     mutationFn: ({ g, startUtc, endUtc }: { g: GoogleEvent; startUtc: string; endUtc: string }) =>
       api.patch(`/scheduler/me/calendar-events/${g.id}`, {
@@ -386,7 +407,12 @@ export function HomeCalendar({ tz }: { tz: string }) {
             </button>
           )}
         </div>
-        <div className="flex rounded-full p-0.5 shrink-0 ml-auto" style={{ background: "var(--color-paper-200)" }} role="group" aria-label="表示の切り替え">
+        <button type="button" onClick={() => openAdd(selected)}
+          className="shrink-0 ml-auto inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-medium text-white active:opacity-80"
+          style={{ background: "var(--color-brand)" }}>
+          <Plus size={14} />予定を追加
+        </button>
+        <div className="flex rounded-full p-0.5 shrink-0" style={{ background: "var(--color-paper-200)" }} role="group" aria-label="表示の切り替え">
           {(["month", "week"] as const).map((v) => (
             <button
               key={v}
@@ -584,6 +610,7 @@ export function HomeCalendar({ tz }: { tz: string }) {
             google={googleOn ? googleEvents : null}
             onGoogleClick={setDetailG}
             onGoogleMove={moveGoogleEvent}
+            onAddAt={(day, min) => openAdd(day, min)}
             holidayOf={holidayOf}
             dayColor={(k) => dayColor(k)}
           />
@@ -646,6 +673,11 @@ export function HomeCalendar({ tz }: { tz: string }) {
           📌 {selectedParts.m}月{selectedParts.d}日（{WEEKDAY_LABELS[weekdayOf(selected)]}）の予定
           {selectedHoliday && <span className="ml-1.5 font-normal" style={{ color: "var(--color-brand)" }}>🎌 {selectedHoliday}</span>}
         </p>
+        <button type="button" onClick={() => openAdd(selected)}
+          className="w-full mb-2 py-2 rounded-2xl text-xs font-medium flex items-center justify-center gap-1 active:opacity-80"
+          style={{ border: "1.5px dashed var(--color-brand)", color: "var(--color-brand)", background: "rgba(181,56,75,0.04)" }}>
+          <Plus size={13} />この日に予定を追加
+        </button>
         {rows.length === 0 ? (
           <div className="card-paper rounded-2xl px-4 py-4 text-center text-xs" style={{ color: "var(--color-ink-500)" }}>
             この日の予定はありません
@@ -700,6 +732,24 @@ export function HomeCalendar({ tz }: { tz: string }) {
           onClose={() => setDetailG(null)}
           onEdit={() => setEditG(detailG)}
           onDeleted={afterGoogleEdit}
+        />
+      )}
+      {addAt && (
+        <AddEventModal
+          initial={addAt}
+          googleConnected={googleConnected}
+          googleState={addCalendars.length > 0 ? "ready" : addCalError ? "error" : "loading"}
+          onGoogle={(v) => { setAddAt(null); setNewGoogleAt(v); }}
+          onClose={() => setAddAt(null)}
+        />
+      )}
+      {newGoogleAt && (
+        <MyEventModal
+          calendars={addCalendars}
+          defaultStart={new Date(`${newGoogleAt.date}T${newGoogleAt.time}:00+09:00`)}
+          exactStart
+          onClose={() => setNewGoogleAt(null)}
+          onSaved={() => { setShowGoogle(true); qc.invalidateQueries({ queryKey: ["calendar", "google"] }); setNewGoogleAt(null); }}
         />
       )}
       {editG && (

@@ -14,6 +14,7 @@ import { InProgressOneOnOneSection, OneOnOneHistorySection } from "./_oneonone-s
 import { PrearrangedRequestModal } from "../members/_prearranged-request-modal";
 import { NormalRequestModal } from "../members/_normal-request-modal";
 import { GuestInvitePanel } from "./_guest-invite-panel";
+import { prefillLabel, readPrefill, type PrefillDateTime } from "@/lib/calendar-prefill";
 
 type Member = { id: string; name: string; emoji: string; bgColor: string; connectionStatus: string };
 type MembersResponse = { data: Member[] };
@@ -24,6 +25,8 @@ export function OneOnOneMeetingScreen() {
   const { termExternalGuest } = useSettings();
   const approved = isApprovedMember(useAuthStore((s) => s.user));
   const [searchParams, setSearchParams] = useSearchParams();
+  // ホームのカレンダーで選んだ日時から開いたときは、それを候補日の1つとして、あらかじめ入れておく（モードを切り替えても、残す）
+  const [prefill] = useState<PrefillDateTime | null>(() => readPrefill(searchParams));
   const [mode, setModeState] = useState<"member" | "guest">(
     !approved || searchParams.get("mode") === "guest" ? "guest" : "member"
   );
@@ -72,10 +75,16 @@ export function OneOnOneMeetingScreen() {
         </button>
       </div>
 
+      {prefill && (
+        <p className="text-xs mb-4 px-3 py-2 rounded-xl" style={{ background: "rgba(212,160,59,0.12)", color: "var(--color-ink-700)" }}>
+          📌 カレンダーで選んだ「{prefillLabel(prefill)}」を、候補日の1つとして入れます。申し込む画面で、ほかの候補日も足してください。
+        </p>
+      )}
+
       {mode === "member" ? (
-        <MemberOneOnOnePanel onDone={() => { qc.invalidateQueries({ queryKey: ["oneonone"] }); navigate("/oneonone"); }} />
+        <MemberOneOnOnePanel prefill={prefill} onDone={() => { qc.invalidateQueries({ queryKey: ["oneonone"] }); navigate("/oneonone"); }} />
       ) : (
-        <GuestOneOnOnePanel />
+        <GuestOneOnOnePanel prefill={prefill} />
       )}
     </div>
   );
@@ -84,7 +93,7 @@ export function OneOnOneMeetingScreen() {
 // ----------------------------------------------------------------
 // メンバー向け: 既存の1to1申込機能（POST /oneonone）をそのまま利用
 // ----------------------------------------------------------------
-function MemberOneOnOnePanel({ onDone }: { onDone: () => void }) {
+function MemberOneOnOnePanel({ onDone, prefill }: { onDone: () => void; prefill: PrefillDateTime | null }) {
   const [search, setSearch] = useState("");
   const [selectedId, setSelectedId] = useState<string>("");
   const [showPrearranged, setShowPrearranged] = useState(false);
@@ -183,6 +192,7 @@ function MemberOneOnOnePanel({ onDone }: { onDone: () => void }) {
         <NormalRequestModal
           responderId={selectedMember.id}
           responderName={selectedMember.name}
+          initialCandidate={prefill ?? undefined}
           onClose={() => setShowNormalRequest(false)}
           onSuccess={() => {
             setShowNormalRequest(false);
@@ -209,14 +219,14 @@ function MemberOneOnOnePanel({ onDone }: { onDone: () => void }) {
 // ----------------------------------------------------------------
 // 外部ゲスト向け: 相手を指定して招待リンクを発行する
 // ----------------------------------------------------------------
-function GuestOneOnOnePanel() {
+function GuestOneOnOnePanel({ prefill }: { prefill: PrefillDateTime | null }) {
   return (
     <div className="space-y-4">
       <p className="text-xs" style={{ color: "var(--color-ink-400)" }}>
         メンバー外の方との1to1は、相手を指定して招待リンクを発行し、URLをコピーするかメールで案内して調整できます。
       </p>
 
-      <GuestInvitePanel />
+      <GuestInvitePanel initialCandidate={prefill ?? undefined} />
 
       <a
         href={`/scheduler/settings?returnTo=${encodeURIComponent("/meetings/one-on-one?mode=guest")}`}

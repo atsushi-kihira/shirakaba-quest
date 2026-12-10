@@ -21,6 +21,8 @@ import { DurationSelect } from "@/components/duration-select";
 import { GuestPrearrangedModal } from "./_guest-prearranged-modal";
 import { ExternalContactSelect, PickedContactChip, type PickableContact } from "@/components/external-contact-select";
 import { CandidateDateEntry, isValidCandidateSet, candidateRowsToPayload, emptyCandidateRow, type CandidateRow } from "./_candidate-date-entry";
+import { addMinutesToTime } from "@/lib/meeting-time";
+import type { PrefillDateTime } from "@/lib/calendar-prefill";
 
 type GuestInviteResult = {
   id: string;
@@ -46,7 +48,7 @@ export type GuestInviteListItem = {
   customNote?: string | null;
 };
 
-export function GuestInvitePanel() {
+export function GuestInvitePanel({ initialCandidate }: { initialCandidate?: PrefillDateTime } = {}) {
   const tz = useTimezone();
   const { data: googleStatusData } = useQuery<{ data: { connected: boolean } }>({
     queryKey: ["scheduler", "google-status"],
@@ -79,13 +81,19 @@ export function GuestInvitePanel() {
   }, [settingsLoading, externalContactMode]);
   const setNotifyByEmail = (v: boolean) => { notifyTouched.current = true; setNotifyByEmailState(v); };
   const [schedulingMethod, setSchedulingMethod] = useState<SchedulingMethod>("candidates");
-  const didSetDefaultMethod = useRef(false);
+  // カレンダーで選んだ日時が渡されているときは、「候補日を選んで提示する」のまま始める
+  const didSetDefaultMethod = useRef(!!initialCandidate);
   useEffect(() => {
     if (didSetDefaultMethod.current || googleStatusData === undefined) return;
     didSetDefaultMethod.current = true;
     setSchedulingMethod(googleStatusData.data.connected ? "public_url" : "candidates");
   }, [googleStatusData]);
-  const [candidateRows, setCandidateRows] = useState<CandidateRow[]>([emptyCandidateRow(), emptyCandidateRow()]);
+  const [candidateRows, setCandidateRows] = useState<CandidateRow[]>(() => [
+    initialCandidate
+      ? { id: crypto.randomUUID(), date: initialCandidate.date, time: initialCandidate.time, endTime: addMinutesToTime(initialCandidate.time, 60) }
+      : emptyCandidateRow(),
+    emptyCandidateRow(),
+  ]);
   const [error, setError] = useState("");
   const [eventCampaignId, setEventCampaignId] = useState("");
   const [duration, setDuration] = useState(60);

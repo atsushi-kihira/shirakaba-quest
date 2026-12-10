@@ -5,7 +5,7 @@
 import { CustomFieldsEditor } from "@/components/custom-fields-editor";
 import { customFieldsToPayload, validateCustomFields, type CustomField } from "@/lib/custom-fields";
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Trash2, Loader2, ChevronLeft, CalendarDays, Pencil, GripVertical } from "lucide-react";
 import { api } from "@/lib/api";
@@ -14,6 +14,8 @@ import { DropInsertionLine } from "@/components/drop-insertion-line";
 import { MeetingCandidatePicker } from "./_meeting-candidate-picker";
 import { ConferenceModeSelector, type ConferenceMode } from "./_conference-mode-selector";
 import { DEFAULT_START_TIME, addMinutesToTime } from "@/lib/meeting-time";
+import { weekdayOf } from "@/lib/calendar-grid";
+import { prefillLabel, readPrefill } from "@/lib/calendar-prefill";
 import { MemberSelectList } from "@/components/member-select-list";
 import { GroupScopePicker, groupHasPeople, useMeetingGroups } from "@/components/group-scope-picker";
 import { DurationSelect } from "@/components/duration-select";
@@ -87,6 +89,9 @@ function toUnixTimestamp(date: string, time: string): number {
 export function MeetingSeriesNewScreen() {
   const navigate = useNavigate();
   const qc = useQueryClient();
+  // ホームのカレンダーで選んだ日時から開いたときは、その曜日・時刻を、候補パターンの1つとして、あらかじめ入れておく
+  const [searchParams] = useSearchParams();
+  const prefill = readPrefill(searchParams);
 
   const [title, setTitle] = useState("");
   const [descDoc, setDescDoc] = useState<RichDoc>(() => plainToDoc(""));
@@ -101,7 +106,11 @@ export function MeetingSeriesNewScreen() {
   // 外部ゲスト（作成と同時に招待）と、作成前に発行したゲスト用の共有URLの予約
   const [guests, setGuests] = useState<GuestDraft[]>([]);
   const [reservationToken, setReservationToken] = useState<string | null>(null);
-  const [candidates, setCandidates] = useState<PatternCandidate[]>([emptyCandidate()]);
+  const [candidates, setCandidates] = useState<PatternCandidate[]>(() => {
+    const base = emptyCandidate();
+    if (!prefill) return [base];
+    return [{ ...base, recurrenceType: "weekly", dayOfWeek: weekdayOf(prefill.date), startTimeLocal: prefill.time, endTimeLocal: addMinutesToTime(prefill.time, 60) }];
+  });
   const [deadline, setDeadline] = useState("");
   const [endCondition, setEndCondition] = useState<"count" | "date">("count");
   const [occurrenceCount, setOccurrenceCount] = useState("12");
@@ -118,7 +127,9 @@ export function MeetingSeriesNewScreen() {
   const [skipHolidays, setSkipHolidays] = useState(false);
   const [excludedDates, setExcludedDates] = useState<string[]>([]);
   const [numberedTitles, setNumberedTitles] = useState(true);
-  const [fixedDates, setFixedDates] = useState<FixedDateRow[]>([emptyFixedDateRow()]);
+  const [fixedDates, setFixedDates] = useState<FixedDateRow[]>(() =>
+    prefill ? [{ id: crypto.randomUUID(), date: prefill.date, time: prefill.time, endTime: addMinutesToTime(prefill.time, 60) }] : [emptyFixedDateRow()]
+  );
   const [showCalendarPicker, setShowCalendarPicker] = useState(false);
   const [error, setError] = useState("");
   // 作成した直後に、ゲストへの案内（専用URL・DM用の文面）を見せるための結果
@@ -344,6 +355,11 @@ export function MeetingSeriesNewScreen() {
           🔁 定例会を主催する
         </h1>
       </div>
+      {prefill && (
+        <p className="text-xs mb-4 px-3 py-2 rounded-xl" style={{ background: "rgba(212,160,59,0.12)", color: "var(--color-ink-700)" }}>
+          📌 カレンダーで選んだ「{prefillLabel(prefill)}」をもとに、「毎週{DOW_OPTIONS[weekdayOf(prefill.date)]}曜日 {prefill.time}」を、候補パターンの1つとして入れました。ほかの候補を足したり、変えたりできます。
+        </p>
+      )}
       <p className="text-xs mb-5" style={{ color: "var(--color-ink-500)" }}>
         {seriesMode === "vote"
           ? "「毎週火曜19:00〜20:00」のような繰り返しパターンを複数候補で提示し、参加者の投票で1つに確定します。確定すると、終了条件までの開催回がまとめて作成され、毎回の出欠確認は個別に行います。"

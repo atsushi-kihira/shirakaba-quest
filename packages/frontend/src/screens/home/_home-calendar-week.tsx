@@ -35,6 +35,8 @@ type Props = {
   onGoogleClick?: (g: GoogleEvent) => void;
   /** Googleカレンダーの予定をドラッグして離したとき。deltaSec ぶん（秒）、時間を動かす */
   onGoogleMove?: (g: GoogleEvent, deltaSec: number) => void;
+  /** 空いている時間の枠を選んで「＋追加」を押したとき（日付と、0時からの分） */
+  onAddAt?: (day: DayKey, minutes: number) => void;
   holidayOf: (key: DayKey) => string | null;
   dayColor: (key: DayKey) => string;
 };
@@ -45,9 +47,11 @@ const SNAP_MIN = 15;
 /** いまドラッグしている予定の状態 */
 type DragState = { key: string; g: GoogleEvent; startX: number; startY: number; dx: number; dy: number; moved: boolean; colW: number };
 
-export function WeekTimeGrid({ days, tz, today, selected, onPick, appByDay, google, onGoogleClick, onGoogleMove, holidayOf, dayColor }: Props) {
+export function WeekTimeGrid({ days, tz, today, selected, onPick, appByDay, google, onGoogleClick, onGoogleMove, onAddAt, holidayOf, dayColor }: Props) {
   const colsRef = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<DragState | null>(null);
+  // 空いている時間をクリックしたときの「＋追加」の印（日付と、0時からの分。30分きざみ）
+  const [slot, setSlot] = useState<{ key: DayKey; min: number } | null>(null);
 
   /** ドラッグの移動量を、「何日・何分」動かすかに直す（15分きざみ。日の幅に合わせて、日をまたげる） */
   function snapOf(d: DragState): { dayDelta: number; minDelta: number } {
@@ -201,7 +205,14 @@ export function WeekTimeGrid({ days, tz, today, selected, onPick, appByDay, goog
                 <div
                   key={d.key}
                   className="flex-1 min-w-0 relative cursor-pointer"
-                  onClick={() => onPick(d.key)}
+                  onClick={(e) => {
+                    onPick(d.key);
+                    if (!onAddAt) return;
+                    // 押した位置を、30分きざみの時刻にして、「＋追加」の印を出す
+                    const y = e.clientY - e.currentTarget.getBoundingClientRect().top;
+                    const min = Math.min(24 * 60 - 30, Math.max(0, Math.floor(((y / CELL_HEIGHT_PX) * 60 + firstHour * 60) / 30) * 30));
+                    setSlot({ key: d.key, min });
+                  }}
                   style={{
                     borderLeft: "1px solid var(--color-paper-300)",
                     background: isSel ? "rgba(181,56,75,0.07)" : holiday || dow === 0 ? "rgba(181,56,75,0.03)" : dow === 6 ? "rgba(63,111,166,0.03)" : "transparent",
@@ -211,6 +222,21 @@ export function WeekTimeGrid({ days, tz, today, selected, onPick, appByDay, goog
                     <div key={h} className="absolute w-full pointer-events-none"
                       style={{ top: `${(h - firstHour) * CELL_HEIGHT_PX}px`, height: `${CELL_HEIGHT_PX}px`, borderTop: "1px solid var(--color-paper-200)" }} />
                   ))}
+
+                  {/* 選んだ時間の枠：「＋ 9:30」を押すと、その日時で予定を追加できる */}
+                  {onAddAt && slot && slot.key === d.key && (
+                    <button type="button"
+                      onClick={(e) => { e.stopPropagation(); onAddAt(d.key, slot.min); setSlot(null); }}
+                      aria-label={`${parseKey(d.key).m}月${parseKey(d.key).d}日 ${Math.floor(slot.min / 60)}時${String(slot.min % 60).padStart(2, "0")}分に予定を追加`}
+                      title="この日時に予定を追加"
+                      className="absolute left-px right-px rounded text-[10px] font-medium leading-tight tabular-nums truncate px-0.5 text-left"
+                      style={{
+                        top: `${minToPx(slot.min)}px`, height: `${CELL_HEIGHT_PX / 2}px`, zIndex: 7,
+                        background: "rgba(181,56,75,0.12)", border: "1.5px dashed var(--color-brand)", color: "var(--color-brand)",
+                      }}>
+                      ＋ {Math.floor(slot.min / 60)}:{String(slot.min % 60).padStart(2, "0")}
+                    </button>
+                  )}
 
                   {/* いまの時刻 */}
                   {d.key === today && nowMin >= firstHour * 60 && nowMin <= lastHour * 60 && (

@@ -19,16 +19,21 @@ import {
   CandidateDateEntry, isValidCandidateSet, candidateRowsToPayload,
   emptyCandidateRow, type CandidateRow,
 } from "../meetings/_candidate-date-entry";
+import { addMinutesToTime } from "@/lib/meeting-time";
+import type { PrefillDateTime } from "@/lib/calendar-prefill";
 
 
 export function NormalRequestModal({
   responderId,
   responderName,
+  initialCandidate,
   onClose,
   onSuccess,
 }: {
   responderId: string;
   responderName: string;
+  /** ホームのカレンダーで選んだ日時。あるときは、候補日の1つ目に入れて、「候補日を選んで提示する」から始める */
+  initialCandidate?: PrefillDateTime;
   onClose: () => void;
   onSuccess: () => void;
 }) {
@@ -60,13 +65,18 @@ export function NormalRequestModal({
   // 日程の決め方: 初期値はカレンダー連携状況が分かるまで未確定。連携済みなら「公開予約URLを使う」、
   // 未連携なら「候補日を選んで提示する」を既定にする（連携状況の読み込み後に一度だけ反映する）
   const [schedulingMethod, setSchedulingMethod] = useState<SchedulingMethod>("candidates");
-  const didSetDefaultMethod = useRef(false);
+  const didSetDefaultMethod = useRef(!!initialCandidate);
   useEffect(() => {
     if (didSetDefaultMethod.current || googleStatusData === undefined) return;
     didSetDefaultMethod.current = true;
     setSchedulingMethod(googleStatusData.data.connected ? "public_url" : "candidates");
   }, [googleStatusData]);
-  const [candidateRows, setCandidateRows] = useState<CandidateRow[]>([emptyCandidateRow(defaultDuration), emptyCandidateRow(defaultDuration)]);
+  const [candidateRows, setCandidateRows] = useState<CandidateRow[]>(() => [
+    initialCandidate
+      ? { id: crypto.randomUUID(), date: initialCandidate.date, time: initialCandidate.time, endTime: addMinutesToTime(initialCandidate.time, defaultDuration) }
+      : emptyCandidateRow(defaultDuration),
+    emptyCandidateRow(defaultDuration),
+  ]);
   const [eventCampaignId, setEventCampaignId] = useState("");
   const [error, setError] = useState("");
 

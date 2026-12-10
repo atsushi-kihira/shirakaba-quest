@@ -4,7 +4,7 @@
 //   メールアドレスを入れると、システムが案内のメールを送る。わからなければ空のまま、案内文とリンクを、ふだんの連絡手段で送る
 // =============================================================
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronLeft, Copy, Loader2, Search, X } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
@@ -12,6 +12,7 @@ import { MemberAvatar } from "@/components/member-avatar";
 import { useAuthStore } from "@/stores/auth-store";
 import type { Contact } from "@/lib/contacts";
 import { buildGuestMessage } from "./_types";
+import { prefillLabel, readPrefill } from "@/lib/calendar-prefill";
 
 type Member = { id: string; name: string; emoji: string; bgColor: string; avatarImageKey?: string | null; connectionStatus: string };
 type CreateResult = { id: string; receptionUrl: string; guestEmailSent: boolean };
@@ -28,7 +29,10 @@ export function OtsunagiNewScreen() {
   const [guestCompany, setGuestCompany] = useState("");
   const [guestEmail, setGuestEmail] = useState("");
   const [consent, setConsent] = useState(false);
-  const [message, setMessage] = useState("");
+  // ホームのカレンダーで選んだ日時から開いたときは、日程の候補の1つとして、ひとことに書き添えておく（日程は、お繋ぎ先のメンバーが決めます）
+  const [searchParams] = useSearchParams();
+  const prefill = readPrefill(searchParams);
+  const [message, setMessage] = useState(() => (prefill ? `日程は、${prefillLabel(prefill)}ごろはいかがでしょうか。` : ""));
   const [showContacts, setShowContacts] = useState(false);
   const [contactQuery, setContactQuery] = useState("");
   const [error, setError] = useState("");
@@ -229,6 +233,11 @@ export function OtsunagiNewScreen() {
       <section className="card-paper rounded-2xl p-4 mb-5">
         <h2 className="text-sm font-semibold mb-1" style={{ color: "var(--color-ink-800)" }}>③ ひとこと（任意）</h2>
         <p className="text-[11px] mb-2" style={{ color: "var(--color-ink-400)" }}>お繋ぎの理由や、お二人に伝えたいことを、書いてください。メンバーにも、外部の方にも、表示されます。</p>
+        {prefill && (
+          <p className="text-[11px] mb-2 px-2.5 py-1.5 rounded-lg" style={{ background: "rgba(212,160,59,0.12)", color: "var(--color-ink-700)" }}>
+            📌 カレンダーで選んだ日時を、日程の候補として書き入れました。日程は、お繋ぎ先のメンバーが決めます。いらなければ、消してかまいません。
+          </p>
+        )}
         <textarea value={message} onChange={(e) => setMessage(e.target.value)} rows={4} maxLength={MAX_MESSAGE}
           placeholder="例：新しいホームページを検討されているそうなので、Webに強い山田さんをご紹介します。" className={`${input} leading-relaxed`} style={inputStyle} />
         <p className="text-[11px] text-right" style={{ color: "var(--color-ink-400)" }}>{message.length}/{MAX_MESSAGE}</p>

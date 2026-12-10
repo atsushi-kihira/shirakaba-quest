@@ -49,11 +49,13 @@ type Props = {
   calendars: MyCalendarOption[];
   initial?: MyEvent | null;
   defaultStart?: Date;
+  /** true のとき、defaultStart を切り上げずに、そのままの時刻で開く（カレンダーで選んだ時間を、そのまま入れるとき） */
+  exactStart?: boolean;
   onClose: () => void;
   onSaved: () => void;
 };
 
-export function MyEventModal({ calendars, initial, defaultStart, onClose, onSaved }: Props) {
+export function MyEventModal({ calendars, initial, defaultStart, exactStart, onClose, onSaved }: Props) {
   const isEdit = !!initial;
   const isAllDay = initial?.allDay ?? false;
   const [calendarKey, setCalendarKey] = useState(
@@ -66,7 +68,7 @@ export function MyEventModal({ calendars, initial, defaultStart, onClose, onSave
   const [location, setLocation] = useState(initial?.location ?? "");
   const [description, setDescription] = useState(initial?.description ?? "");
 
-  const initialStart = initial ? new Date(initial.startUtc) : roundToNextHour(defaultStart ?? new Date());
+  const initialStart = initial ? new Date(initial.startUtc) : (exactStart && defaultStart ? defaultStart : roundToNextHour(defaultStart ?? new Date()));
   const initialEnd = initial ? new Date(initial.endUtc) : new Date(initialStart.getTime() + 60 * 60_000);
 
   // 終日予定はGoogle側で終了日が「翌日」扱い（排他的）のため、画面上は最終日（1日前）を表示・編集し、

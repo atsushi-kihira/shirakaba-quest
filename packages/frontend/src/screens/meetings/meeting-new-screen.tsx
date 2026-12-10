@@ -20,6 +20,7 @@ import { MeetingCandidatePicker, type SuggestedSlot } from "./_meeting-candidate
 import { ConferenceModeSelector, type ConferenceMode } from "./_conference-mode-selector";
 import { AiSlotSearchPanel } from "./_ai-slot-search-panel";
 import { DEFAULT_START_TIME, addMinutesToTime } from "@/lib/meeting-time";
+import { prefillLabel, readPrefill } from "@/lib/calendar-prefill";
 import { MemberSelectList } from "@/components/member-select-list";
 import { GroupScopePicker, groupHasPeople, useMeetingGroups } from "@/components/group-scope-picker";
 import { DurationSelect } from "@/components/duration-select";
@@ -84,7 +85,11 @@ export function MeetingNewScreen() {
   const [teamId, setTeamId] = useState("");
   const [collabTeamId, setCollabTeamId] = useState(prefillTeamId);
   const [inviteeIds, setInviteeIds] = useState<string[]>([]);
-  const [candidates, setCandidates] = useState<Candidate[]>([emptyCandidate()]);
+  // ホームのカレンダーで選んだ日時から開いたときは、それを候補日の1つとして、あらかじめ入れておく
+  const prefill = readPrefill(searchParams);
+  const [candidates, setCandidates] = useState<Candidate[]>(() =>
+    prefill ? [{ id: crypto.randomUUID(), date: prefill.date, time: prefill.time, endTime: addMinutesToTime(prefill.time, 60) }] : [emptyCandidate()]
+  );
   // 所要時間はすべての候補日時で共通。候補日時は開始日時だけを指定する（終了は開始＋所要時間）
   const [duration, setDuration] = useState(60);
   const [dateInputMode, setDateInputMode] = useState<"manual" | "calendar" | "ai">("manual");
@@ -313,6 +318,11 @@ export function MeetingNewScreen() {
           📅 ミーティングを主催する
         </h1>
       </div>
+      {prefill && (
+        <p className="text-xs mb-4 px-3 py-2 rounded-xl" style={{ background: "rgba(212,160,59,0.12)", color: "var(--color-ink-700)" }}>
+          📌 カレンダーで選んだ「{prefillLabel(prefill)}」を、候補日の1つとして入れました。ほかの候補日を足したり、変えたりできます。
+        </p>
+      )}
 
       <div className="space-y-5">
         {/* タイトル */}
