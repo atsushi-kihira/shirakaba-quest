@@ -62,7 +62,7 @@ export function QuestsScreen() {
   const solvedCount = quests.filter((q) => q.isSolved).length;
 
   return (
-    <div className="px-4 py-6 pb-24 max-w-xl mx-auto">
+    <div className="px-4 py-6 pb-24 max-w-xl mx-auto lg:max-w-none">
       <div className="mb-4">
         <h1 className="text-2xl font-semibold" style={{ fontFamily: "var(--font-klee)", color: "var(--color-ink-900)" }}>
           📜 {termQuest}
@@ -72,14 +72,17 @@ export function QuestsScreen() {
         </p>
       </div>
 
+      {/* PC（lg以上）: 左=クリア状況・切り替え・あそびかた（固定）／右=お題のカードを2列 */}
+      <div className="lg:grid lg:grid-cols-[280px_1fr] lg:gap-5 lg:items-start">
+      <div className="lg:sticky lg:top-4">
       {quests.length > 0 && (
-        <div className="card-paper rounded-2xl px-4 py-3 mb-4 flex items-center gap-3">
+        <div className="card-paper rounded-2xl px-4 py-3 mb-4 flex items-center gap-3 lg:flex-wrap">
           <Trophy size={20} style={{ color: "var(--color-accent)" }} />
           <span className="text-sm" style={{ color: "var(--color-ink-700)" }}>
             <span className="font-bold" style={{ color: "var(--color-accent)" }}>{solvedCount}</span>
             <span style={{ color: "var(--color-ink-500)" }}> / {quests.length} クリア</span>
           </span>
-          <div className="ml-auto flex gap-1">
+          <div className="ml-auto flex gap-1 lg:ml-0 lg:w-full lg:flex-wrap">
             {(["thisWeek", "unsolved", "solved"] as const).map((f) => (
               <button key={f} onClick={() => setFilter(f)}
                 className="text-xs px-2.5 py-1 rounded-full transition"
@@ -94,6 +97,16 @@ export function QuestsScreen() {
         </div>
       )}
 
+      <div className="hidden lg:block card-paper rounded-2xl px-4 py-3 mb-4">
+        <p className="text-sm font-semibold mb-1" style={{ fontFamily: "var(--font-klee)", color: "var(--color-ink-800)" }}>💡 あそびかた</p>
+        <ol className="list-decimal pl-5 text-xs space-y-0.5" style={{ color: "var(--color-ink-600)" }}>
+          <li>お題を読む</li>
+          <li>集めたカードから{termUsp}を選ぶ</li>
+          <li>正解でポイントをもらえる</li>
+        </ol>
+      </div>
+      </div>
+      <div className="min-w-0">
       {isLoading && (
         <div className="flex justify-center py-12">
           <Loader2 size={28} className="animate-spin" style={{ color: "var(--color-brand)" }} />
@@ -101,13 +114,13 @@ export function QuestsScreen() {
       )}
 
       {!isLoading && (
-        <div className="space-y-4">
+        <div className="space-y-4 lg:space-y-0 lg:grid lg:grid-cols-2 lg:gap-4 lg:items-start">
           {filtered.map((quest) => (
             <QuestCard key={quest.id} quest={quest} termUsp={termUsp} canChallenge={canChallenge}
               onChallenge={() => setSelectedQuest(quest)} />
           ))}
           {filtered.length === 0 && (
-            <div className="text-center py-12" style={{ color: "var(--color-ink-400)" }}>
+            <div className="text-center py-12 lg:col-span-2" style={{ color: "var(--color-ink-400)" }}>
               <p className="text-4xl mb-2">📭</p>
               <p>
                 {filter === "solved" ? `まだクリアした${termQuest}がありません`
@@ -118,6 +131,8 @@ export function QuestsScreen() {
           )}
         </div>
       )}
+      </div>
+      </div>
 
       {selectedQuest && (
         <ChallengeModal quest={selectedQuest} termUsp={termUsp} canChallenge={canChallenge} onClose={() => setSelectedQuest(null)} />

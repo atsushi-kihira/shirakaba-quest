@@ -245,7 +245,7 @@ export function MemberDetailScreen() {
     : !!activeSession?.responderCompletedAt;
 
   return (
-    <div className="px-4 py-6 pb-24 max-w-xl mx-auto">
+    <div className="px-4 py-6 pb-24 max-w-xl mx-auto lg:max-w-none">
       {/* 戻るボタン */}
       <button
         onClick={() => (from ? navigate(from.path) : navigate(-1))}
@@ -255,6 +255,9 @@ export function MemberDetailScreen() {
         <ArrowLeft size={16} /> {from?.label ?? "なかま一覧に戻る"}
       </button>
 
+      {/* PC（lg以上）: 左=プロフィール・1to1の操作・履歴／右=スキル・協働・バッジなど。スマホは今まで通り縦並び */}
+      <div className="lg:grid lg:grid-cols-[360px_1fr] lg:grid-rows-[auto_auto_1fr] lg:gap-x-6 lg:items-start">
+      <div className="lg:col-start-1 lg:row-start-1">
       {/* プロフィールカード */}
       <div className="card-paper rounded-3xl p-6 mb-4">
         <div className="flex items-start gap-4">
@@ -316,6 +319,8 @@ export function MemberDetailScreen() {
         )}
       </div>
 
+      </div>
+      <div className="min-w-0 lg:col-start-2 lg:row-start-1 lg:row-span-3">
       {/* もらった資料（略歴シート・GAINSシートなど）のメモ。登録した本人だけが見られる */}
       {!isSelf && <div className="mb-4"><ProfileSheetCard type="member" subjectId={member.id} subjectName={member.name} /></div>}
 
@@ -430,6 +435,8 @@ export function MemberDetailScreen() {
         </div>
       )}
 
+      </div>
+      <div className="lg:col-start-1 lg:row-start-2">
       {/* 1to1 アクションブロック（自分のページ以外） */}
       {!isSelf && (
         <div className="card-paper rounded-3xl p-5">
@@ -648,6 +655,8 @@ export function MemberDetailScreen() {
         </div>
       )}
 
+      </div>
+      <div className="min-w-0 lg:col-start-1 lg:row-start-3">
       {/* ポイント・活動履歴 */}
       {memberHistoryData?.data && (
         <div className="card-paper rounded-2xl p-4">
@@ -688,6 +697,9 @@ export function MemberDetailScreen() {
           )}
         </div>
       )}
+
+      </div>
+      </div>
 
       {/* この人が登録した外部人脈の検索（登録がある場合のみ表示） */}
       {member && <MemberContactsPanel memberId={member.id} />}

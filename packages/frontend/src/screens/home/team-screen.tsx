@@ -59,7 +59,7 @@ export function TeamScreen() {
   const displayTeams = myTeam ? [myTeam] : teams;
 
   return (
-    <div className="px-4 py-6 pb-24 max-w-xl mx-auto lg:max-w-none">
+    <div className="px-4 py-6 pb-24 max-w-xl mx-auto lg:max-w-[848px]">
       <div className="mb-4">
         <h1 className="text-2xl font-semibold" style={{ fontFamily: "var(--font-klee)", color: "var(--color-ink-900)" }}>
           🦊 ギルドの活動

@@ -39,9 +39,7 @@ export function AdminLayout() {
   // 「メンバートラフィックライトレポート」タイプの管理者は、メンバートラフィックライトレポートだけを使える（種類が分かるまでは、何も出さずに待つ）
   const isStatsAdmin = adminRole === "stats";
   const badgeCounts = useAdminBadgeCounts(adminRole != null && !isStatsAdmin);
-  // メンバートラフィックライトレポートは、列の多い表を見せるので、ほかの画面より横幅を広げる
   const { pathname } = useLocation();
-  const wide = pathname.startsWith("/admin/stats") || pathname.startsWith("/admin/training");
 
   const FULL_NAV = [
     { to: "/admin",          icon: LayoutDashboard, label: "ダッシュボード",          end: true },
@@ -160,8 +158,8 @@ export function AdminLayout() {
       </nav>
 
       {/* メインコンテンツ */}
-      <main className={`flex-1 main-with-tabbar ${wide ? "max-w-6xl" : "max-w-4xl"} w-full px-0 lg:px-8 lg:py-6 overflow-y-auto`}
-        style={{ "--sidebar-w": "256px" } as React.CSSProperties}>
+      <main className="flex-1 main-with-tabbar max-w-[1440px] w-full px-0 lg:px-8 lg:py-6 overflow-y-auto"
+        style={{ "--sidebar-w": "256px", "--main-half": "720px" } as React.CSSProperties}>
         <Outlet />
       </main>
 

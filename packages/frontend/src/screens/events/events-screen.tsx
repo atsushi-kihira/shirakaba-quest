@@ -773,7 +773,7 @@ export function EventsScreen() {
   }
 
   return (
-    <div className="px-4 py-6 pb-24 max-w-xl mx-auto lg:max-w-none">
+    <div className="px-4 py-6 pb-24 max-w-xl mx-auto lg:max-w-[848px]">
       {/* ヘッダー */}
       <div className="flex items-center justify-between mb-5">
         <div>

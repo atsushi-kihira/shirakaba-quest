@@ -24,7 +24,8 @@ sleep 1
 
 # ---- バックエンド起動（ログファイルに記録 + ターミナルに表示） ----
 cd "$BACKEND_DIR"
-pnpm exec wrangler dev --port 8787 --ip 0.0.0.0 > "$BACKEND_LOG" 2>&1 &
+# このプロジェクトは Cloudflare Pages なので「wrangler pages dev」で起動する（先にビルドが必要）
+pnpm build > "$BACKEND_LOG" 2>&1 && pnpm exec wrangler pages dev dist --port 8787 --ip 0.0.0.0 >> "$BACKEND_LOG" 2>&1 &
 BACKEND_PID=$!
 
 # 起動待ち + ログをリアルタイム表示

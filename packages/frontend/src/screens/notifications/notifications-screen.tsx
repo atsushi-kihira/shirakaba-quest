@@ -46,7 +46,7 @@ export function NotificationsScreen() {
   }
 
   return (
-    <div className="max-w-2xl mx-auto px-4 py-6">
+    <div className="max-w-2xl lg:max-w-6xl mx-auto px-4 py-6">
       {/* ヘッダー */}
       <div className="flex items-center gap-3 mb-6">
         <Link
@@ -62,9 +62,11 @@ export function NotificationsScreen() {
       </div>
 
       {/* 対応が必要なこと（各メニューのバッジの元になっている出来事を、すべてここにもまとめる） */}
-      <ActionItemsSection />
+      {/* PC（lg以上）: 左=自分が対応すること／右=お知らせと過去の通知 */}
+      <div className="lg:grid lg:grid-cols-2 lg:gap-6 lg:items-start">
+      <div className="min-w-0"><ActionItemsSection /></div>
 
-      {approved && (<>
+      {approved && (<div className="min-w-0">
       {/* 運営からのお知らせ */}
       <div className="flex items-center justify-between mb-2">
         <h2 className="text-sm font-semibold" style={{ fontFamily: "var(--font-klee)", color: "var(--color-brand)" }}>
@@ -159,7 +161,8 @@ export function NotificationsScreen() {
         </div>
       )}
       <ReminderHistorySection />
-      </>)}
+      </div>)}
+      </div>
     </div>
   );
 }

@@ -98,9 +98,9 @@ p {
        * 右にずれて見えてしまう。画面全体（100vw）を基準に中央寄せされる位置を
        * 計算し直すことで、サイドバーを含めた画面全体の中央に見えるようにする。
        * 残り領域がコンテンツ幅より狭い場合は 0 にクランプし、サイドバーに
-       * めり込まないようにする（max-w-4xl = 896px の半分 = 448px）。
+       * めり込まないようにする（既定の max-w-4xl = 896px の半分 = 448px。幅を変える画面は --main-half で指定）。
        */
-      margin-left: max(0px, calc(50vw - 448px - var(--sidebar-w, 240px)));
+      margin-left: max(0px, calc(50vw - var(--main-half, 448px) - var(--sidebar-w, 240px)));
       margin-right: auto;
     }
   }

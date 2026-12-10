@@ -147,7 +147,7 @@ export function MeetingsScreen() {
   ];
 
   return (
-    <div className="px-4 py-6 pb-24 max-w-xl mx-auto">
+    <div className="px-4 py-6 pb-24 max-w-xl mx-auto lg:max-w-none">
       <div className="flex items-center justify-between mb-4">
         <h1 className="text-2xl font-semibold" style={{ fontFamily: "var(--font-klee)", color: "var(--color-ink-900)" }}>
           📅 ミーティング
@@ -162,9 +162,11 @@ export function MeetingsScreen() {
         </button>
       </div>
 
+      {/* PC（lg以上）: 左=ミーティング一覧／右=対応が必要なこと（固定）。スマホは今まで通り上から順に */}
+      <div className="lg:grid lg:grid-cols-[1fr_340px] lg:gap-6 lg:items-start">
       {/* 対応が必要なこと（1to1の申込・日程回答の依頼など。どちらのタブを開いていても見える） */}
       {meetingActionItems.length > 0 && (
-        <section className="mb-5 card-paper rounded-2xl p-3" style={{ borderLeft: "3px solid var(--color-brand)" }}>
+        <section className="mb-5 lg:mb-0 lg:col-start-2 lg:row-start-1 lg:sticky lg:top-4 card-paper rounded-2xl p-3" style={{ borderLeft: "3px solid var(--color-brand)" }}>
           <h2 className="text-sm font-semibold mb-2 flex items-center gap-1.5" style={{ color: "var(--color-brand)" }}>
             📌 対応が必要なこと
             <span className="min-w-[18px] h-[18px] rounded-full text-white text-xs flex items-center justify-center px-1 font-bold"
@@ -197,6 +199,7 @@ export function MeetingsScreen() {
         </section>
       )}
 
+      <div className="min-w-0 lg:col-start-1 lg:row-start-1">
       {/* タブ: 通常ミーティング / 1to1ミーティング */}
       <div className="flex gap-2 mb-5">
         {TABS.map(({ key, label, count }) => {
@@ -231,6 +234,8 @@ export function MeetingsScreen() {
       {tab === "regular" && approved ? <RegularMeetingsTab />
         : tab === "otsunagi" && approved ? <OtsunagiTab initialSub={searchParams.get("sub") === "received" ? "received" : undefined} />
         : <OneOnOneMeetingsTab />}
+      </div>
+      </div>
 
       {showCreateMenu && <CreateMenuModal onClose={() => setShowCreateMenu(false)} approved={approved} />}
     </div>

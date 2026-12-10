@@ -152,6 +152,26 @@ export function AdminDashboardScreen() {
         白樺クエストの運営管理
       </p>
 
+      {/* PC（lg以上）だけ: いま対応が必要な数を、いちばん上にまとめて表示 */}
+      <div className="hidden lg:grid lg:grid-cols-4 gap-4 mb-6">
+        {[
+          { to: "/admin/members", label: "メンバーの承認待ち", value: pendingCount, urgent: pendingCount > 0 },
+          { to: "/admin/usps", label: "USPの申請の承認待ち", value: uspPendingCount, urgent: uspPendingCount > 0 },
+          { to: "/admin/card", label: "カードの新規発注", value: cardOrderPendingCount, urgent: cardOrderPendingCount > 0 },
+          { to: "/admin/quests", label: `公開中の${termQuest}`, value: publishedQuests, urgent: false },
+        ].map((k) => (
+          <Link key={k.to} to={k.to} className="card-paper p-4 hover:opacity-90 transition-opacity">
+            <div className="text-3xl font-semibold" style={{ fontFamily: "var(--font-klee)", color: k.urgent ? "var(--color-brand)" : "var(--color-ink-800)" }}>
+              {k.value}
+            </div>
+            <div className="text-xs mt-1 flex items-center gap-1.5" style={{ color: "var(--color-ink-500)" }}>
+              {k.label}
+              {k.urgent && <span className="px-1.5 py-0.5 rounded-full text-white" style={{ background: "var(--color-brand)", fontSize: "10px" }}>要対応</span>}
+            </div>
+          </Link>
+        ))}
+      </div>
+
       {/* 利用状況の概要（くわしい内訳は「利用状況」で見られる） */}
       <section className="mb-8 space-y-3" aria-label="利用状況の概要">
         <div className="flex items-center justify-between gap-2">
@@ -160,6 +180,8 @@ export function AdminDashboardScreen() {
             くわしく見る<ChevronRight size={13} />
           </Link>
         </div>
+        <div className="lg:grid lg:grid-cols-2 lg:gap-4 lg:items-start space-y-3 lg:space-y-0">
+        <div className="space-y-3">
         <div className="card-paper p-4">
           <PeriodSwitcher
             units={["day", "week", "month", "all"]}
@@ -173,11 +195,13 @@ export function AdminDashboardScreen() {
           />
         </div>
         <UsageSummaryCards rows={usage?.data ?? []} unit={period.unit} />
+        </div>
         <AccessChart unit={period.unit} date={period.date} />
+        </div>
       </section>
 
       <h2 className="font-semibold text-base mb-3" style={{ fontFamily: "var(--font-klee)", color: "var(--color-ink-800)" }}>🧭 管理メニュー</h2>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {cards.map((card) => (
           <Link
             key={card.to}

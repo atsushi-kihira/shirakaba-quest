@@ -108,7 +108,7 @@ export function EnishiSearchScreen() {
   const { termEnishi } = useSettings();
 
   return (
-    <div className="px-4 py-6 pb-24 lg:px-0 lg:pb-6 max-w-3xl mx-auto">
+    <div className="px-4 py-6 pb-24 lg:px-0 lg:pb-6 max-w-3xl lg:max-w-6xl mx-auto">
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <h1 className="text-xl font-semibold flex items-center gap-2" style={{ fontFamily: "var(--font-klee)", color: "var(--color-ink-900)" }}>
           🤝 {termEnishi}さがし
@@ -124,7 +124,10 @@ export function EnishiSearchScreen() {
         3つの視点で、なかまを通じて{termEnishi}をさがせます。視点ごとに「さがす条件」を設定してください。
       </p>
 
-      <div className="flex gap-2 p-1.5 rounded-2xl mb-5" style={{ background: "var(--color-paper-200)" }}>
+      {/* PC（lg以上）: 左=3つの視点の切り替えと「検索中」の表示（固定）／右=さがす条件の設定。スマホは今まで通り縦並び */}
+      <div className="lg:grid lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-6 lg:items-start">
+      <div className="lg:sticky lg:top-4">
+      <div className="flex gap-2 p-1.5 rounded-2xl mb-5 lg:flex-col" style={{ background: "var(--color-paper-200)" }}>
         <button onClick={() => setMode("for-me")}
           className="flex-1 py-3 rounded-xl text-sm font-medium transition flex flex-col items-center gap-0.5"
           style={{ background: mode === "for-me" ? "var(--color-brand)" : "transparent", color: mode === "for-me" ? "white" : "var(--color-ink-600)" }}>
@@ -146,8 +149,12 @@ export function EnishiSearchScreen() {
       </div>
 
       <SearchJobsBanner />
+      </div>
 
+      <div className="min-w-0">
       {mode === "for-me" ? <ForMePanel /> : mode === "giver" ? <GiverPanel /> : <ContactSearchPanel />}
+      </div>
+      </div>
     </div>
   );
 }
@@ -1063,6 +1070,9 @@ function ForMeSearchForm({ eggs, geese, selected, setSelected, maxHop, setMaxHop
 
   return (
     <div className="card-paper rounded-2xl p-4 mb-4">
+      {/* PC（lg以上）: 左=対象の選択（① 長い一覧）／右=次数・検索対象・検索ボタン（固定） */}
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-6 lg:items-start">
+      <div className="min-w-0">
       <h2 className="text-sm font-bold mb-2" style={{ color: "var(--color-ink-800)" }}>① どの{termEnishi}をさがす？（対象の金の卵・金のガチョウ）</h2>
       <div className="flex flex-wrap gap-2 mb-3" role="group" aria-label="まとめて選ぶ">
         {quick("すべて", allIds, sameAs(allIds))}
@@ -1080,7 +1090,9 @@ function ForMeSearchForm({ eggs, geese, selected, setSelected, maxHop, setMaxHop
       {eggs.length > 0 && group("金の卵", "🥚", eggs, "var(--color-paper-100)")}
       {geese.length > 0 && group("金のガチョウ", "🪙", geese, "#eef5e6")}
       <div className="mb-4" />
+      </div>
 
+      <div className="lg:sticky lg:top-4">
       <h2 className="text-sm font-bold mb-2" style={{ color: "var(--color-ink-800)" }}>② 金の卵への到達方法（次数）</h2>
       <HopRadio value={maxHop} onChange={setMaxHop} />
 
@@ -1099,6 +1111,8 @@ function ForMeSearchForm({ eggs, geese, selected, setSelected, maxHop, setMaxHop
         style={{ background: "var(--color-brand)" }}>
         {search.isPending ? <Loader2 size={16} className="animate-spin" /> : <Search size={16} />} この条件で{termEnishi}をさがす
       </button>
+      </div>
+      </div>
     </div>
   );
 }

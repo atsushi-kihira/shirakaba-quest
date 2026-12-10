@@ -606,6 +606,9 @@ export function HomeScreen() {
       {/* プッシュ通知のご案内（オンにしていない方だけ） */}
       {approved && <PushPromptCard />}
 
+      {/* PC（lg以上）: 左=いま対応すること／右=予定・ポイント・お題。下段=カレンダー。スマホは今まで通りの縦並び */}
+      <div className="space-y-5 lg:space-y-0 lg:grid lg:grid-cols-12 lg:grid-rows-[auto_1fr_auto] lg:gap-5 lg:items-start">
+      <div className="space-y-5 empty:hidden lg:col-span-7 lg:row-span-2">
       {/* もうすぐの予定（リマインド） */}
       {reminderNotices.length > 0 && (
         <section className="space-y-2">
@@ -1229,6 +1232,8 @@ export function HomeScreen() {
         </section>
       )}
 
+      </div>
+      <div className="space-y-5 empty:hidden lg:col-start-8 lg:col-span-5 lg:row-start-1">
       {/* 近日ミーティング */}
       {upcomingMeetings.length > 0 && (
         <section>
@@ -1333,7 +1338,11 @@ export function HomeScreen() {
       )}
 
       {/* ミーティング/イベントカレンダー（確定した1to1・ミーティング・定例会。上の直近の予定の案内は、そのまま残す） */}
+      </div>
+      <div className="empty:hidden lg:col-span-12 lg:row-start-3">
       {approved && !isGuest && <HomeCalendar tz={tz} />}
+      </div>
+      <div className="space-y-5 empty:hidden lg:col-start-8 lg:col-span-5 lg:row-start-2">
 
       {/* ポイント（ゲストユーザーには、シーズンに関する表示を出さない） */}
       {isGuest ? null : !approved ? (
@@ -1469,6 +1478,8 @@ export function HomeScreen() {
             description="マイページでQRコードを表示し、リアルカードを受け渡せます" disabled={isGuest} />
         </div>
       </section>
+      </div>
+      </div>
 
       {openReactionNotif && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4" style={{ background: "rgba(0,0,0,0.4)" }} onClick={() => setOpenReactionNotif(null)}>

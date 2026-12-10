@@ -171,7 +171,7 @@ export function MypageScreen() {
   }
 
   return (
-    <div className="px-4 py-6 pb-24 max-w-xl lg:max-w-3xl mx-auto">
+    <div className="px-4 py-6 pb-24 max-w-xl lg:max-w-3xl xl:max-w-6xl mx-auto">
       {/* ヘッダー */}
       <div className="mb-5 flex items-center justify-between">
         <h1 className="text-xl lg:text-2xl font-semibold whitespace-nowrap" style={{ fontFamily: "var(--font-klee)", color: "var(--color-ink-900)" }}>
@@ -207,7 +207,7 @@ export function MypageScreen() {
       </div>
 
       {/* PC: 2カラムレイアウト / モバイル: 1カラム */}
-      <div className="lg:grid lg:grid-cols-2 lg:gap-6 lg:items-start">
+      <div className="lg:grid lg:grid-cols-2 xl:grid-cols-3 lg:gap-6 lg:items-start">
 
         {/* ===== 左カラム: プロフィール + マイカード + カード発注 ===== */}
         <div className="space-y-4 mb-4 lg:mb-0">
@@ -406,6 +406,8 @@ export function MypageScreen() {
         </div>
 
         {/* ===== 右カラム: ポイント + バッジ + 1to1 + USP/履歴タブ ===== */}
+        {/* 幅1280px以上では3列目まで使う（右カラムを「ポイント・レポート」と「USP・外部人脈」の2列に分ける） */}
+        <div className="space-y-4 xl:contents">
         <div className="space-y-4">
           {/* ポイント */}
           {!isAdminOnly && !approved && (
@@ -493,6 +495,8 @@ export function MypageScreen() {
             </div>
           )}
 
+        </div>
+        <div className="space-y-4">
           {/* USP/履歴タブ */}
           {hasMemberProfile && (
             <div>
@@ -667,6 +671,7 @@ export function MypageScreen() {
               </Link>
             </div>
           )}
+        </div>
         </div>
 
       </div>

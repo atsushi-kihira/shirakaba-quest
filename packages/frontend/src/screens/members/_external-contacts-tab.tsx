@@ -334,13 +334,20 @@ export function ExternalContactsTab() {
         </div>
       )}
 
+      {/* PC（lg以上）: 左=人脈を増やす・届いた依頼（固定）／右=登録済みの人脈の一覧。スマホは今まで通り縦並び */}
+      <div className="lg:grid lg:grid-cols-[400px_minmax(0,1fr)] lg:gap-5 lg:items-start">
+      <div className="lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto lg:pr-1">
       {/* 人脈を増やす入口は、ここ1か所（1件ずつ／一覧表でまとめて）。登録済みの人に資料を足すのは、下の一覧の名前から */}
       <AddContactsCard />
       {/* 外部ゲストの回答からの自動登録が、登録件数の上限で保留になったものの確認 */}
       <GuestProposalsCard />
 
       <IntroRequestsSection />
+      </div>
+      <div className="min-w-0">
       <MyContactsSection />
+      </div>
+      </div>
     </div>
   );
 }

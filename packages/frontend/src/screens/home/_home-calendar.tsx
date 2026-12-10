@@ -383,6 +383,8 @@ export function HomeCalendar({ tz }: { tz: string }) {
         </div>
       )}
 
+      {/* PC（lg以上）: 左=カレンダー／右=選んだ日の予定（固定）。スマホは今まで通り上下に並べる */}
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-4 lg:items-start">
       <div className="card-paper rounded-3xl p-3 sm:p-4">
         {/* 月・週の移動 */}
         <div className="flex items-center justify-between mb-2">
@@ -587,7 +589,7 @@ export function HomeCalendar({ tz }: { tz: string }) {
       </div>
 
       {/* 選んだ日の予定 */}
-      <div className="mt-3">
+      <div className="mt-3 lg:mt-0 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto">
         <p className="text-xs font-semibold mb-2" style={{ color: "var(--color-ink-700)" }}>
           📌 {selectedParts.m}月{selectedParts.d}日（{WEEKDAY_LABELS[weekdayOf(selected)]}）の予定
           {selectedHoliday && <span className="ml-1.5 font-normal" style={{ color: "var(--color-brand)" }}>🎌 {selectedHoliday}</span>}
@@ -622,6 +624,7 @@ export function HomeCalendar({ tz }: { tz: string }) {
             })}
           </div>
         )}
+      </div>
       </div>
     </section>
   );

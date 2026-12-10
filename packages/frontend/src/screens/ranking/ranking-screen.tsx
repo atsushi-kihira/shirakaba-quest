@@ -120,6 +120,9 @@ export function RankingScreen() {
         </p>
       </div>
 
+      {/* PC（lg以上）: 左=切り替え・シーズン・自分の順位（固定）／右=ランキング本体 */}
+      <div className="lg:grid lg:grid-cols-[340px_1fr] lg:gap-6 lg:items-start">
+      <div className="lg:sticky lg:top-4">
       {/* 第1段タブ: 個人 / チーム */}
       <div className="flex gap-2 mb-3">
         <button
@@ -206,6 +209,22 @@ export function RankingScreen() {
         })()
       )}
 
+      {/* 自分の順位（PCのみ・個人ランキングのとき） */}
+      {view === "individual" && !isLoading && (() => {
+        const mine = individualEntries.find((e) => e.member.id === me?.id);
+        if (!mine) return null;
+        return (
+          <div className="hidden lg:block card-paper rounded-2xl p-4 mb-4">
+            <p className="text-xs" style={{ color: "var(--color-ink-500)" }}>あなたの順位</p>
+            <p className="mt-0.5" style={{ fontFamily: "var(--font-klee)", color: "var(--color-brand)" }}>
+              <span className="text-3xl font-semibold">{mine.rank}位</span>
+              <span className="text-xs ml-2" style={{ color: "var(--color-ink-500)" }}>/ {individualEntries.length}人 ・ {mine.points}pt</span>
+            </p>
+          </div>
+        );
+      })()}
+      </div>
+      <div className="min-w-0">
       {/* ローディング */}
       {isLoading && (
         <div className="flex justify-center py-12">
@@ -315,6 +334,8 @@ export function RankingScreen() {
           )}
         </div>
       )}
+      </div>
+      </div>
     </div>
   );
 }

@@ -220,7 +220,9 @@ function CollabMap() {
             />
           )}
 
-          <div className="px-4 lg:px-0 mt-6">
+          {/* PC（lg以上）: 協働マップは広く1列のまま。その下の「協働チーム」と「活動記録」を左右2列に並べる */}
+          <div className="lg:grid lg:grid-cols-2 lg:gap-6 lg:items-start">
+          <div className="px-4 lg:px-0 mt-6 min-w-0">
             <div className="flex items-center justify-between mb-2">
               <h2 className="text-sm font-semibold" style={{ fontFamily: "var(--font-klee)", color: "var(--color-ink-700)" }}>
                 🦄 協働チーム
@@ -257,11 +259,12 @@ function CollabMap() {
             <TalentBoard />
           </div>
 
-          <div className="mt-8 pt-6" style={{ borderTop: "1px solid var(--color-paper-300)" }}>
+          <div className="mt-8 pt-6 lg:mt-6 lg:pt-0 lg:min-w-0 border-t lg:border-t-0" style={{ borderColor: "var(--color-paper-300)" }}>
             <div className="px-4 lg:px-0 mb-3 flex justify-end">
               <RefreshSectionButton label="📝 活動記録を再表示" busy={activityFetching} onClick={refreshActivity} />
             </div>
             <ActivityAndRecords />
+          </div>
           </div>
         </>
       ) : (

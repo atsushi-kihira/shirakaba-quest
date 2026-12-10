@@ -186,7 +186,7 @@ export function AdminSettingsScreen() {
   }
 
   return (
-    <div className="px-4 py-6 pb-24 lg:px-0 lg:pb-24 max-w-lg">
+    <div className="px-4 py-6 pb-24 lg:px-0 lg:pb-24 max-w-lg lg:max-w-6xl">
       <h1 className="text-2xl font-semibold mb-2" style={{ fontFamily: "var(--font-klee)", color: "var(--color-ink-900)" }}>
         ⚙️ アプリ設定
       </h1>
@@ -201,6 +201,8 @@ export function AdminSettingsScreen() {
         </div>
       )}
 
+      {/* PC（lg以上）は設定のカードを2列に並べる（スマホは今まで通り1列） */}
+      <div className="lg:columns-2 lg:gap-5 [&>*]:break-inside-avoid">
       {/* ---- アプリ基本設定 ---- */}
       <div className="card-paper p-6 space-y-5 mb-5">
         <h2 className="text-sm font-semibold" style={{ fontFamily: "var(--font-klee)", color: "var(--color-ink-700)" }}>
@@ -611,6 +613,8 @@ export function AdminSettingsScreen() {
             )}
           </div>
         </div>
+      </div>
+
       </div>
 
       <button

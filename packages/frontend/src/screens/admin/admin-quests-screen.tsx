@@ -261,7 +261,7 @@ export function AdminQuestsScreen() {
               <h2 className="text-sm font-semibold mb-2 px-1" style={{ color: "var(--color-success)" }}>
                 公開中 ({published.length})
               </h2>
-              <div className="flex flex-col gap-3">
+              <div className="flex flex-col gap-3 lg:grid lg:grid-cols-2 lg:items-start">
                 {published.map((q) => (
                   <QuestRow key={q.id} quest={q} usps={usps}
                     selected={selectedIds.has(q.id)}
@@ -282,7 +282,7 @@ export function AdminQuestsScreen() {
               <h2 className="text-sm font-semibold mb-2 px-1" style={{ color: "var(--color-ink-500)" }}>
                 下書き ({drafts.length})
               </h2>
-              <div className="flex flex-col gap-3">
+              <div className="flex flex-col gap-3 lg:grid lg:grid-cols-2 lg:items-start">
                 {drafts.map((q) => (
                   <QuestRow key={q.id} quest={q} usps={usps}
                     selected={selectedIds.has(q.id)}

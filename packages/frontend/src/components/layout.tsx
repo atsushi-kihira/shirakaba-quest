@@ -185,7 +185,9 @@ export function AppLayout() {
       </nav>
 
       {/* メインコンテンツ */}
-      <main className="flex-1 main-with-tabbar max-w-4xl w-full px-0 lg:px-6 lg:py-6">
+      {/* PC幅では中身を広く使えるよう最大幅は max-w-6xl（1152px）。各画面は必要に応じて lg: 以上で2列などにする */}
+      <main className="flex-1 main-with-tabbar max-w-6xl w-full px-0 lg:px-6 lg:py-6"
+        style={{ "--main-half": "576px" } as React.CSSProperties}>
         <Outlet />
       </main>
 

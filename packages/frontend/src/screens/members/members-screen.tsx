@@ -255,6 +255,8 @@ export function MembersScreen() {
 
   const sections = groupMembers(sortMembers(filteredMembers, sort, MEMBER_FIELDS), group, sort, MEMBER_FIELDS);
 
+  // PC（lg以上）: 一覧系のタブは、左に「さがす・並べ替え」を固定し、右にカードを複数列で並べる
+  const isListTab = activeTab !== "team" && activeTab !== "contacts";
   const isLoading = activeTab !== "contacts" && (membersLoading || (activeTab === "team" && teamsLoading));
 
   return (
@@ -297,6 +299,8 @@ export function MembersScreen() {
         ))}
       </div>
 
+      <div className={isListTab ? "lg:grid lg:grid-cols-[250px_1fr] lg:gap-5 lg:items-start" : ""}>
+      <div className={isListTab ? "lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto lg:pr-1" : ""}>
       {/* 検索（チームタブ・外部人脈タブ以外） */}
       {activeTab !== "team" && activeTab !== "contacts" && (
         <div className="relative mb-4">
@@ -342,6 +346,8 @@ export function MembersScreen() {
       )}
       {sheetCsvOpen && <ProfileSheetCsvImportModal type="member" onClose={() => setSheetCsvOpen(false)} />}
 
+      </div>
+      <div className="min-w-0">
       {/* ローディング */}
       {isLoading && (
         <div className="flex justify-center py-12">
@@ -428,13 +434,17 @@ export function MembersScreen() {
           {sections.map((section) => (
             <div key={section.key} className="space-y-3">
               {group !== "none" && <MemberSectionHeader label={section.label} count={section.items.length} />}
-              {section.items.map((member) => (
-                <MemberCard key={member.id} member={member} collabTeams={collabTeamsByMember.get(member.id)} />
-              ))}
+              <div className="space-y-3 lg:space-y-0 lg:grid lg:grid-cols-2 2xl:grid-cols-3 lg:gap-3 lg:items-start">
+                {section.items.map((member) => (
+                  <MemberCard key={member.id} member={member} collabTeams={collabTeamsByMember.get(member.id)} />
+                ))}
+              </div>
             </div>
           ))}
         </div>
       )}
+      </div>
+      </div>
     </div>
   );
 }
