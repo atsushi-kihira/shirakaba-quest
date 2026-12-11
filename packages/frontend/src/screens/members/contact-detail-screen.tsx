@@ -11,6 +11,7 @@ import { ProfileSheetCard } from "@/components/profile-sheet/profile-sheet-card"
 import { EditContactModal, type Contact } from "./_external-contacts-tab";
 import { VISIBILITY_LABEL } from "./contact-visibility";
 import { SnsLinks } from "@/components/contact-sns-fields";
+import { VisitorCandidateButton } from "@/components/visitor-candidate-button";
 
 type Visibility = "private" | "existence" | "full";
 
@@ -79,6 +80,14 @@ export function ContactDetailScreen() {
               style={{ background: "var(--color-paper-200)", color: "var(--color-ink-700)" }}>
               <Pencil size={12} /> 名前・会社などの基本情報を編集する
             </button>
+          </section>
+
+          <section className="card-paper rounded-3xl p-5">
+            <h2 className="text-sm font-semibold mb-1" style={{ color: "var(--color-ink-800)" }}>🎟️ ビジター招待候補</h2>
+            <p className="text-xs mb-2.5" style={{ color: "var(--color-ink-500)" }}>
+              定例会にビジターとして招待したい人は、招待予定の日・登録予定日・ステータスを記録できます（あなただけに見えます）。
+            </p>
+            <VisitorCandidateButton contactId={contact.id} contactName={contact.name} showDates />
           </section>
 
           <ProfileSheetCard type="contact" subjectId={contact.id} subjectName={contact.name} />

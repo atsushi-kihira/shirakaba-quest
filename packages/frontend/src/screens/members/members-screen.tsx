@@ -17,6 +17,7 @@ import { matchesSearchQuery } from "@/lib/contact-search";
 import { JoinedRangeFilter, EMPTY_JOINED_RANGE, inJoinedRange, isJoinedRangeActive, type JoinedRange } from "@/components/joined-range-filter";
 import { MemberListOptions, MemberSectionHeader, groupMembers, sortMembers, useMemberListOptions, type MemberFieldAccessors } from "@/components/member-list-options";
 import { ExternalContactsTab } from "./_external-contacts-tab";
+import { VisitorCandidatesList } from "@/components/visitor-candidates-list";
 import { ProfileSheetCsvImportModal } from "@/components/profile-sheet/profile-sheet-csv-import";
 import { normTag, useSheetSearchText, useSheetTags } from "@/components/profile-sheet/profile-sheet-shared";
 import { TagFilterBar } from "@/components/profile-sheet/tag-filter-bar";
@@ -58,7 +59,7 @@ function useCollabTeamsByMember(enabled: boolean) {
 }
 
 // ---- タブ定義 ----
-type Tab = "all" | "done" | "undone" | "team" | "contacts";
+type Tab = "all" | "done" | "undone" | "team" | "contacts" | "visitors";
 const BASE_TABS: { key: Tab; label: string }[] = [
   { key: "all",   label: "全員" },
   { key: "done",  label: "1to1済み" },
@@ -66,6 +67,7 @@ const BASE_TABS: { key: Tab; label: string }[] = [
   { key: "team",  label: "ギルド" },
 ];
 const CONTACTS_TAB: { key: Tab; label: string } = { key: "contacts", label: "外部人脈" };
+const VISITORS_TAB: { key: Tab; label: string } = { key: "visitors", label: "ビジター招待候補" };
 
 // ---- カード: 一般メンバー ----
 const STATUS_LABEL: Record<string, { label: string; className: string }> = {
@@ -209,7 +211,7 @@ export function MembersScreen() {
   const [joinedRange, setJoinedRange] = useState<JoinedRange>(EMPTY_JOINED_RANGE);
   const { sort, group, setSort, setGroup } = useMemberListOptions("members-screen:list-options");
   const [searchParams] = useSearchParams();
-  const [activeTab, setActiveTab] = useState<Tab>(searchParams.get("tab") === "contacts" ? "contacts" : "all");
+  const [activeTab, setActiveTab] = useState<Tab>(searchParams.get("tab") === "contacts" ? "contacts" : searchParams.get("tab") === "visitors" ? "visitors" : "all");
   const introRequestCount = useIntroRequestCount();
   const [sheetCsvOpen, setSheetCsvOpen] = useState(false);
   const { termSheetMemo } = useSettings();
@@ -235,7 +237,7 @@ export function MembersScreen() {
   const myTeam = teams.find((t) => t.isMine);
   const { termUsp } = useSettings();
 
-  const TABS = [...BASE_TABS, CONTACTS_TAB];
+  const TABS = [...BASE_TABS, CONTACTS_TAB, VISITORS_TAB];
 
   // タブごとのフィルタ
   const filteredMembers = members.filter((m) => {
@@ -256,8 +258,8 @@ export function MembersScreen() {
   const sections = groupMembers(sortMembers(filteredMembers, sort, MEMBER_FIELDS), group, sort, MEMBER_FIELDS);
 
   // PC（lg以上）: 一覧系のタブは、左に「さがす・並べ替え」を固定し、右にカードを複数列で並べる
-  const isListTab = activeTab !== "team" && activeTab !== "contacts";
-  const isLoading = activeTab !== "contacts" && (membersLoading || (activeTab === "team" && teamsLoading));
+  const isListTab = activeTab !== "team" && activeTab !== "contacts" && activeTab !== "visitors";
+  const isLoading = activeTab !== "contacts" && activeTab !== "visitors" && (membersLoading || (activeTab === "team" && teamsLoading));
 
   return (
     <div className="px-4 py-6 pb-24 max-w-xl mx-auto lg:max-w-none">
@@ -302,7 +304,7 @@ export function MembersScreen() {
       <div className={isListTab ? "lg:grid lg:grid-cols-[250px_1fr] lg:gap-5 lg:items-start" : ""}>
       <div className={isListTab ? "lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto lg:pr-1" : ""}>
       {/* 検索（チームタブ・外部人脈タブ以外） */}
-      {activeTab !== "team" && activeTab !== "contacts" && (
+      {isListTab && (
         <div className="relative mb-4">
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: "var(--color-ink-400)" }} />
           <input
@@ -322,15 +324,15 @@ export function MembersScreen() {
         </div>
       )}
 
-      {activeTab !== "team" && activeTab !== "contacts" && (
+      {isListTab && (
         <TagFilterBar tagMap={sheetTags?.member} ids={members.map((m) => m.id)} selected={tagFilter} onSelect={setTagFilter} />
       )}
 
-      {activeTab !== "team" && activeTab !== "contacts" && (
+      {isListTab && (
         <JoinedRangeFilter value={joinedRange} onChange={setJoinedRange} />
       )}
 
-      {activeTab !== "team" && activeTab !== "contacts" && (
+      {isListTab && (
         <MemberListOptions sort={sort} group={group} onSort={setSort} onGroup={setGroup} />
       )}
 
@@ -420,8 +422,19 @@ export function MembersScreen() {
         </div>
       )}
 
+      {/* ---- ビジター招待候補タブ ---- */}
+      {activeTab === "visitors" && (
+        <div>
+          <h2 className="text-lg font-semibold mb-1 flex items-center gap-2"
+            style={{ fontFamily: "var(--font-klee)", color: "var(--color-ink-900)" }}>
+            🎟️ ビジター招待候補
+          </h2>
+          <VisitorCandidatesList />
+        </div>
+      )}
+
       {/* ---- 全員 / 1to1済み / 1to1未 ---- */}
-      {!isLoading && !error && activeTab !== "team" && activeTab !== "contacts" && (
+      {!isLoading && !error && isListTab && (
         <div className="space-y-3">
           {filteredMembers.length === 0 && (
             <p className="text-center py-8 text-sm" style={{ color: "var(--color-ink-400)" }}>

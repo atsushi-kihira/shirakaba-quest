@@ -2431,6 +2431,7 @@ collabRoutes.delete("/contacts/bulk", async (c) => {
     await db.delete(schema.profileSheetLinks).where(and(eq(schema.profileSheetLinks.kind, "contact"), inArray(schema.profileSheetLinks.targetId, idsChunk)));
     await db.delete(schema.profileSheetMatchRuns).where(and(eq(schema.profileSheetMatchRuns.subjectType, "contact"), inArray(schema.profileSheetMatchRuns.subjectId, idsChunk)));
     await db.delete(schema.externalContacts).where(inArray(schema.externalContacts.id, idsChunk));
+    await db.delete(schema.visitorCandidates).where(inArray(schema.visitorCandidates.contactId, idsChunk));
     await db.delete(schema.collabIntroRequests).where(inArray(schema.collabIntroRequests.contactId, idsChunk));
     await db.delete(schema.externalContactRelationships).where(inArray(schema.externalContactRelationships.contactId, idsChunk));
     await db.delete(schema.externalContactFavorites).where(inArray(schema.externalContactFavorites.contactId, idsChunk));
@@ -2628,6 +2629,7 @@ collabRoutes.delete("/contacts/:id", async (c) => {
   if (contact.ownerMemberId !== meId) return c.json({ error: { code: "forbidden", message: "自分の人脈のみ削除できます" } }, 403);
 
   await db.delete(schema.externalContacts).where(eq(schema.externalContacts.id, contactId));
+  await db.delete(schema.visitorCandidates).where(eq(schema.visitorCandidates.contactId, contactId));
   await db.delete(schema.collabIntroRequests).where(eq(schema.collabIntroRequests.contactId, contactId));
   await db.delete(schema.profileSheets).where(and(eq(schema.profileSheets.subjectType, "contact"), eq(schema.profileSheets.subjectId, contactId)));
   await deleteSheetLinksFor(db, null, "contact", contactId);

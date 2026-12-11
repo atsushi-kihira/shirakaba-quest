@@ -1636,6 +1636,23 @@ export const referralPlans = sqliteTable(
   (t) => [uniqueIndex("uniq_referral_plan").on(t.ownerMemberId, t.contactId, t.memberId)]
 );
 
+// 「ビジター招待候補」（外部人脈のうち、定例会にビジターとして招待したい人。登録した本人だけが見られる。1人の人脈に1件）
+export const visitorCandidates = sqliteTable(
+  "visitor_candidates",
+  {
+    id:            text("id").primaryKey(),
+    ownerMemberId: text("owner_member_id").notNull(),
+    contactId:     text("contact_id").notNull(),
+    inviteDate:    text("invite_date"),                                  // 招待予定の定例会の日（"YYYY-MM-DD"）
+    registerDate:  text("register_date"),                                // ビジター登録予定日（"YYYY-MM-DD"）
+    status:        text("status").notNull().default("not_started"),      // 'not_started' | 'approached' | 'guided' | 'registered' | 'attended' | 'on_hold' | 'cancelled'
+    note:          text("note").notNull().default(""),
+    createdAt:     integer("created_at").notNull(),
+    updatedAt:     integer("updated_at").notNull(),
+  },
+  (t) => [uniqueIndex("uniq_visitor_candidate").on(t.ownerMemberId, t.contactId)]
+);
+
 // 「AIでさがす」の実行の状況（相手ごとに1件）
 export const profileSheetMatchRuns = sqliteTable(
   "profile_sheet_match_runs",

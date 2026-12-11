@@ -52,6 +52,7 @@ import { EnishiRegisterScreen } from "@/screens/enishi/enishi-register-screen";
 import { EnishiSearchScreen } from "@/screens/enishi/enishi-search-screen";
 import { EnishiHistoryScreen } from "@/screens/enishi/enishi-history-screen";
 import { EnishiCandidatesScreen } from "@/screens/enishi/enishi-candidates-screen";
+import { VisitorCandidatesScreen } from "@/screens/visitor-candidates/visitor-candidates-screen";
 import { EnishiHistoryDetailScreen } from "@/screens/enishi/enishi-history-detail-screen";
 import { EventDetailScreen } from "@/screens/events/event-detail-screen";
 import { AdminTeamsScreen } from "@/screens/admin/admin-teams-screen";
@@ -165,6 +166,7 @@ export default function App() {
                   <Route path="enishi/register" element={<EnishiRegisterScreen />} />
                   <Route path="enishi/history" element={<EnishiHistoryScreen />} />
                   <Route path="enishi/candidates" element={<EnishiCandidatesScreen />} />
+                  <Route path="visitor-candidates" element={<VisitorCandidatesScreen />} />
                   <Route path="enishi/history/:id" element={<EnishiHistoryDetailScreen />} />
                   <Route path="ranking" element={<RankingScreen />} />
                   <Route path="otsunagi" element={<Navigate to="/meetings?tab=otsunagi" replace />} />

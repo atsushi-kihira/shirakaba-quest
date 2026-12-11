@@ -11,6 +11,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FileUp, Pencil, Trash2, Upload, X } from "lucide-react";
 import { api } from "@/lib/api";
 import { ShareButton } from "@/components/share-dialog";
+import { VisitorCandidateButton } from "@/components/visitor-candidate-button";
 import { useAuthStore } from "@/stores/auth-store";
 import { matchesSearchQuery } from "@/lib/contact-search";
 import { VISIBILITY_LABEL } from "./contact-visibility";
@@ -1605,6 +1606,7 @@ function MyContactsSection() {
                       </button>
                     </div>
                   </div>
+                  <div className="mb-1.5"><VisitorCandidateButton contactId={ct.id} contactName={ct.name} /></div>
                   <select value={ct.visibility}
                     onChange={(e) => updateVisibility.mutate({ id: ct.id, visibility: e.target.value as Visibility })}
                     className="w-full px-2 py-1.5 rounded-lg border text-xs" style={{ borderColor: "var(--color-paper-300)" }}>

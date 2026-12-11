@@ -20,6 +20,7 @@ import { EditOneOnOneScheduleModal } from "@/screens/meetings/_edit-oneonone-sch
 import { HomeCalendar } from "./_home-calendar";
 import { ZoneHeading } from "@/components/zone-heading";
 import { ReferralPlansSection } from "./_referral-plans-section";
+import { VisitorCandidatesSection } from "./_visitor-candidates-section";
 import { useAuthStore, isApprovedMember } from "@/stores/auth-store";
 import { useSettings } from "@/hooks/use-settings";
 import { useTimezone } from "@/hooks/use-timezone";
@@ -1312,6 +1313,7 @@ export function HomeScreen() {
       </div>
       <div className="empty:hidden lg:col-span-12 lg:row-start-5 lg:mt-5">
       {approved && !isGuest && <ReferralPlansSection tz={tz} />}
+      {approved && !isGuest && <VisitorCandidatesSection tz={tz} />}
       </div>
       <div className="space-y-5 empty:hidden lg:col-start-8 lg:col-span-5 lg:row-start-4">
 
