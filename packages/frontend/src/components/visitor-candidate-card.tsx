@@ -4,6 +4,8 @@
 import { Link } from "react-router-dom";
 import { Pencil } from "lucide-react";
 import { fmtYmd } from "@/hooks/use-visitor-candidates";
+import { VisitorStatusBadge } from "@/components/visitor-status-badge";
+import { visitorStatusTint } from "@/lib/visitor-status-style";
 import { VISITOR_STATUSES, VISITOR_STATUS_LABEL, type VisitorCandidate, type VisitorCandidateStatus } from "@shared/visitor-candidates";
 
 export function VisitorCandidateCard({ candidate: v, today, pending, onStatusChange, onEdit }: {
@@ -26,10 +28,13 @@ export function VisitorCandidateCard({ candidate: v, today, pending, onStatusCha
             <p className="text-xs break-words" style={{ color: "var(--color-ink-500)" }}>{[v.contactCompany, v.contactSpecialty].filter(Boolean).join(" ・ ")}</p>
           )}
         </div>
-        <button type="button" onClick={() => onEdit(v)} aria-label={`${v.contactName}さんの日程やメモを直す`} title="日程・メモを直す"
-          className="p-1.5 rounded-lg shrink-0" style={{ color: "var(--color-ink-400)" }}>
-          <Pencil size={14} />
-        </button>
+        <div className="flex items-center gap-1 shrink-0">
+          <VisitorStatusBadge status={v.status} />
+          <button type="button" onClick={() => onEdit(v)} aria-label={`${v.contactName}さんの日程やメモを直す`} title="日程・メモを直す"
+            className="p-1.5 rounded-lg" style={{ color: "var(--color-ink-400)" }}>
+            <Pencil size={14} />
+          </button>
+        </div>
       </div>
 
       <p className="text-xs mt-1.5 tabular-nums" style={{ color: overdue ? "var(--color-brand)" : "var(--color-ink-600)", fontWeight: overdue ? 700 : 400 }}>
@@ -43,8 +48,8 @@ export function VisitorCandidateCard({ candidate: v, today, pending, onStatusCha
       <div className="mt-2 flex items-center gap-2">
         <label className="text-[11px] shrink-0" style={{ color: "var(--color-ink-500)" }} htmlFor={`vc-status-${v.id}`}>ステータス</label>
         <select id={`vc-status-${v.id}`} value={v.status} disabled={pending} onChange={(e) => onStatusChange(v, e.target.value as VisitorCandidateStatus)}
-          className="flex-1 min-w-0 px-2.5 py-1.5 rounded-xl border text-xs disabled:opacity-60"
-          style={{ borderColor: "var(--color-paper-300)", background: "var(--color-paper-50)", color: "var(--color-ink-700)" }}>
+          className="flex-1 min-w-0 px-2.5 py-1.5 rounded-xl text-xs font-medium disabled:opacity-60"
+          style={visitorStatusTint(v.status)}>
           {VISITOR_STATUSES.map((s) => <option key={s} value={s}>{VISITOR_STATUS_LABEL[s]}</option>)}
         </select>
       </div>

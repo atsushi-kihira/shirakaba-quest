@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useVisitorCandidates, fmtYmd } from "@/hooks/use-visitor-candidates";
 import { VisitorCandidateModal } from "@/components/visitor-candidate-modal";
 import { VISITOR_STATUS_LABEL } from "@shared/visitor-candidates";
+import { visitorStatusTint } from "@/lib/visitor-status-style";
 
 export function VisitorCandidateButton({ contactId, contactName, showDates = false }: { contactId: string; contactName: string; showDates?: boolean }) {
   const { data } = useVisitorCandidates();
@@ -15,9 +16,7 @@ export function VisitorCandidateButton({ contactId, contactName, showDates = fal
     <>
       <button type="button" onClick={() => setOpen(true)}
         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium"
-        style={existing && !existing.ended
-          ? { background: "rgba(212,160,59,0.18)", color: "var(--color-ink-800)" }
-          : { background: "var(--color-paper-200)", color: "var(--color-ink-700)" }}>
+        style={existing ? visitorStatusTint(existing.status) : { background: "var(--color-paper-200)", color: "var(--color-ink-700)" }}>
         🎟️ {existing ? `ビジター招待候補：${VISITOR_STATUS_LABEL[existing.status]}` : "ビジター招待候補にする"}
       </button>
       {showDates && existing && (

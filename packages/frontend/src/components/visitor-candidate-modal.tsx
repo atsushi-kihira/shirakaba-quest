@@ -7,6 +7,7 @@ import { useMemo, useState } from "react";
 import { Loader2, X } from "lucide-react";
 import { useSaveVisitorCandidate, useDeleteVisitorCandidate } from "@/hooks/use-visitor-candidates";
 import { ApiError } from "@/lib/api";
+import { visitorStatusSolid, visitorStatusTint } from "@/lib/visitor-status-style";
 import {
   VISITOR_STATUSES, VISITOR_STATUS_LABEL, isVisitorStatusEnded,
   type VisitorCandidate, type VisitorCandidateStatus,
@@ -102,7 +103,7 @@ export function VisitorCandidateModal({ target, onClose }: { target: VisitorModa
                   <button key={s} type="button" aria-pressed={on}
                     onClick={() => { setStatus(s); setStatusTouched(true); setReactivated(false); }}
                     className="px-3 py-1.5 rounded-full text-xs font-medium transition"
-                    style={{ background: on ? "var(--color-brand)" : "var(--color-paper-200)", color: on ? "white" : "var(--color-ink-600)" }}>
+                    style={on ? { ...visitorStatusSolid(s), fontWeight: 700 } : visitorStatusTint(s)}>
                     {VISITOR_STATUS_LABEL[s]}
                   </button>
                 );
