@@ -1629,7 +1629,8 @@ export const referralPlans = sqliteTable(
     dueAt:           integer("due_at").notNull(),            // 紹介する期限（unix秒）
     googleTaskId:    text("google_task_id"),                 // Googleタスクに保存したときのタスクID
     googleAccountId: text("google_account_id"),              // そのタスクを作ったGoogleアカウント
-    completedAt:     integer("completed_at"),                // 紹介を完了した日時（unix秒）
+    status:          text("status").notNull().default("not_started"), // 未着手/打診中/ご紹介/完了/辞退/保留（shared/referral-plan-status.ts）
+    completedAt:     integer("completed_at"),                // 終了（完了・辞退・保留）にした日時（unix秒）。NULL は、まだ追いかけている予定
     createdAt:       integer("created_at").notNull(),
     updatedAt:       integer("updated_at").notNull(),
   },

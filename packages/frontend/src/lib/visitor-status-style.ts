@@ -16,9 +16,8 @@ const BASE_COLOR: Record<VisitorCandidateStatus, string> = {
   cancelled: "var(--color-ink-700)",
 };
 
-/** 色つきの小さな札（淡い背景＋濃い文字＋ふち）の見た目 */
-export function visitorStatusTint(status: VisitorCandidateStatus): CSSProperties {
-  const c = BASE_COLOR[status];
+/** 色つきの小さな札（淡い背景＋濃い文字＋ふち）の見た目。色は CSS の色（var(--color-...) など） */
+export function colorTint(c: string): CSSProperties {
   return {
     background: `color-mix(in srgb, ${c} 16%, transparent)`,
     color: `color-mix(in srgb, ${c} 75%, black)`,
@@ -27,7 +26,14 @@ export function visitorStatusTint(status: VisitorCandidateStatus): CSSProperties
 }
 
 /** 選ばれているときの、べた塗りの見た目 */
-export function visitorStatusSolid(status: VisitorCandidateStatus): CSSProperties {
-  const c = BASE_COLOR[status];
+export function colorSolid(c: string): CSSProperties {
   return { background: c, color: "white", border: `1px solid ${c}` };
+}
+
+export function visitorStatusTint(status: VisitorCandidateStatus): CSSProperties {
+  return colorTint(BASE_COLOR[status]);
+}
+
+export function visitorStatusSolid(status: VisitorCandidateStatus): CSSProperties {
+  return colorSolid(BASE_COLOR[status]);
 }

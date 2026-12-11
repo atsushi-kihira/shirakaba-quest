@@ -2,7 +2,7 @@
 // 保存した「リファーラル予定」（外部人脈 → メンバーの組み合わせ）
 //   GET    /api/referral-plans              — まだ紹介していない予定の一覧（期限が近い順）。?all=1 なら、紹介済みのものも含める
 //   PUT    /api/referral-plans              — 組み合わせと期限を保存する（同じ組み合わせは上書き）。Googleタスクにも保存できる
-//   PATCH  /api/referral-plans/:id          — 紹介が済んだ（完了）／まだに戻す
+//   PATCH  /api/referral-plans/:id          — ステータス（未着手/打診中/ご紹介/完了/辞退/保留）を変える。完了・辞退・保留は「紹介済み」として、ふだんの一覧から外れる
 //   DELETE /api/referral-plans/:id          — 保存をやめる
 // 登録した本人だけが見られる（ほかのメンバーには見えない）。
 // =============================================================
@@ -14,6 +14,7 @@ import { newId } from "../services/auth.ts";
 import { resolveEffectiveMemberId } from "../services/resolve-member.ts";
 import { createGoogleTask, deleteGoogleTask, getTasksAccess, GoogleTasksError, patchGoogleTask, type TasksAccessResult } from "../services/googleTasks.ts";
 import type { ReferralPlan } from "@shared/types";
+import { isReferralPlanStatus, isReferralPlanStatusEnded, type ReferralPlanStatus } from "@shared/referral-plan-status";
 import type { Env, Variables } from "../types.ts";
 
 export const referralPlanRoutes = new Hono<{ Bindings: Env; Variables: Variables }>();
@@ -40,7 +41,7 @@ async function toPlans(db: Db, rows: (typeof schema.referralPlans.$inferSelect)[
     out.push({
       id: r.id, contactId: r.contactId, contactName: c.name, contactCompany: c.company ?? "",
       memberId: r.memberId, memberName: m.name, memberEmoji: m.emoji, memberBgColor: m.bgColor,
-      reason: r.reason, dueAt: r.dueAt, completedAt: r.completedAt ?? null, googleTask: !!r.googleTaskId,
+      reason: r.reason, dueAt: r.dueAt, status: isReferralPlanStatus(r.status) ? r.status : "not_started", completedAt: r.completedAt ?? null, googleTask: !!r.googleTaskId,
     });
   }
   return out;
@@ -148,10 +149,12 @@ referralPlanRoutes.put("/", async (c) => {
 
   let id = existing?.id;
   if (existing) {
-    await db.update(schema.referralPlans).set({ reason, dueAt, googleTaskId, googleAccountId, completedAt: null, updatedAt: now }).where(eq(schema.referralPlans.id, existing.id));
+    // 保存し直したときは、また追いかける予定に戻す（終了していたものは「未着手」に。進行中のステータスは、そのまま）
+    const keepStatus: ReferralPlanStatus = isReferralPlanStatus(existing.status) && !isReferralPlanStatusEnded(existing.status) ? existing.status : "not_started";
+    await db.update(schema.referralPlans).set({ reason, dueAt, googleTaskId, googleAccountId, status: keepStatus, completedAt: null, updatedAt: now }).where(eq(schema.referralPlans.id, existing.id));
   } else {
     id = newId();
-    await db.insert(schema.referralPlans).values({ id, ownerMemberId: meId, contactId: contact.id, memberId: member.id, reason, dueAt, googleTaskId, googleAccountId, completedAt: null, createdAt: now, updatedAt: now });
+    await db.insert(schema.referralPlans).values({ id, ownerMemberId: meId, contactId: contact.id, memberId: member.id, reason, dueAt, googleTaskId, googleAccountId, status: "not_started", completedAt: null, createdAt: now, updatedAt: now });
   }
   const saved = await db.select().from(schema.referralPlans).where(eq(schema.referralPlans.id, id as string)).get();
   return c.json({ data: (await toPlans(db, saved ? [saved] : []))[0] ?? null });
@@ -161,16 +164,20 @@ referralPlanRoutes.patch("/:id", async (c) => {
   const db = createDb(c.env.DB);
   const meId = await resolveEffectiveMemberId(db, c.get("userId"), c.get("userType"));
   if (!meId) return c.json(NO_MEMBER, 403);
-  const body = await c.req.json<{ completed?: boolean }>().catch(() => null);
-  if (!body || typeof body.completed !== "boolean") return c.json({ error: { code: "bad_request", message: "完了にするかどうかを指定してください" } }, 400);
+  const body = await c.req.json<{ status?: string; completed?: boolean }>().catch(() => null);
+  // status を指定する。（古い画面からの completed: true/false も、完了／未着手として受け付ける）
+  const status: ReferralPlanStatus | null = isReferralPlanStatus(body?.status) ? body.status
+    : typeof body?.completed === "boolean" ? (body.completed ? "completed" : "not_started") : null;
+  if (!status) return c.json({ error: { code: "bad_request", message: "ステータスを指定してください" } }, 400);
+  const ended = isReferralPlanStatusEnded(status);
   const plan = await db.select().from(schema.referralPlans).where(and(eq(schema.referralPlans.id, c.req.param("id")), eq(schema.referralPlans.ownerMemberId, meId))).get();
   if (!plan) return c.json(NOT_FOUND, 404);
   const now = Math.floor(Date.now() / 1000);
-  await db.update(schema.referralPlans).set({ completedAt: body.completed ? now : null, updatedAt: now }).where(eq(schema.referralPlans.id, plan.id));
-  // Googleタスクにも保存してあるときは、そちらも完了にする（失敗しても、こちらの完了は進める）
+  await db.update(schema.referralPlans).set({ status, completedAt: ended ? now : null, updatedAt: now }).where(eq(schema.referralPlans.id, plan.id));
+  // Googleタスクにも保存してあるときは、終了（完了・辞退・保留）ならそちらも完了にし、追いかけ直すなら未完了に戻す（失敗しても、こちらの変更は進める）
   if (plan.googleTaskId) {
     const access = await getTasksAccess(db, c.env, meId, plan.googleAccountId);
-    if (access.ok) await patchGoogleTask(access.accessToken, plan.googleTaskId, { completed: body.completed }).catch((e) => console.error("[referral-plans] google task complete failed:", e));
+    if (access.ok) await patchGoogleTask(access.accessToken, plan.googleTaskId, { completed: ended }).catch((e) => console.error("[referral-plans] google task complete failed:", e));
   }
   return c.json({ ok: true });
 });

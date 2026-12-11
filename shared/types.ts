@@ -2,6 +2,7 @@
 // 白樺クエスト — 共通型定義
 // フロントエンド・バックエンドの両方から参照する
 // =============================================================
+import type { ReferralPlanStatus } from "./referral-plan-status";
 
 // -------------------------------------------------------
 // USP（Unique Selling Proposition）マスター
@@ -619,7 +620,9 @@ export type ReferralPlan = {
   reason: string;
   /** 紹介する期限（unix秒） */
   dueAt: number;
-  /** 完了した日時（unix秒）。未完了は null */
+  /** ステータス（未着手/打診中/ご紹介/完了/辞退/保留） */
+  status: ReferralPlanStatus;
+  /** 終了（完了・辞退・保留）にした日時（unix秒）。まだ追いかけている予定は null */
   completedAt: number | null;
   /** Googleタスクにも保存してあるか */
   googleTask: boolean;

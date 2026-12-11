@@ -2,10 +2,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type { ReferralPlan } from "@shared/types";
+import type { ReferralPlanStatus } from "@shared/referral-plan-status";
 
 export const REFERRAL_PLANS_KEY = ["referral-plans"] as const;
 
-/** 保存した紹介の予定の一覧。ふだんは「まだ紹介していないもの」だけ（期限が近い順）。all=true で、紹介が済んだものも含める */
+/** 保存した紹介の予定の一覧。ふだんは「まだ追いかけているもの」だけ（期限が近い順）。all=true で、終了（完了・辞退・保留）したものも含める */
 export function useReferralPlans(options: { all?: boolean; enabled?: boolean } = {}) {
   const { all = false, enabled = true } = options;
   return useQuery({
@@ -38,10 +39,11 @@ export function useSaveReferralPlan() {
   });
 }
 
-export function useCompleteReferralPlan() {
+/** ステータス（未着手/打診中/ご紹介/完了/辞退/保留）を変える。完了・辞退・保留は、紹介済みとして一覧から外れる */
+export function useSetReferralPlanStatus() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, completed }: { id: string; completed: boolean }) => api.patch(`/referral-plans/${id}`, { completed }),
+    mutationFn: ({ id, status }: { id: string; status: ReferralPlanStatus }) => api.patch(`/referral-plans/${id}`, { status }),
     onSettled: () => qc.invalidateQueries({ queryKey: REFERRAL_PLANS_KEY }),
   });
 }

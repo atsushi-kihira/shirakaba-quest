@@ -1,7 +1,7 @@
 // =============================================================
 // リファーラル候補ページ
 //   リファーラルで「保存」した、外部人脈 → メンバーの組み合わせを、すべて2列で並べる。
-//   ふだんは「まだ紹介していないもの」だけ。「紹介済みも表示」にすると、完了したものも見られる（チェックで元に戻せる）。
+//   ふだんは「まだ追いかけているもの」だけ。完了・辞退・保留にしたものは「紹介済み」として外れ、「紹介済みも表示する」で見られる（ステータスを変えると戻せる）。
 // =============================================================
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -11,21 +11,24 @@ import { useTimezone } from "@/hooks/use-timezone";
 import { useReferralPlans } from "@/hooks/use-referral-plans";
 import { ReferralPlanCard } from "@/components/referral-plan-card";
 import { useReferralPlanCompletion } from "@/hooks/use-referral-plan-completion";
+import { isReferralPlanStatusEnded } from "@shared/referral-plan-status";
 
 export function EnishiCandidatesScreen() {
   const { termEnishi } = useSettings();
   const tz = useTimezone();
   const [showDone, setShowDone] = useState(false);
   const { data: plans, isLoading, isError, refetch } = useReferralPlans({ all: showDone });
-  const { toggle, pending, notice } = useReferralPlanCompletion();
+  const { toggle, changeStatus, pending, notice } = useReferralPlanCompletion();
   const [now] = useState(() => Math.floor(Date.now() / 1000));
 
-  // 未完了を期限の近い順に、そのあとに完了したもの（新しい順）
+  // 追いかけているものを期限の近い順に、そのあとに紹介済み（完了・辞退・保留）を新しい順
   const sorted = [...(plans ?? [])].sort((a, b) => {
-    if ((a.completedAt == null) !== (b.completedAt == null)) return a.completedAt == null ? -1 : 1;
-    return a.completedAt == null ? a.dueAt - b.dueAt : (b.completedAt ?? 0) - (a.completedAt ?? 0);
+    const ae = isReferralPlanStatusEnded(a.status);
+    const be = isReferralPlanStatusEnded(b.status);
+    if (ae !== be) return ae ? 1 : -1;
+    return ae ? (b.completedAt ?? 0) - (a.completedAt ?? 0) : a.dueAt - b.dueAt;
   });
-  const doneCount = sorted.filter((p) => p.completedAt != null).length;
+  const doneCount = sorted.filter((p) => isReferralPlanStatusEnded(p.status)).length;
 
   return (
     <div className="px-4 py-6 pb-24 lg:px-0 lg:pb-6 max-w-3xl lg:max-w-6xl mx-auto">
@@ -40,7 +43,7 @@ export function EnishiCandidatesScreen() {
         </label>
       </div>
       <p className="text-sm mt-1 mb-4" style={{ color: "var(--color-ink-500)" }}>
-        「保存」した、紹介の組み合わせです。紹介が済んだら、左のチェックを押して終了します。
+        「保存」した、紹介の組み合わせです。進みぐあいはステータスで記録でき、完了・辞退・保留にすると、紹介済みとして外れます。左のチェックは「完了」と同じです。
       </p>
 
       {notice}
@@ -53,7 +56,7 @@ export function EnishiCandidatesScreen() {
         </div>
       ) : sorted.length === 0 ? (
         <div className="card-paper rounded-2xl px-4 py-8 text-center text-sm" style={{ color: "var(--color-ink-600)" }}>
-          <p>{showDone ? "保存した紹介の組み合わせは、まだありません。" : "まだ紹介していない組み合わせは、ありません 🎉"}</p>
+          <p>{showDone ? "保存した紹介の組み合わせは、まだありません。" : "いま追いかけている組み合わせは、ありません 🎉"}</p>
           <p className="text-xs mt-2" style={{ color: "var(--color-ink-500)" }}>
             「貢献のための{termEnishi}」の結果や、外部人脈の「メンバーの誰に紹介できそうか」で、「保存」を押すと、ここに並びます。
           </p>
@@ -62,7 +65,7 @@ export function EnishiCandidatesScreen() {
         <>
           {showDone && <p className="text-xs mb-2" style={{ color: "var(--color-ink-500)" }}>紹介済み {doneCount}件を含む、全{sorted.length}件</p>}
           <ul className="grid grid-cols-1 lg:grid-cols-2 gap-2 lg:gap-3 items-start">
-            {sorted.map((p) => <ReferralPlanCard key={p.id} plan={p} tz={tz} now={now} pending={pending} onToggle={toggle} />)}
+            {sorted.map((p) => <ReferralPlanCard key={p.id} plan={p} tz={tz} now={now} pending={pending} onToggle={toggle} onStatusChange={changeStatus} />)}
           </ul>
         </>
       )}

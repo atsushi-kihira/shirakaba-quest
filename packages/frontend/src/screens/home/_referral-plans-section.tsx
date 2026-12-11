@@ -2,7 +2,8 @@
 // ホーム画面の「リファーラル予定」
 //   リファーラルや外部人脈で「保存」した、外部人脈 → メンバーの組み合わせを、期限の近い順に2列で並べる。
 //   ホームに出すのは4件まで。それより多いときは、「リファーラル候補」ページで、すべて見られる。
-//   紹介が済んだら、左のチェックで終了できる（間違えたときは、すぐ「元に戻す」で戻せる）。
+//   各カードにステータス（未着手/打診中/ご紹介/完了/辞退/保留）があり、完了・辞退・保留にすると、紹介済みとして、ここから外れる。
+//   左のチェックは、ステータスの「完了」と同じ（間違えたときは、すぐ「元に戻す」で戻せる）。
 //   保存したものが1つもないときは、何も表示しない。
 // =============================================================
 import { useState } from "react";
@@ -16,7 +17,7 @@ const HOME_MAX = 4;
 
 export function ReferralPlansSection({ tz }: { tz: string }) {
   const { data: plans } = useReferralPlans();
-  const { toggle, pending, notice } = useReferralPlanCompletion();
+  const { toggle, changeStatus, pending, notice } = useReferralPlanCompletion();
   // 期限を過ぎているかの判定に使う「いま」（開いたときの時刻）
   const [now] = useState(() => Math.floor(Date.now() / 1000));
 
@@ -39,7 +40,7 @@ export function ReferralPlansSection({ tz }: { tz: string }) {
       {notice}
 
       <ul className="grid grid-cols-1 lg:grid-cols-2 gap-2 lg:gap-3 items-start">
-        {shown.map((p) => <ReferralPlanCard key={p.id} plan={p} tz={tz} now={now} pending={pending} onToggle={toggle} />)}
+        {shown.map((p) => <ReferralPlanCard key={p.id} plan={p} tz={tz} now={now} pending={pending} onToggle={toggle} onStatusChange={changeStatus} />)}
       </ul>
       {rest > 0 && (
         <Link to="/enishi/candidates" className="mt-2 block text-center text-xs font-medium py-2 rounded-xl" style={{ background: "var(--color-paper-200)", color: "var(--color-ink-600)" }}>
