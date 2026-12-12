@@ -5,6 +5,7 @@
 // POST   /api/admin/support-teams                  — 役割をつくる            （管理者のみ）
 // PATCH  /api/admin/support-teams/:id              — 名前・説明を変える      （管理者のみ）
 // DELETE /api/admin/support-teams/:id              — 役割を消す              （管理者のみ）
+// PUT    /api/admin/support-teams/reorder          — 並び順を一括で変える    （管理者のみ）
 // PUT    /api/admin/support-teams/:id/permissions  — 権限を設定する          （管理者のみ）
 // PUT    /api/admin/support-teams/:id/members      — 担当メンバーとリーダーを設定する
 //                                                   （管理者、または「サポートチームメンバーの追加・変更・削除」の権限を持つ人）
@@ -83,6 +84,19 @@ adminSupportTeamRoutes.delete("/:id", async (c) => {
   await db.delete(schema.supportRoleMembers).where(eq(schema.supportRoleMembers.roleId, id));
   await db.delete(schema.supportRolePermissions).where(eq(schema.supportRolePermissions.roleId, id));
   await db.delete(schema.supportRoles).where(eq(schema.supportRoles.id, id));
+  return c.json({ ok: true });
+});
+
+// body: { order: string[] }  — 役割のIDを、並べたい順に送る
+adminSupportTeamRoutes.put("/reorder", async (c) => {
+  if (!isFullAdmin(c)) return c.json(err("forbidden", ONLY_ADMIN), 403);
+  const db = createDb(c.env.DB);
+  const body = await c.req.json<{ order?: unknown }>().catch(() => ({} as { order?: unknown }));
+  const order = Array.isArray(body.order) ? body.order.filter((x): x is string => typeof x === "string") : [];
+  if (order.length === 0 || new Set(order).size !== order.length) return c.json(err("invalid_input", "並び順が正しくありません。画面を開き直してください"), 400);
+  const existing = new Set((await db.select({ id: schema.supportRoles.id }).from(schema.supportRoles).all()).map((r) => r.id));
+  if (order.some((id) => !existing.has(id))) return c.json(err("invalid_input", "並び順が正しくありません。画面を開き直してください"), 400);
+  await Promise.all(order.map((id, idx) => db.update(schema.supportRoles).set({ sortOrder: idx + 1 }).where(eq(schema.supportRoles.id, id))));
   return c.json({ ok: true });
 });
 

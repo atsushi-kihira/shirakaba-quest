@@ -7,7 +7,7 @@
 // =============================================================
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Plus, Pencil, Trash2, Crown, Users, ShieldCheck, Loader2, Search } from "lucide-react";
+import { Plus, Pencil, Trash2, Crown, Users, ShieldCheck, Loader2, Search, GripVertical, ChevronUp, ChevronDown } from "lucide-react";
 import { api } from "@/lib/api";
 import { DialogCloseButton } from "@/components/dialog-close-button";
 import { ADMIN_FEATURES, SUPPORT_SPECIAL_PERMISSIONS, adminFeaturePermission, type SupportPermissionScope } from "@shared/support-teams";
@@ -47,6 +47,34 @@ export function AdminSupportTeamsScreen() {
   const canEditRoles = data?.data.canEditRoles ?? false;
   const refresh = () => qc.invalidateQueries({ queryKey: ["admin", "support-teams"] });
 
+  // 並べ替え（ドラッグ、または上下ボタン）。画面は先に並べ替えて、うまくいかなかったときだけ元に戻す
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [dragOverId, setDragOverId] = useState<string | null>(null);
+  const [handleId, setHandleId] = useState<string | null>(null); // つかむ部分（⠿）に触れている役割だけ、ドラッグできるようにする
+  const [reorderError, setReorderError] = useState("");
+  const reorder = useMutation({
+    mutationFn: (order: string[]) => api.put("/admin/support-teams/reorder", { order }),
+    onMutate: async (order) => {
+      setReorderError("");
+      await qc.cancelQueries({ queryKey: ["admin", "support-teams"] });
+      qc.setQueryData<{ data: { roles: Role[]; canEditRoles: boolean } }>(["admin", "support-teams"], (old) => {
+        if (!old) return old;
+        const byId = new Map(old.data.roles.map((r) => [r.id, r]));
+        return { data: { ...old.data, roles: order.map((id) => byId.get(id)).filter((r): r is Role => !!r) } };
+      });
+    },
+    onError: (e) => setReorderError(errMessage(e, "並べ替えを保存できませんでした。もう一度お試しください")),
+    onSettled: () => refresh(),
+  });
+  function moveRole(from: number, to: number) {
+    if (from === to || to < 0 || to >= roles.length) return;
+    const next = [...roles];
+    const [moved] = next.splice(from, 1);
+    next.splice(to, 0, moved);
+    reorder.mutate(next.map((r) => r.id));
+  }
+  function resetDrag() { setDragId(null); setDragOverId(null); setHandleId(null); }
+
   const remove = useMutation({
     mutationFn: (id: string) => api.delete(`/admin/support-teams/${id}`),
     onSuccess: () => { setDeleting(null); refresh(); },
@@ -77,13 +105,48 @@ export function AdminSupportTeamsScreen() {
         </div>
       )}
 
+      {canEditRoles && roles.length > 1 && (
+        <p className="text-xs mb-3" style={{ color: "var(--color-ink-500)" }}>
+          左の「⠿」をつかんで上下にドラッグすると、並び順を変えられます（スマホでは、▲▼のボタンで動かせます）。
+        </p>
+      )}
+      {reorderError && <p role="alert" className="text-xs mb-3" style={{ color: "var(--color-brand)" }}>{reorderError}</p>}
+
       <div className="space-y-4">
-        {roles.map((r) => {
+        {roles.map((r, idx) => {
           const leader = r.members.find((m) => m.isLeader);
           return (
-            <section key={r.id} className="card-paper p-4 rounded-3xl">
+            <section key={r.id} className="card-paper p-4 rounded-3xl transition-all"
+              draggable={canEditRoles && handleId === r.id}
+              onDragStart={(e) => { setDragId(r.id); e.dataTransfer.effectAllowed = "move"; }}
+              onDragEnd={resetDrag}
+              onDragOver={(e) => { if (dragId) { e.preventDefault(); setDragOverId(r.id); } }}
+              onDrop={(e) => {
+                e.preventDefault();
+                if (dragId && dragId !== r.id) moveRole(roles.findIndex((x) => x.id === dragId), idx);
+                resetDrag();
+              }}
+              style={{
+                opacity: dragId === r.id ? 0.5 : 1,
+                outline: dragOverId === r.id && dragId && dragId !== r.id ? "2px solid var(--color-brand)" : undefined,
+              }}>
               <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
+                {canEditRoles && roles.length > 1 && (
+                  <div className="flex items-center gap-0.5 shrink-0 -ml-1">
+                    <span role="img" aria-label="つかんでドラッグすると並べ替えられます" title="つかんでドラッグ"
+                      onMouseDown={() => setHandleId(r.id)} onMouseUp={() => setHandleId(null)}
+                      className="p-1 cursor-grab" style={{ color: "var(--color-ink-400)" }}>
+                      <GripVertical size={18} />
+                    </span>
+                    <div className="flex flex-col">
+                      <button type="button" aria-label={`${r.name}を上へ`} title="上へ" disabled={idx === 0 || reorder.isPending} onClick={() => moveRole(idx, idx - 1)}
+                        className="p-0.5 disabled:opacity-30" style={{ color: "var(--color-ink-500)" }}><ChevronUp size={14} /></button>
+                      <button type="button" aria-label={`${r.name}を下へ`} title="下へ" disabled={idx === roles.length - 1 || reorder.isPending} onClick={() => moveRole(idx, idx + 1)}
+                        className="p-0.5 disabled:opacity-30" style={{ color: "var(--color-ink-500)" }}><ChevronDown size={14} /></button>
+                    </div>
+                  </div>
+                )}
+                <div className="min-w-0 flex-1">
                   <h2 className="text-base font-semibold" style={{ color: "var(--color-ink-900)" }}>{r.name}</h2>
                   {r.description && <p className="text-xs mt-0.5" style={{ color: "var(--color-ink-500)" }}>{r.description}</p>}
                 </div>

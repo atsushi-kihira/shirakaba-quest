@@ -49,6 +49,7 @@ export function AdminLayout() {
   const FULL_NAV = [
     { to: "/admin",          icon: LayoutDashboard, label: "ダッシュボード",          end: true },
     { to: "/admin/members",  icon: Users,           label: "メンバー管理",            end: false },
+    { to: "/admin/support-teams", icon: ShieldCheck, label: "サポートチーム管理",      end: false },
     { to: "/admin/usps",     icon: Star,            label: "USP管理",                 end: false },
     { to: "/admin/quests",   icon: ScrollText,      label: `${termQuest}管理`,        end: false },
     { to: "/admin/seasons",  icon: CalendarDays,    label: "シーズン",                end: false },
@@ -65,7 +66,6 @@ export function AdminLayout() {
     { to: "/admin/broadcasts", icon: Send,      label: "通知配信",                end: false },
     { to: "/admin/email-templates", icon: Mail,      label: "メール配信",              end: false },
     { to: "/admin/settings", icon: Settings,        label: "アプリ設定",              end: false },
-    { to: "/admin/support-teams", icon: ShieldCheck, label: "サポートチーム管理",      end: false },
   ] as const;
   const allowedPaths = new Set(ADMIN_FEATURES.filter((f) => supportFeatures.includes(f.key)).map((f) => f.path as string));
   const ADMIN_NAV = isStatsAdmin
