@@ -192,7 +192,7 @@ export function MtlrImportPanel({ onImported }: { onImported: (ym: string) => vo
           {mismatches.length > 0 ? (
             <div className="rounded-xl px-3 py-2.5 text-sm" style={{ background: "#fff6e0", color: "var(--color-ink-800)" }}>
               <p className="font-medium">⚠️ 計算した点数とレポートの点数が違う人が{mismatches.length}人います</p>
-              <p className="text-xs mt-1">点数のつけ方（基準）が変わったか、読み取りに間違いがあるかもしれません。&emsp;{mismatches.slice(0, 5).map((r) => mtlrDisplayName(r.rawName)).join("、")}{mismatches.length > 5 ? " ほか" : ""}</p>
+              <p className="text-xs mt-1">点数のつけ方（基準）が変わったか、読み取りに間違いがあるかもしれません。&emsp;{mismatches.slice(0, 5).map((r) => mtlrDisplayName(r.rawName)).join("、")}{mismatches.length > 5 ? " 他" : ""}</p>
             </div>
           ) : (
             <p className="text-sm" style={{ color: "var(--color-success-dk)" }}>✅ 全員、計算した点数がレポートの点数と一致しました（読み取りに間違いはなさそうです）。</p>
@@ -209,7 +209,7 @@ export function MtlrImportPanel({ onImported }: { onImported: (ym: string) => vo
             <p className="text-sm" style={{ color: "var(--color-ink-500)" }}>メンバーとの照合中…</p>
           ) : unmatched.length > 0 ? (
             <p className="text-sm" style={{ color: "var(--color-ink-700)" }}>
-              ❓ メンバーと結びつかない人が{unmatched.length}人います（{unmatched.slice(0, 6).map((p) => p.displayName).join("、")}{unmatched.length > 6 ? " ほか" : ""}）。
+              ❓ メンバーと結びつかない人が{unmatched.length}人います（{unmatched.slice(0, 6).map((p) => p.displayName).join("、")}{unmatched.length > 6 ? " 他" : ""}）。
               アカウント登録がまだの人は、そのままで大丈夫です。数字は先に保存され、あとで登録・承認されて名前が同じなら、自動で結びつきます。名前の書き方が違うときは、取り込んだあとに「名前のひも付け」で設定できます。
             </p>
           ) : null}
@@ -249,7 +249,7 @@ export function MtlrImportPanel({ onImported }: { onImported: (ym: string) => vo
               <button type="button" disabled={!periodOk || importMutation.isPending} onClick={() => importMutation.mutate()}
                 className="px-5 py-2.5 rounded-2xl text-sm font-medium text-white disabled:opacity-40 inline-flex items-center gap-2" style={{ background: "var(--color-brand)" }}>
                 {importMutation.isPending && <Loader2 size={15} className="animate-spin" />}
-                {existing ? "はい、置き換える" : `${rows.length}人ぶんを取り込む`}
+                {existing ? "はい、置き換える" : `${rows.length}人分を取り込む`}
               </button>
               {existing && !importMutation.isPending && (
                 <button type="button" onClick={() => setConfirmReplace(false)} className="px-4 py-2.5 rounded-2xl text-sm" style={{ color: "var(--color-ink-600)" }}>やめる</button>

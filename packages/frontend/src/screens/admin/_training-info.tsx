@@ -58,7 +58,7 @@ export function TrainingInfoDialog({ def, url, onClose }: { def: TrainingDef; ur
         {url ? (
           <a href={url} target="_blank" rel="noopener noreferrer"
             className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-2xl text-sm font-medium text-white" style={{ background: "var(--color-brand)" }}>
-            くわしい説明のページを開く<ExternalLink size={14} />
+            詳しい説明のページを開く<ExternalLink size={14} />
           </a>
         ) : (
           <p className="mt-4 text-xs" style={{ color: "var(--color-ink-500)" }}>

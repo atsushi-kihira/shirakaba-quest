@@ -12,7 +12,7 @@ import { ymShort, type TrainingLookups, type TrainingReportData } from "./_train
 export function TrainingTrend({ reports, lookups, selfOnly = false }: {
   reports: TrainingReportData[];
   lookups: TrainingLookups;
-  /** メンバー向け：「メンバーごとの推移」は、自分（personKey が "me" の行）だけを出す（ほかの人は選べない） */
+  /** メンバー向け：「メンバーごとの推移」は、自分（personKey が "me" の行）だけを出す（他の人は選べない） */
   selfOnly?: boolean;
 }) {
   const labels = reports.map((r) => ymShort(r.ym));
@@ -48,7 +48,7 @@ export function TrainingTrend({ reports, lookups, selfOnly = false }: {
     <div className="space-y-4">
       {reports.length < 2 && (
         <div className="card-paper p-4 text-sm" style={{ background: "var(--color-paper-100)", color: "var(--color-ink-700)" }}>
-          📈 いまは1か月ぶんのレポートだけです。毎月のレポートを取り込むたびに、受講率が上がっているかが、この画面のグラフで見えてきます。
+          📈 今は1か月分のレポートだけです。毎月のレポートを取り込むたびに、受講率が上がっているかが、この画面のグラフで見えてきます。
         </div>
       )}
 

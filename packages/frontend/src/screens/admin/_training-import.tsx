@@ -176,7 +176,7 @@ export function TrainingImportPanel({ onImported }: { onImported: (ym: string) =
         <h2 className="font-semibold text-base mb-1" style={{ color: "var(--color-ink-800)" }}>📥 レポートを取り込む</h2>
         <p className="text-sm mb-4" style={{ color: "var(--color-ink-600)" }}>
           BNIのトレーニングレポート（PDF）、または、BNIコネクトから出力した生の受講データ（Excel）を選んでください。毎月取り込むと、受講率の推移が見られます。同じ月をもう一度取り込むと、置き換わります。
-          生の受講データ（1行が1人の1回の受講）を選んだときは、講座ごとに、いちばん新しい受講日を使います。
+          生の受講データ（1行が1人の1回の受講）を選んだときは、講座ごとに、一番新しい受講日を使います。
         </p>
 
         <label
@@ -247,7 +247,7 @@ export function TrainingImportPanel({ onImported }: { onImported: (ym: string) =
           {eventNote && (
             <div className="rounded-xl px-3 py-2.5 text-sm space-y-1" style={{ background: "var(--color-paper-100)", color: "var(--color-ink-800)" }}>
               <p className="font-medium">📋 生の受講データ（{eventNote.eventCount}件の受講の記録）から作りました</p>
-              <p className="text-xs">講座ごとに、いちばん新しい受講日を使っています。期間は、記録のいちばん新しい月までの12か月にしています（下で直せます）。</p>
+              <p className="text-xs">講座ごとに、一番新しい受講日を使っています。期間は、記録の一番新しい月までの12か月にしています（下で直せます）。</p>
               {eventNote.carriedCells > 0 && (
                 <p className="text-xs">
                   📎 {eventNote.carriedCells}マスは、{eventNote.previousYm ? mtlrYmLabel(eventNote.previousYm) : "前の月"}のレポートから引き継ぎました。
@@ -267,7 +267,7 @@ export function TrainingImportPanel({ onImported }: { onImported: (ym: string) =
               {eventNote.skippedRows > 0 && <p className="text-xs" style={{ color: "var(--color-brand-dk)" }}>⚠️ 名前・日付・イベントタイプが読めず、飛ばした行が{eventNote.skippedRows}行あります。</p>}
               {eventNote.missingPeople.length > 0 && (
                 <p className="text-xs">
-                  ℹ️ 前の月のレポートにいて、今回の受講の記録がない人が{eventNote.missingPeople.length}人います（{eventNote.missingPeople.slice(0, 6).map((n) => mtlrDisplayName(n)).join("、")}{eventNote.missingPeople.length > 6 ? " ほか" : ""}）。
+                  ℹ️ 前の月のレポートにいて、今回の受講の記録がない人が{eventNote.missingPeople.length}人います（{eventNote.missingPeople.slice(0, 6).map((n) => mtlrDisplayName(n)).join("、")}{eventNote.missingPeople.length > 6 ? " 他" : ""}）。
                   この人たちは、今回のレポートには入りません。
                 </p>
               )}
@@ -276,7 +276,7 @@ export function TrainingImportPanel({ onImported }: { onImported: (ym: string) =
           {!hasPrinted ? null : countMismatch.length > 0 ? (
             <div className="rounded-xl px-3 py-2.5 text-sm" style={{ background: "#fff6e0", color: "var(--color-ink-800)" }}>
               <p className="font-medium">⚠️ 数えた受講済数と、レポートの受講済数が違う人が{countMismatch.length}人います</p>
-              <p className="text-xs mt-1">読み取りに間違いがあるかもしれません。&emsp;{countMismatch.slice(0, 5).map((r) => mtlrDisplayName(r.rawName)).join("、")}{countMismatch.length > 5 ? " ほか" : ""}</p>
+              <p className="text-xs mt-1">読み取りに間違いがあるかもしれません。&emsp;{countMismatch.slice(0, 5).map((r) => mtlrDisplayName(r.rawName)).join("、")}{countMismatch.length > 5 ? " 他" : ""}</p>
             </div>
           ) : (
             <p className="text-sm" style={{ color: "var(--color-success-dk)" }}>✅ 全員、数えた受講済数がレポートの「受講済数」と一致しました（読み取りに間違いはなさそうです）。</p>
@@ -300,7 +300,7 @@ export function TrainingImportPanel({ onImported }: { onImported: (ym: string) =
             <p className="text-sm" style={{ color: "var(--color-ink-500)" }}>メンバーとの照合中…</p>
           ) : unmatched.length > 0 ? (
             <p className="text-sm" style={{ color: "var(--color-ink-700)" }}>
-              ❓ メンバーと結びつかない人が{unmatched.length}人います（{unmatched.slice(0, 6).map((p) => p.displayName).join("、")}{unmatched.length > 6 ? " ほか" : ""}）。
+              ❓ メンバーと結びつかない人が{unmatched.length}人います（{unmatched.slice(0, 6).map((p) => p.displayName).join("、")}{unmatched.length > 6 ? " 他" : ""}）。
               アカウント登録がまだの人は、そのままで大丈夫です。数字は先に保存され、あとで登録・承認されて名前が同じなら、自動で結びつきます。
               ただし、結びつくまでは、入会からの期間を使った判断（入会初期の推奨期間など）はできません。
             </p>
@@ -345,7 +345,7 @@ export function TrainingImportPanel({ onImported }: { onImported: (ym: string) =
               <button type="button" disabled={!periodOk || importMutation.isPending} onClick={() => importMutation.mutate()}
                 className="px-5 py-2.5 rounded-2xl text-sm font-medium text-white disabled:opacity-40 inline-flex items-center gap-2" style={{ background: "var(--color-brand)" }}>
                 {importMutation.isPending && <Loader2 size={15} className="animate-spin" />}
-                {existing ? "はい、置き換える" : `${rows.length}人ぶんを取り込む`}
+                {existing ? "はい、置き換える" : `${rows.length}人分を取り込む`}
               </button>
               {existing && !importMutation.isPending && (
                 <button type="button" onClick={() => setConfirmReplace(false)} className="px-4 py-2.5 rounded-2xl text-sm" style={{ color: "var(--color-ink-600)" }}>やめる</button>

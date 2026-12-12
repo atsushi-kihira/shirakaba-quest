@@ -132,10 +132,10 @@ export function TrainingLeaderPanel({ data, lookups }: { data: TrainingAll; look
         {LEADER_RULE_TEXT}に、BNIスタンダード（モジュール1・2）とアンバサダーを、おすすめに出します。人を選ぶ必要はなく、レポートを取り込むたびに自動で決まります。それ以外の人は、これらの講座を受けていなくても、未受講として目立たせません。入会日が登録されていない人や、メンバートラフィックライトレポートにまだ載っていない人は、対象になりません。
       </p>
       {picked.length === 0 ? (
-        <p className="text-sm" style={{ color: "var(--color-ink-500)" }}>いまは、対象の人がいません。</p>
+        <p className="text-sm" style={{ color: "var(--color-ink-500)" }}>今は、対象の人がいません。</p>
       ) : (
         <>
-          <p className="text-xs mb-2" style={{ color: "var(--color-ink-500)" }}>いまの対象：{picked.length}人</p>
+          <p className="text-xs mb-2" style={{ color: "var(--color-ink-500)" }}>今の対象：{picked.length}人</p>
           <div className="grid gap-x-4 gap-y-1 sm:grid-cols-2 lg:grid-cols-3 text-sm" style={{ color: "var(--color-ink-800)" }}>
             {picked.map((r) => <span key={r.personKey}>{r.displayName}</span>)}
           </div>
@@ -145,7 +145,7 @@ export function TrainingLeaderPanel({ data, lookups }: { data: TrainingAll; look
   );
 }
 
-/** 講座の説明ページのリンク（講座名を押したときの説明に、「くわしいページを開く」ボタンが出ます） */
+/** 講座の説明ページのリンク（講座名を押したときの説明に、「詳しいページを開く」ボタンが出ます） */
 export function TrainingLinkSettings({ lookups }: { lookups: TrainingLookups }) {
   const qc = useQueryClient();
   const [drafts, setDrafts] = useState<Record<string, string>>({});
@@ -160,7 +160,7 @@ export function TrainingLinkSettings({ lookups }: { lookups: TrainingLookups }) 
     <div className="card-paper p-5">
       <h2 className="font-semibold text-base mb-1" style={{ color: "var(--color-ink-800)" }}>🔖 講座の説明ページのリンク</h2>
       <p className="text-sm mb-3" style={{ color: "var(--color-ink-600)" }}>
-        講座名を押すと、説明が開きます。BNI公式の案内ページなどのリンクを入れておくと、その説明に「くわしい説明のページを開く」ボタンが出ます。空のままなら、ボタンは出ません。
+        講座名を押すと、説明が開きます。BNI公式の案内ページなどのリンクを入れておくと、その説明に「詳しい説明のページを開く」ボタンが出ます。空のままなら、ボタンは出ません。
       </p>
       <ul className="space-y-2">
         {TRAINING_DEFS.map((d) => {

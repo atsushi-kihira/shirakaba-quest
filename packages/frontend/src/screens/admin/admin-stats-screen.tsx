@@ -66,7 +66,7 @@ export function AdminStatsScreen() {
 
         {tab !== "import" && reports.length > 0 && (
           <div className="ml-auto flex items-center gap-1">
-            <button type="button" aria-label="ひとつ前の月" disabled={idx <= 0} onClick={() => update({ ym: yms[idx - 1] })}
+            <button type="button" aria-label="一つ前の月" disabled={idx <= 0} onClick={() => update({ ym: yms[idx - 1] })}
               className="w-9 h-9 rounded-xl flex items-center justify-center disabled:opacity-30" style={{ border: "1px solid var(--color-paper-300)", background: "var(--color-paper-50)" }}>
               <ChevronLeft size={18} />
             </button>
@@ -74,7 +74,7 @@ export function AdminStatsScreen() {
               className="rounded-xl px-3 py-2 text-sm font-medium" style={{ border: "1px solid var(--color-paper-300)", background: "var(--color-paper-50)", color: "var(--color-ink-900)" }}>
               {[...yms].reverse().map((y) => <option key={y} value={y}>{mtlrYmLabel(y)}末のレポート</option>)}
             </select>
-            <button type="button" aria-label="ひとつ後の月" disabled={idx < 0 || idx >= yms.length - 1} onClick={() => update({ ym: yms[idx + 1] })}
+            <button type="button" aria-label="一つ後の月" disabled={idx < 0 || idx >= yms.length - 1} onClick={() => update({ ym: yms[idx + 1] })}
               className="w-9 h-9 rounded-xl flex items-center justify-center disabled:opacity-30" style={{ border: "1px solid var(--color-paper-300)", background: "var(--color-paper-50)" }}>
               <ChevronRight size={18} />
             </button>

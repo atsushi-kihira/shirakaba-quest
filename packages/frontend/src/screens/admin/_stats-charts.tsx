@@ -29,7 +29,7 @@ type TrendChartProps = {
   onBarClick?: (seriesIndex: number, pointIndex: number) => void;
   /** 凡例の色を押したとき（系列の番号） */
   onLegendClick?: (seriesIndex: number) => void;
-  /** 選ばれている棒（系列の番号, 月の番号）。ほかの棒を薄くして、目立たせる */
+  /** 選ばれている棒（系列の番号, 月の番号）。他の棒を薄くして、目立たせる */
   selected?: { seriesIndex: number; pointIndex: number } | null;
 };
 
@@ -185,7 +185,7 @@ export function TrendChart({ labels, kind, series, overlays = [], yMin = 0, yMax
   );
 }
 
-/** グラフを入れるカード（タイトル・説明・いまの値と前回との差） */
+/** グラフを入れるカード（タイトル・説明・今の値と前回との差） */
 export function ChartCard({ title, hint, current, delta, deltaUnit = "", children }: {
   title: string;
   hint?: string;

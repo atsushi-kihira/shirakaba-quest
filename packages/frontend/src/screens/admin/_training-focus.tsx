@@ -51,7 +51,7 @@ export function TrainingFocus({ report, lookups, onSelect }: { report: TrainingR
         </div>
         {unknown.length > 0 && (
           <p className="text-xs mt-3" style={{ color: "var(--color-ink-500)" }}>
-            入会日が分からない人（{unknown.slice(0, 8).join("、")}{unknown.length > 8 ? " ほか" : ""}）は、入会からの期間が分からないため、ここには出ません。
+            入会日が分からない人（{unknown.slice(0, 8).join("、")}{unknown.length > 8 ? " 他" : ""}）は、入会からの期間が分からないため、ここには出ません。
             メンバーのプロフィールに入会日を入れるか、「取り込み・管理」で名前をメンバーに結びつけてください。
           </p>
         )}

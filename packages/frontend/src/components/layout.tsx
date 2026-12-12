@@ -118,7 +118,7 @@ export function AppLayout() {
       description: `${settings.termUsp}を組み合わせて${settings.termQuest}に挑戦し、ポイントを獲得できます` },
     { to: "/meetings", icon: Calendar,   label: "ミーティング",   mobileVisible: true,
       description: "1to1や複数人でのミーティングの申し込み・日程調整・記録を管理します" },
-    { to: "/reports/stats", icon: TrafficCone, label: "メンバートラフィック", mobileVisible: false,
+    { to: "/reports/stats", icon: TrafficCone, label: "MTLR", mobileVisible: false,
       description: "チャプター全員の、メンバートラフィックライトレポートの月ごとの一覧を見られます（詳細が見られるのは自分の分だけ）" },
     { to: "/reports/training", icon: GraduationCap, label: "トレーニング", mobileVisible: false,
       description: "チャプター全員の、トレーニングレポートの月ごとの一覧を見られます（詳細が見られるのは自分の分だけ）" },

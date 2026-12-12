@@ -46,7 +46,7 @@ export function MemberTrainingListScreen() {
     if (next.ym) p.set("ym", next.ym);
     setParams(p, { replace: true });
   }
-  // 「推移」用：全部の月の受講の記録（推移のタブを開いたときだけ読み込む）。ほかの人の名前は届かない
+  // 「推移」用：全部の月の受講の記録（推移のタブを開いたときだけ読み込む）。他の人の名前は届かない
   const all = useQuery({
     queryKey: ["report-lists", "training", "all"],
     enabled: tab === "trend",
@@ -68,7 +68,7 @@ export function MemberTrainingListScreen() {
     staleTime: 60_000,
   });
 
-  // 表の部品（管理画面と共通）に渡せる形にする。受講の状態は、サーバーが計算したものを使う（ほかの人の入会日などは届かない）
+  // 表の部品（管理画面と共通）に渡せる形にする。受講の状態は、サーバーが計算したものを使う（他の人の入会日などは届かない）
   const prepared = useMemo(() => {
     if (!data?.report) return null;
     const rep = data.report;

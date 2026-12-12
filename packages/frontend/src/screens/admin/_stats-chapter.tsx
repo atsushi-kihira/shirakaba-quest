@@ -119,9 +119,9 @@ export function MtlrChapterAnalysis({ reports, ym, rowHref, rowHrefTitle, hideMo
 
   return (
     <div className="space-y-5">
-      {/* 全体のようす */}
+      {/* 全体の様子 */}
       <div className="card-paper p-5">
-        <h2 className="font-semibold text-base mb-3" style={{ color: "var(--color-ink-800)" }}>📌 {mtlrYmLabel(ym)}のチャプターのようす</h2>
+        <h2 className="font-semibold text-base mb-3" style={{ color: "var(--color-ink-800)" }}>📌 {mtlrYmLabel(ym)}のチャプターの様子</h2>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
           <div className="rounded-xl p-3 text-center" style={{ background: "var(--color-paper-100)" }}>
             <div className="text-xs" style={{ color: "var(--color-ink-500)" }}>平均スコア</div>
@@ -150,8 +150,8 @@ export function MtlrChapterAnalysis({ reports, ym, rowHref, rowHrefTitle, hideMo
         </div>
 
         <ul className="mt-4 space-y-1.5 text-sm" style={{ color: "var(--color-ink-800)" }}>
-          <li>💡 いちばん伸びしろが大きいのは<b>「{MTLR_CATEGORY_LABEL[weakest.key]}」</b>です。平均は{weakest.averagePoints.toFixed(1)}点（満点{weakest.max}点の{Math.round(weakest.averageRatio * 100)}%）で、赤・グレーの人が{weakest.lowCount}人（{pct(weakest.lowCount)}）います。</li>
-          <li>🌟 いちばん得意なのは<b>「{MTLR_CATEGORY_LABEL[strongest.key]}」</b>です。平均は満点の{Math.round(strongest.averageRatio * 100)}%で、満点の人が{strongest.fullCount}人います。</li>
+          <li>💡 一番伸びしろが大きいのは<b>「{MTLR_CATEGORY_LABEL[weakest.key]}」</b>です。平均は{weakest.averagePoints.toFixed(1)}点（満点{weakest.max}点の{Math.round(weakest.averageRatio * 100)}%）で、赤・グレーの人が{weakest.lowCount}人（{pct(weakest.lowCount)}）います。</li>
+          <li>🌟 一番得意なのは<b>「{MTLR_CATEGORY_LABEL[strongest.key]}」</b>です。平均は満点の{Math.round(strongest.averageRatio * 100)}%で、満点の人が{strongest.fullCount}人います。</li>
           <li>🚦 緑の人は{s.colorCounts.green}人（{pct(s.colorCounts.green)}）、赤・グレーの人は{s.colorCounts.red + s.colorCounts.gray}人（{pct(s.colorCounts.red + s.colorCounts.gray)}）です。</li>
         </ul>
       </div>
