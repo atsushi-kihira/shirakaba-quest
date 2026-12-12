@@ -557,3 +557,93 @@ label:has(> input.sr-only) {
     color: var(--color-brand-dk) !important;
   }
 }
+
+/* ===================================================
+   立体的なボタン
+   背景色のあるボタン（button と、ボタンのように使っているリンク）に、うっすら影をつけて、
+   少し盛り上がって見えるようにする。押すとへこむ。
+   左のメニュー（nav）は常には立体にせず、マウスを乗せたときだけ膨らむ。
+   =================================================== */
+:is(
+  button,
+  a[class*="rounded-"][class*="px-"],
+  [role="button"]
+):is(
+  [style*="background"]:not([style*="transparent"]):not([style*="background: none"]):not([style*="rgba(0, 0, 0, 0)"]),
+  [class*="bg-"]:not([class*="bg-transparent"])
+):not(:disabled):not([aria-disabled="true"]):not(.no-raise):not(nav *):not(.tab-bar *) {
+  box-shadow:
+    0 2px 4px rgba(60, 40, 20, 0.2),
+    0 1px 1px rgba(60, 40, 20, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  transition: box-shadow 0.15s ease, transform 0.15s ease, opacity 0.15s ease, background-color 0.15s ease;
+}
+
+@media (hover: hover) {
+  :is(
+    button,
+    a[class*="rounded-"][class*="px-"],
+    [role="button"]
+  ):is(
+    [style*="background"]:not([style*="transparent"]):not([style*="background: none"]):not([style*="rgba(0, 0, 0, 0)"]),
+    [class*="bg-"]:not([class*="bg-transparent"])
+  ):not(:disabled):not([aria-disabled="true"]):not(.no-raise):not(nav *):not(.tab-bar *):hover {
+    transform: translateY(-1px);
+    box-shadow:
+      0 4px 8px rgba(60, 40, 20, 0.24),
+      0 2px 3px rgba(60, 40, 20, 0.14),
+      inset 0 1px 0 rgba(255, 255, 255, 0.4);
+  }
+}
+
+:is(
+  button,
+  a[class*="rounded-"][class*="px-"],
+  [role="button"]
+):is(
+  [style*="background"]:not([style*="transparent"]):not([style*="background: none"]):not([style*="rgba(0, 0, 0, 0)"]),
+  [class*="bg-"]:not([class*="bg-transparent"])
+):not(:disabled):not([aria-disabled="true"]):not(.no-raise):not(nav *):not(.tab-bar *):active {
+  transform: translateY(1px);
+  box-shadow:
+    0 1px 2px rgba(60, 40, 20, 0.22),
+    inset 0 1px 2px rgba(60, 40, 20, 0.15);
+}
+
+/* 左のメニュー：マウスを乗せると、ふくらんで少し影ができる */
+nav > a,
+nav > button,
+nav > div > a,
+nav > div > button {
+  transition: box-shadow 0.15s ease, transform 0.15s ease, background-color 0.15s ease;
+}
+
+@media (hover: hover) {
+  nav > a:hover,
+  nav > button:hover,
+  nav > div > a:hover,
+  nav > div > button:hover {
+    transform: translateY(-1px) scale(1.02);
+    box-shadow:
+      0 4px 10px rgba(60, 40, 20, 0.2),
+      0 1px 3px rgba(60, 40, 20, 0.12),
+      inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  }
+  /* 選ばれていないメニューは、乗せたときだけ面が見えるようにする */
+  nav > a:not([aria-current="page"]):not([aria-disabled="true"]):hover,
+  nav > button:hover {
+    background-color: rgba(255, 255, 255, 0.7) !important;
+  }
+  /* 管理画面（ダークスレート）の左メニュー */
+  .admin-theme nav > a:hover,
+  .admin-theme nav > button:hover {
+    box-shadow:
+      0 4px 10px rgba(0, 0, 0, 0.5),
+      0 1px 3px rgba(0, 0, 0, 0.35),
+      inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  }
+  .admin-theme nav > a:not([aria-current="page"]):hover,
+  .admin-theme nav > button:hover {
+    background-color: rgba(255, 255, 255, 0.1) !important;
+  }
+}
