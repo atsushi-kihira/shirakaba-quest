@@ -122,3 +122,31 @@ export async function listSupportRoles(db: Db) {
     }));
 }
 
+
+/** ミーティング・定例会の「対象者」に選べるサポートチームの一覧（名前と人数だけ。メンバーの一覧は返さない）。利用中のメンバーが1人以上いるチームだけ */
+export async function listSupportTeamsForPicker(db: Db): Promise<Array<{ id: string; name: string; memberCount: number }>> {
+  const [roles, rows] = await Promise.all([
+    db.select().from(schema.supportRoles).all(),
+    db.select({ roleId: schema.supportRoleMembers.roleId, memberId: schema.supportRoleMembers.memberId })
+      .from(schema.supportRoleMembers)
+      .innerJoin(schema.members, eq(schema.members.id, schema.supportRoleMembers.memberId))
+      .where(eq(schema.members.status, "active")).all(),
+  ]);
+  const count = new Map<string, number>();
+  for (const r of rows) count.set(r.roleId, (count.get(r.roleId) ?? 0) + 1);
+  return roles
+    .sort((a, b) => a.sortOrder - b.sortOrder || a.createdAt - b.createdAt)
+    .filter((r) => (count.get(r.id) ?? 0) > 0)
+    .map((r) => ({ id: r.id, name: r.name, memberCount: count.get(r.id) ?? 0 }));
+}
+
+/** サポートチームの、利用中のメンバーのID（ミーティング・定例会の招待メンバーにする。チームがなければ null） */
+export async function loadSupportTeamMemberIds(db: Db, supportTeamId: string | undefined | null): Promise<{ name: string; memberIds: string[] } | null> {
+  if (!supportTeamId) return null;
+  const role = await db.select().from(schema.supportRoles).where(eq(schema.supportRoles.id, supportTeamId)).get();
+  if (!role) return null;
+  const rows = await db.select({ memberId: schema.supportRoleMembers.memberId }).from(schema.supportRoleMembers)
+    .innerJoin(schema.members, eq(schema.members.id, schema.supportRoleMembers.memberId))
+    .where(and(eq(schema.supportRoleMembers.roleId, supportTeamId), eq(schema.members.status, "active"))).all();
+  return { name: role.name, memberIds: [...new Set(rows.map((r) => r.memberId))] };
+}

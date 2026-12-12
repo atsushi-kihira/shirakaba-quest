@@ -25,6 +25,7 @@
 // DELETE /api/meetings/:id/invitees/:memberId    — メンバー招待を削除
 // DELETE /api/meetings/:id/external/:externalId  — 外部ゲスト招待を削除
 // =============================================================
+import { listSupportTeamsForPicker, loadSupportTeamMemberIds } from "../services/support-teams.ts";
 import { Hono } from "hono";
 import { eq, inArray, and, or, sql, isNull, isNotNull, desc } from "drizzle-orm";
 import { createDb, schema } from "../db/index.ts";
@@ -152,9 +153,11 @@ meetingRoutes.post("/", async (c) => {
     customFields?: unknown;
     /** 説明に添付する画像・ファイル（アップロード済みの添付ID） */
     attachmentIds?: string[];
-    scope: "all" | "team" | "collab_team" | "selected" | "group";
+    scope: "all" | "team" | "collab_team" | "support_team" | "selected" | "group";
     teamId?: string;
     collabTeamId?: string;
+    /** scope=support_team 用。サポートチームのID（作成時のメンバーを、招待メンバーにする） */
+    supportTeamId?: string;
     inviteeIds?: string[];   // scope=selected 用
     /** scope=group 用。主催者本人が作ったグループのID */
     groupId?: string;
@@ -199,6 +202,17 @@ meetingRoutes.post("/", async (c) => {
   }
   if (body.scope === "collab_team" && !body.collabTeamId) {
     return c.json({ error: { code: "invalid_input", message: "対象チームを指定してください" } }, 400);
+  }
+
+  // 対象者を「サポートチーム」で指定した場合は、作成時のチームのメンバーを招待メンバー（scope=selected）にする
+  if (body.scope === "support_team") {
+    const team = await loadSupportTeamMemberIds(db, body.supportTeamId);
+    if (!team) return c.json({ error: { code: "invalid_input", message: "サポートチームを選び直してください" } }, 400);
+    if (team.memberIds.filter((id) => id !== memberId).length === 0 && !(body.guests?.length)) {
+      return c.json({ error: { code: "invalid_input", message: `サポートチーム「${team.name}」に、あなた以外のメンバーがいません` } }, 400);
+    }
+    body.scope = "selected";
+    body.inviteeIds = team.memberIds;
   }
 
   // 対象者を「グループ」で指定した場合は、グループのメンバーを招待メンバー（scope=selected）に、外部ゲストをゲストにする。
@@ -542,15 +556,24 @@ meetingRoutes.post("/", async (c) => {
 // 指定した曜日・時間帯・所要時間の条件で全員が空いている候補日時を抽出する。
 // 自由記述が指定された場合のみ、確定的に導いた候補の中からAIに絞り込ませる。
 // ----------------------------------------------------------------
+// 対象者に選べるサポートチームの一覧（名前と人数だけ）
+meetingRoutes.get("/support-teams", async (c) => {
+  const db = createDb(c.env.DB);
+  const memberId = await resolveEffectiveMemberId(db, c.get("userId"), c.get("userType"));
+  if (!memberId) return c.json({ error: { code: "no_member", message: "メンバーとして登録されていないためご利用いただけません" } }, 403);
+  return c.json({ data: await listSupportTeamsForPicker(db) });
+});
+
 meetingRoutes.post("/suggest-slots", async (c) => {
   const db = createDb(c.env.DB);
   const memberId = await resolveEffectiveMemberId(db, c.get("userId"), c.get("userType"));
   if (!memberId) return c.json({ error: { code: "no_member", message: "メンバーとして登録されていないためご利用いただけません" } }, 403);
 
   const body = await c.req.json<{
-    scope: "all" | "team" | "collab_team" | "selected";
+    scope: "all" | "team" | "collab_team" | "support_team" | "selected";
     teamId?: string;
     collabTeamId?: string;
+    supportTeamId?: string;
     inviteeIds?: string[];
     priorityMemberIds?: string[]; // scope=all の場合に、確認を優先したいメンバー（最大10人）
     daysOfWeek: number[];
@@ -612,13 +635,17 @@ meetingRoutes.post("/suggest-slots", async (c) => {
     const rows = await db.select({ memberId: schema.collabTeamMembers.memberId }).from(schema.collabTeamMembers)
       .where(and(eq(schema.collabTeamMembers.teamId, body.collabTeamId), eq(schema.collabTeamMembers.status, "active"))).all();
     candidateMemberIds = rows.map((r) => r.memberId);
+  } else if (body.scope === "support_team") {
+    const team = await loadSupportTeamMemberIds(db, body.supportTeamId);
+    if (!team) return c.json({ error: { code: "invalid_input", message: "サポートチームを選び直してください" } }, 400);
+    candidateMemberIds = team.memberIds;
   } else if (body.scope === "selected") {
     candidateMemberIds = body.inviteeIds ?? [];
   }
 
   try {
     const result = await searchCommonFreeSlots({
-      db, env: c.env, hostMemberId: memberId, candidateMemberIds, scope: body.scope,
+      db, env: c.env, hostMemberId: memberId, candidateMemberIds, scope: body.scope === "support_team" ? "selected" : body.scope,
       daysOfWeek: body.daysOfWeek, timeStartLocal: body.timeStartLocal, timeEndLocal: body.timeEndLocal,
       durationMinutes: body.durationMinutes, searchFromLocal: body.searchFromLocal, searchToLocal: body.searchToLocal,
       maxMembersToCheck, maxCandidates,

@@ -1,6 +1,8 @@
 // =============================================================
 // ミーティング新規作成画面
 // =============================================================
+import { SupportTeamScopePicker } from "@/components/support-team-scope-picker";
+import { useMeetingSupportTeams } from "@/hooks/use-meeting-support-teams";
 import { CustomFieldsEditor } from "@/components/custom-fields-editor";
 import { customFieldsToPayload, validateCustomFields, type CustomField } from "@/lib/custom-fields";
 import { useState } from "react";
@@ -80,10 +82,11 @@ export function MeetingNewScreen() {
   const [customFields, setCustomFields] = useState<CustomField[]>([]);
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [attachBusy, setAttachBusy] = useState(false);
-  const [scope, setScope] = useState<"all" | "team" | "collab_team" | "selected" | "group">(prefillTeamId ? "collab_team" : "all");
+  const [scope, setScope] = useState<"all" | "team" | "collab_team" | "support_team" | "selected" | "group">(prefillTeamId ? "collab_team" : "all");
   const [groupId, setGroupId] = useState("");
   const [teamId, setTeamId] = useState("");
   const [collabTeamId, setCollabTeamId] = useState(prefillTeamId);
+  const [supportTeamId, setSupportTeamId] = useState("");
   const [inviteeIds, setInviteeIds] = useState<string[]>([]);
   // ホームのカレンダーで選んだ日時から開いたときは、それを候補日の1つとして、あらかじめ入れておく
   const prefill = readPrefill(searchParams);
@@ -134,6 +137,9 @@ export function MeetingNewScreen() {
     queryFn: () => api.get<CollabTeamsResponse>("/collab/my-teams"),
     enabled: scope === "collab_team",
   });
+
+  const { data: supportTeamsData, isLoading: supportTeamsLoading } = useMeetingSupportTeams(scope === "support_team");
+  const supportTeams = supportTeamsData?.data ?? [];
 
   const { data: membersData } = useQuery({
     queryKey: ["members"],
@@ -254,6 +260,7 @@ export function MeetingNewScreen() {
     if (noEmailGuest) { setError(`ゲスト「${noEmailGuest}」さんのメールアドレスを入力してください（メールで案内しない方は、一覧から外して、「招待メールを送る」のチェックを外して追加し直してください）`); return; }
     if (scope === "team" && !teamId) { setError("ギルドを選択してください"); return; }
     if (scope === "collab_team" && !collabTeamId) { setError("対象チームを選択してください"); return; }
+    if (scope === "support_team" && !supportTeamId) { setError("サポートチームを選択してください"); return; }
     if (scope === "group" && !selectedGroup) { setError("グループを選択してください"); return; }
     if (scope === "group" && !groupHasPeople(selectedGroup) && guests.length === 0) { setError("選んだグループに、メンバーか外部ゲストが入っていません。グループに追加してください"); return; }
     if (meetingMode === "confirmed" && conferenceMode === "manual" && !conferenceUrl.trim()) {
@@ -275,6 +282,7 @@ export function MeetingNewScreen() {
       scope,
       teamId: scope === "team" ? teamId : undefined,
       collabTeamId: scope === "collab_team" ? collabTeamId : undefined,
+      supportTeamId: scope === "support_team" ? supportTeamId : undefined,
       inviteeIds: scope === "selected" ? inviteeIds : undefined,
       groupId: scope === "group" ? groupId : undefined,
       ...selectionToPayload(eventSelection),
@@ -370,7 +378,7 @@ export function MeetingNewScreen() {
             対象者
           </label>
           <div className="grid grid-cols-3 gap-2">
-            {(["all", "team", "collab_team", "selected", "group"] as const).map((s) => (
+            {(["all", "team", "collab_team", "support_team", "selected", "group"] as const).map((s) => (
               <button
                 key={s}
                 onClick={() => setScope(s)}
@@ -380,7 +388,7 @@ export function MeetingNewScreen() {
                   color: scope === s ? "white" : "var(--color-ink-600)",
                 }}
               >
-                {s === "all" ? "全員" : s === "team" ? "ギルド" : s === "collab_team" ? "チーム" : s === "selected" ? "指定" : "グループ"}
+                {s === "all" ? "全員" : s === "team" ? "ギルド" : s === "collab_team" ? "チーム" : s === "support_team" ? "サポートチーム" : s === "selected" ? "指定" : "グループ"}
               </button>
             ))}
           </div>
@@ -427,6 +435,10 @@ export function MeetingNewScreen() {
                 ))
               )}
             </div>
+          )}
+
+          {scope === "support_team" && (
+            <SupportTeamScopePicker teams={supportTeams} loading={supportTeamsLoading} value={supportTeamId} onChange={setSupportTeamId} />
           )}
 
           {scope === "group" && (
@@ -527,6 +539,7 @@ export function MeetingNewScreen() {
                   scope={scope === "group" ? "selected" : scope}
                   teamId={teamId || undefined}
                   collabTeamId={collabTeamId || undefined}
+                  supportTeamId={supportTeamId || undefined}
                   inviteeIds={scope === "group" ? (selectedGroup?.members.map((m) => m.id) ?? []) : inviteeIds}
                   allMembers={scope === "all" ? members : undefined}
                   onResults={handleAiResults}

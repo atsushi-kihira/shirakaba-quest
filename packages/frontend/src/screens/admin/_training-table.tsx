@@ -104,7 +104,7 @@ type TrainingTableProps = {
 
 export function TrainingTable({ reports, reportIndex, lookups, selectedPersonKey, onSelect, single = false, evaluate, rowHref, rowHrefTitle, hidePersonNotes = false }: TrainingTableProps) {
   const report = reports[reportIndex];
-  const [sort, setSort] = useState<SortMode>("report");
+  const [sort, setSort] = useState<SortMode>("most"); // 初期表示は、受講済数の多い順（同じ数のときは、レポートの並び順）
 
   const evaluated = useMemo(() => report.rows.map((row, i) => ({ row, i, ev: evaluate ? evaluate(row) : evaluateRow(row, reports, reportIndex, lookups) })), [report, reports, reportIndex, lookups, evaluate]);
   const rows = useMemo(() => {

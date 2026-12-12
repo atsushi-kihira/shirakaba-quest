@@ -2,6 +2,8 @@
 // 定例会（繰り返しミーティング）新規作成画面
 // 曜日・時刻の候補パターンを複数提示し、参加者の投票で1つに確定する。
 // =============================================================
+import { SupportTeamScopePicker } from "@/components/support-team-scope-picker";
+import { useMeetingSupportTeams } from "@/hooks/use-meeting-support-teams";
 import { CustomFieldsEditor } from "@/components/custom-fields-editor";
 import { customFieldsToPayload, validateCustomFields, type CustomField } from "@/lib/custom-fields";
 import { useState } from "react";
@@ -98,10 +100,11 @@ export function MeetingSeriesNewScreen() {
   const [customFields, setCustomFields] = useState<CustomField[]>([]);
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [attachBusy, setAttachBusy] = useState(false);
-  const [scope, setScope] = useState<"all" | "team" | "collab_team" | "selected" | "group">("collab_team");
+  const [scope, setScope] = useState<"all" | "team" | "collab_team" | "support_team" | "selected" | "group">("collab_team");
   const [groupId, setGroupId] = useState("");
   const [teamId, setTeamId] = useState("");
   const [collabTeamId, setCollabTeamId] = useState("");
+  const [supportTeamId, setSupportTeamId] = useState("");
   const [inviteeIds, setInviteeIds] = useState<string[]>([]);
   // 外部ゲスト（作成と同時に招待）と、作成前に発行したゲスト用の共有URLの予約
   const [guests, setGuests] = useState<GuestDraft[]>([]);
@@ -145,6 +148,8 @@ export function MeetingSeriesNewScreen() {
     queryFn: () => api.get<{ data: Team[] }>("/teams"),
     enabled: scope === "team",
   });
+  const { data: supportTeamsData, isLoading: supportTeamsLoading } = useMeetingSupportTeams(scope === "support_team");
+  const supportTeams = supportTeamsData?.data ?? [];
   const { data: membersData } = useQuery({
     queryKey: ["members"],
     queryFn: () => api.get<{ data: Member[] }>("/members"),
@@ -256,6 +261,7 @@ export function MeetingSeriesNewScreen() {
     if (noEmailGuest) { setError(`ゲスト「${noEmailGuest}」さんのメールアドレスを入力してください（メールで案内しない方は、一覧から外して、「招待メールを送る」のチェックを外して追加し直してください）`); return; }
     if (scope === "team" && !teamId) { setError("ギルドを選択してください"); return; }
     if (scope === "collab_team" && !collabTeamId) { setError("対象チームを選択してください"); return; }
+    if (scope === "support_team" && !supportTeamId) { setError("サポートチームを選択してください"); return; }
     if (scope === "group" && !selectedGroup) { setError("グループを選択してください"); return; }
     if (scope === "group" && !groupHasPeople(selectedGroup) && guests.length === 0) { setError("選んだグループに、メンバーか外部ゲストが入っていません。グループに追加してください"); return; }
     if (scope === "selected" && inviteeIds.length === 0 && guests.length === 0) { setError("招待するメンバー、または外部ゲストを1人以上選んでください"); return; }
@@ -271,6 +277,7 @@ export function MeetingSeriesNewScreen() {
       scope,
       teamId: scope === "team" ? teamId : undefined,
       collabTeamId: scope === "collab_team" ? collabTeamId : undefined,
+      supportTeamId: scope === "support_team" ? supportTeamId : undefined,
       inviteeIds: scope === "selected" ? inviteeIds : undefined,
       groupId: scope === "group" ? groupId : undefined,
       inviteReservationToken: reservationToken ?? undefined,
@@ -396,11 +403,11 @@ export function MeetingSeriesNewScreen() {
         <div>
           <label className="block text-sm font-medium mb-1.5" style={{ color: "var(--color-ink-700)" }}>対象者</label>
           <div className="grid grid-cols-3 gap-2">
-            {(["all", "team", "collab_team", "selected", "group"] as const).map((s) => (
+            {(["all", "team", "collab_team", "support_team", "selected", "group"] as const).map((s) => (
               <button key={s} onClick={() => setScope(s)}
                 className="py-2 rounded-2xl text-sm font-medium transition"
                 style={{ background: scope === s ? "var(--color-brand)" : "var(--color-paper-200)", color: scope === s ? "white" : "var(--color-ink-600)" }}>
-                {s === "all" ? "全員" : s === "team" ? "ギルド" : s === "collab_team" ? "チーム指定" : s === "selected" ? "メンバー指定" : "グループ"}
+                {s === "all" ? "全員" : s === "team" ? "ギルド" : s === "collab_team" ? "チーム指定" : s === "support_team" ? "サポートチーム" : s === "selected" ? "メンバー指定" : "グループ"}
               </button>
             ))}
           </div>
@@ -437,6 +444,10 @@ export function MeetingSeriesNewScreen() {
                 ))
               )}
             </div>
+          )}
+
+          {scope === "support_team" && (
+            <SupportTeamScopePicker teams={supportTeams} loading={supportTeamsLoading} value={supportTeamId} onChange={setSupportTeamId} />
           )}
 
           {scope === "group" && (

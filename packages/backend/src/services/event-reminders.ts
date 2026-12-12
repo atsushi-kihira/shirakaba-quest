@@ -13,8 +13,15 @@
 //   ・同じ予定で、2つの設定がどちらも時刻を過ぎているときは、近いほう（日数が少ないほう）だけ届ける
 //   ・文面は「明日」「3日後」など、届けた時点の本当の残り日数で書く
 //   ・相手は、承認済みメンバーで、その予定に参加するはずの人（主催者・招待されたメンバーから、不参加の人を除く）
+//
+// 日付だけの「予定日」にも、同じ設定で届ける（予定ごとの設定はなく、マイページの初期設定だけが使われる。登録した本人だけに届く）
+//   ・リファーラル予定の「紹介予定日」（まだ追いかけている予定だけ。完了・辞退・保留になったら届けない）
+//   ・ビジター招待候補の「ビジター登録予定日」（まだ登録前の候補だけ。登録済み・参加・保留・取りやめは届けない）
+//   ・日付だけなので、その日の終わり（23:59:59、その人のタイムゾーン）を「予定の時刻」とみなす。「当日のH時」は、その日のH時
 // =============================================================
 import { and, desc, eq, gte, inArray, lte, or } from "drizzle-orm";
+import { isReferralPlanStatus, isReferralPlanStatusEnded } from "@shared/referral-plan-status";
+import { isVisitorStatus, isVisitorStatusEnded, type VisitorCandidateStatus } from "@shared/visitor-candidates";
 import type { Db } from "../db/index.ts";
 import { schema } from "../db/index.ts";
 import { newId } from "./auth.ts";
@@ -110,7 +117,7 @@ function whenWord(startsAt: number, now: number, tz: string): string {
 
 // ---- 予定の洗い出し ----
 type Occurrence = {
-  kind: "oneonone" | "meeting" | "booking";
+  kind: "oneonone" | "meeting" | "booking" | "referral_plan" | "visitor_candidate";
   refId: string;
   seriesId: string | null;
   startsAt: number;
@@ -122,11 +129,85 @@ type Occurrence = {
   hostId: string | null;
   hostName: string | null;
   path: string;
+  /** 通知の見出しを、「明日」などの言葉から作る（なければ「⏰ 明日は「予定名」です」） */
+  noticeTitle?: (word: string) => string;
+  /** 日付だけの予定の、日付の表示（なければ、日時の表示を使う） */
+  dateOnlyText?: string;
 };
 
 type MemberRow = { id: string; name: string; email: string; timezone: string | null };
 
-async function loadOccurrences(db: Db, now: number, activeIds: Set<string>, nameById: Map<string, string>): Promise<Occurrence[]> {
+/** 日付（"2026-12-20"）の、その人のタイムゾーンでの終わり（23:59:59）の瞬間 */
+export function endOfDateEpoch(date: string, tz: string): number | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  if (!m) return null;
+  return zonedEpoch(Number(m[1]), Number(m[2]), Number(m[3]) + 1, 0, 0, tz) - 1;
+}
+const WEEKDAY = ["日", "月", "火", "水", "木", "金", "土"];
+function dateOnlyLabel(startsAt: number, tz: string): string {
+  const p = tzParts(startsAt, tz);
+  return `${p.y}年${p.m}月${p.d}日(${WEEKDAY[new Date(Date.UTC(p.y, p.m - 1, p.d)).getUTCDay()]})`;
+}
+
+const REFERRAL_PATH = "/enishi/candidates";
+const VISITOR_PATH = "/visitor-candidates";
+
+/** リファーラル予定・ビジター招待候補の「日付だけの予定」を洗い出す（登録した本人だけが相手） */
+async function loadDatedPlans(db: Db, now: number, to: number, activeIds: Set<string>, nameById: Map<string, string>, tzOf: (memberId: string) => string): Promise<Occurrence[]> {
+  const out: Occurrence[] = [];
+
+  const plans = await db.select().from(schema.referralPlans)
+    .where(and(gte(schema.referralPlans.dueAt, now), lte(schema.referralPlans.dueAt, to))).all();
+  const livePlans = plans.filter((r) => activeIds.has(r.ownerMemberId) && activeIds.has(r.memberId)
+    && !(isReferralPlanStatus(r.status) && isReferralPlanStatusEnded(r.status)) && r.completedAt === null);
+  if (livePlans.length > 0) {
+    const contacts = await db.select({ id: schema.externalContacts.id, name: schema.externalContacts.name }).from(schema.externalContacts)
+      .where(inArray(schema.externalContacts.id, [...new Set(livePlans.map((r) => r.contactId))])).all();
+    const contactName = new Map(contacts.map((c) => [c.id, c.name]));
+    for (const r of livePlans) {
+      const contact = contactName.get(r.contactId);
+      if (!contact) continue;
+      const member = nameById.get(r.memberId) ?? "メンバー";
+      out.push({
+        kind: "referral_plan", refId: r.id, seriesId: null, startsAt: r.dueAt, endsAt: null,
+        title: `${contact}さんを${member}さんへ紹介`, kindLabel: "リファーラル紹介",
+        participants: new Set([r.ownerMemberId]), conferenceUrl: null, hostId: null, hostName: null, path: REFERRAL_PATH,
+        noticeTitle: (word) => `⏰ ${word}は、${contact}さんを${member}さんへ紹介する予定日です`,
+        dateOnlyText: dateOnlyLabel(r.dueAt, tzOf(r.ownerMemberId)),
+      });
+    }
+  }
+
+  const visitors = await db.select().from(schema.visitorCandidates).all();
+  const liveVisitors = visitors.filter((v) => v.registerDate && activeIds.has(v.ownerMemberId) && isVisitorPending(v.status));
+  if (liveVisitors.length > 0) {
+    const contacts = await db.select({ id: schema.externalContacts.id, name: schema.externalContacts.name }).from(schema.externalContacts)
+      .where(inArray(schema.externalContacts.id, [...new Set(liveVisitors.map((v) => v.contactId))])).all();
+    const contactName = new Map(contacts.map((c) => [c.id, c.name]));
+    for (const v of liveVisitors) {
+      const contact = contactName.get(v.contactId);
+      const startsAt = endOfDateEpoch(v.registerDate as string, tzOf(v.ownerMemberId));
+      if (!contact || startsAt === null || startsAt < now || startsAt > to) continue;
+      out.push({
+        kind: "visitor_candidate", refId: v.id, seriesId: null, startsAt, endsAt: null,
+        title: `${contact}さんのビジター登録`, kindLabel: "ビジター登録",
+        participants: new Set([v.ownerMemberId]), conferenceUrl: null, hostId: null, hostName: null, path: VISITOR_PATH,
+        noticeTitle: (word) => `⏰ ${word}は、${contact}さんのビジター登録予定日です`,
+        dateOnlyText: dateOnlyLabel(startsAt, tzOf(v.ownerMemberId)),
+      });
+    }
+  }
+  return out;
+}
+
+/** ビジター登録予定日のリマインドを届けるのは、まだ登録前の候補だけ（登録済み・参加・保留・取りやめは、追いかけなくてよい） */
+function isVisitorPending(status: string): boolean {
+  if (!isVisitorStatus(status)) return true;
+  const s: VisitorCandidateStatus = status;
+  return s !== "registered" && !isVisitorStatusEnded(s);
+}
+
+async function loadOccurrences(db: Db, now: number, activeIds: Set<string>, nameById: Map<string, string>, tzOf: (memberId: string) => string): Promise<Occurrence[]> {
   const to = now + HORIZON_DAYS * 86400;
   const out: Occurrence[] = [];
 
@@ -246,6 +327,9 @@ async function loadOccurrences(db: Db, now: number, activeIds: Set<string>, name
       conferenceUrl: b.conferenceUrl ?? null, hostId: null, hostName: null, path: "/meetings",
     });
   }
+
+  // ---- 日付だけの予定（リファーラル予定の紹介予定日・ビジター登録予定日） ----
+  out.push(...await loadDatedPlans(db, now, to, activeIds, nameById, tzOf));
   return out;
 }
 
@@ -265,7 +349,8 @@ export async function runEventReminders(db: Db, env: Env, now: number = Math.flo
   const activeIds = new Set(members.map((m) => m.id));
   const nameById = new Map(members.map((m) => [m.id, m.name]));
 
-  const occurrences = await loadOccurrences(db, now, activeIds, nameById);
+  const tzOf = (memberId: string): string => memberById.get(memberId)?.timezone ?? systemTz;
+  const occurrences = await loadOccurrences(db, now, activeIds, nameById, tzOf);
   if (occurrences.length === 0) return { occurrences: 0, sent: 0, skipped: 0 };
 
   const [defaultRows, overrideRows, noticeRows] = await Promise.all([
@@ -313,8 +398,8 @@ export async function runEventReminders(db: Db, env: Env, now: number = Math.flo
       if (!fresh) continue;
 
       const word = whenWord(occ.startsAt, now, tz);
-      const dateText = formatRange(occ.startsAt, occ.endsAt, tz);
-      const title = `⏰ ${word}は「${occ.title}」です`;
+      const dateText = occ.dateOnlyText ?? formatRange(occ.startsAt, occ.endsAt, tz);
+      const title = occ.noticeTitle ? occ.noticeTitle(word) : `⏰ ${word}は「${occ.title}」です`;
       const body = `${dateText}${occ.conferenceUrl ? `\n📹 ${occ.conferenceUrl}` : ""}`;
       await db.insert(schema.reminderNotices).values({
         id: newId(), memberId, kind: occ.kind, refId: occ.refId, startsAt: occ.startsAt, daysBefore: nearest.days, status: "sent",
@@ -363,7 +448,9 @@ export async function listHomeNotices(db: Db, memberId: string, now: number = Ma
   const meetingIds = shown.filter((r) => r.kind === "meeting").map((r) => r.refId);
   const sessionIds = shown.filter((r) => r.kind === "oneonone").map((r) => r.refId);
   const bookingIds = shown.filter((r) => r.kind === "booking").map((r) => r.refId);
-  const [meetingRows, sessionRows, bookingRows] = await Promise.all([
+  const planIds = shown.filter((r) => r.kind === "referral_plan").map((r) => r.refId);
+  const visitorIds = shown.filter((r) => r.kind === "visitor_candidate").map((r) => r.refId);
+  const [meetingRows, sessionRows, bookingRows, planRows, visitorRows, ownerRow, designRow] = await Promise.all([
     meetingIds.length > 0
       ? db.select({ id: schema.meetings.id, status: schema.meetings.status, startsAt: schema.meetingDateCandidates.startsAt })
           .from(schema.meetingDateCandidates)
@@ -373,7 +460,19 @@ export async function listHomeNotices(db: Db, memberId: string, now: number = Ma
       : Promise.resolve([]),
     sessionIds.length > 0 ? db.select().from(schema.oneOnOneSessions).where(inArray(schema.oneOnOneSessions.id, sessionIds)).all() : Promise.resolve([]),
     bookingIds.length > 0 ? db.select().from(schema.bookings).where(inArray(schema.bookings.id, bookingIds)).all() : Promise.resolve([]),
+    planIds.length > 0 ? db.select().from(schema.referralPlans).where(inArray(schema.referralPlans.id, planIds)).all() : Promise.resolve([]),
+    visitorIds.length > 0 ? db.select().from(schema.visitorCandidates).where(inArray(schema.visitorCandidates.id, visitorIds)).all() : Promise.resolve([]),
+    db.select({ timezone: schema.members.timezone }).from(schema.members).where(eq(schema.members.id, memberId)).get(),
+    db.select({ timezone: schema.cardDesigns.timezone }).from(schema.cardDesigns).get(),
   ]);
+  const ownerTz = ownerRow?.timezone ?? designRow?.timezone ?? "Asia/Tokyo";
+  // 日付が変わった・終了した（完了・辞退・保留、登録済みなど）ものは、出さない
+  const planStart = new Map(planRows
+    .filter((p) => p.ownerMemberId === memberId && p.completedAt === null && !(isReferralPlanStatus(p.status) && isReferralPlanStatusEnded(p.status)))
+    .map((p) => [p.id, p.dueAt]));
+  const visitorStart = new Map(visitorRows
+    .filter((v) => v.ownerMemberId === memberId && v.registerDate && isVisitorPending(v.status))
+    .map((v) => [v.id, endOfDateEpoch(v.registerDate as string, ownerTz)]));
   const meetingStarts = new Map<string, Set<number>>();
   for (const m of meetingRows) {
     if (m.status !== "confirmed") continue;
@@ -395,6 +494,8 @@ export async function listHomeNotices(db: Db, memberId: string, now: number = Ma
   const valid = shown.filter((r) =>
     r.kind === "meeting" ? meetingStarts.get(r.refId)?.has(r.startsAt)
     : r.kind === "oneonone" ? sessionStart.get(r.refId) === r.startsAt
+    : r.kind === "referral_plan" ? planStart.get(r.refId) === r.startsAt
+    : r.kind === "visitor_candidate" ? visitorStart.get(r.refId) === r.startsAt
     : bookingStart.get(r.refId) === r.startsAt);
   // 同じ予定に複数のリマインドが届いている（例：昨日の「明日は〜です」と、今朝の「今日は〜です」）ときは、いちばん新しい1件だけを出す。
   // 古いほうは、予定が日付のうえで近づいているのに「明日」などと出てしまい、重なって紛らわしいため

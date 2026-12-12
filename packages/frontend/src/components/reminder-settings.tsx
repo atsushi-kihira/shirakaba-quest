@@ -132,8 +132,8 @@ export function ReminderDefaultsRow() {
       <div className="flex-1 min-w-0">
       <div className="font-semibold text-sm" style={{ color: "var(--color-ink-800)" }}>リマインド通知</div>
       <p className="text-xs mt-0.5 mb-3 leading-relaxed" style={{ color: "var(--color-ink-500)" }}>
-        日時が決まっている1to1・ミーティング・定例会について、事前にお知らせします（あなたが参加するものだけです）。
-        ここで決めた内容が、すべての予定の初期設定になります。予定ごとに変えたいときは、各予定のページで設定できます。
+        日時が決まっている1to1・ミーティング・定例会（あなたが参加するもの）と、あなたが登録した「リファーラル予定の紹介予定日」「ビジター招待候補のビジター登録予定日」について、事前にお知らせします。
+        ここで決めた内容が、すべての予定の初期設定になります。1to1・ミーティング・定例会は、予定ごとに変えたいときは、各予定のページで設定できます（紹介予定日・ビジター登録予定日は、ここでの設定がそのまま使われます）。
       </p>
       {!current ? (
         <div className="flex justify-center py-4"><Loader2 size={18} className="animate-spin" style={{ color: "var(--color-ink-400)" }} /></div>
