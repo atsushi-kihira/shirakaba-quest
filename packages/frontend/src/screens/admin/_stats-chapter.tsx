@@ -16,6 +16,8 @@ const COLOR_NAME: Record<MtlrColor, string> = { green: "緑（70点以上）", y
 const COLORS: MtlrColor[] = ["green", "yellow", "red", "gray"];
 const COLOR_DOT: Record<MtlrColor, string> = { green: "🟢", yellow: "🟡", red: "🔴", gray: "⚪" };
 
+type RowHref = (row: MtlrReportData["rows"][number]) => string | null;
+
 /** 押した場所と、見たい「月・色（・項目）」。一覧は、押した場所のすぐ下に出す */
 type Drill = { source: "summary" | "trend" | "category"; ym: string; color: MtlrColor; category?: MtlrCategoryKey };
 
@@ -24,7 +26,7 @@ function sameDrill(a: Drill | null, b: Drill): boolean {
 }
 
 /** 色ごとの該当者を、月ごとのMTLRと同じ表で出す */
-function DrillList({ reports, drill, onClose }: { reports: MtlrReportData[]; drill: Drill; onClose: () => void }) {
+function DrillList({ reports, drill, onClose, rowHref, rowHrefTitle }: { reports: MtlrReportData[]; drill: Drill; onClose: () => void; rowHref?: RowHref; rowHrefTitle?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => { ref.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }); }, []);
 
@@ -48,7 +50,7 @@ function DrillList({ reports, drill, onClose }: { reports: MtlrReportData[]; dri
           <button type="button" onClick={onClose} className="shrink-0 text-xs px-2.5 py-1 rounded-lg" style={{ background: "var(--color-paper-200)", color: "var(--color-ink-600)" }}>閉じる</button>
         </div>
       ) : (
-        <MtlrTable key={`${drill.ym}-${drill.category ?? "total"}-${drill.color}`} report={{ ...report, rows }} caption={caption} onClose={onClose} />
+        <MtlrTable key={`${drill.ym}-${drill.category ?? "total"}-${drill.color}`} report={{ ...report, rows }} caption={caption} onClose={onClose} rowHref={rowHref} rowHrefTitle={rowHrefTitle} />
       )}
     </div>
   );
@@ -66,7 +68,15 @@ function CountButton({ color, count, active, onClick, children }: { color: MtlrC
   );
 }
 
-export function MtlrChapterAnalysis({ reports, ym }: { reports: MtlrReportData[]; ym: string }) {
+export function MtlrChapterAnalysis({ reports, ym, rowHref, rowHrefTitle, hideMovers = false }: {
+  reports: MtlrReportData[];
+  ym: string;
+  /** 一覧の名前の行き先（メンバー向けでは、自分だけにリンクする）。省略すると管理画面の各メンバーのページ */
+  rowHref?: RowHref;
+  rowHrefTitle?: string;
+  /** 「前回からスコアが上がった人・下がった人」（一人ひとりの動き）を出さない（メンバー向け） */
+  hideMovers?: boolean;
+}) {
   const summaries = useMemo(() => reports.map((r) => ({ report: r, s: summarizeChapter(r.rows.map((x) => x.raw)) })), [reports]);
   const index = summaries.findIndex((x) => x.report.ym === ym);
   const cur = summaries[index];
@@ -145,7 +155,7 @@ export function MtlrChapterAnalysis({ reports, ym }: { reports: MtlrReportData[]
           <li>🚦 緑の人は{s.colorCounts.green}人（{pct(s.colorCounts.green)}）、赤・グレーの人は{s.colorCounts.red + s.colorCounts.gray}人（{pct(s.colorCounts.red + s.colorCounts.gray)}）です。</li>
         </ul>
       </div>
-      {drill?.source === "summary" && <DrillList reports={reports} drill={drill} onClose={() => setDrill(null)} />}
+      {drill?.source === "summary" && <DrillList reports={reports} drill={drill} onClose={() => setDrill(null)} rowHref={rowHref} rowHrefTitle={rowHrefTitle} />}
 
       {/* 推移 */}
       <div className="grid gap-4 lg:grid-cols-2">
@@ -164,7 +174,7 @@ export function MtlrChapterAnalysis({ reports, ym }: { reports: MtlrReportData[]
             selected={drill?.source === "trend" && !drill.category ? { seriesIndex: COLORS.indexOf(drill.color), pointIndex: summaries.findIndex((x) => x.report.ym === drill.ym) } : null} />
         </ChartCard>
       </div>
-      {drill?.source === "trend" && <DrillList reports={reports} drill={drill} onClose={() => setDrill(null)} />}
+      {drill?.source === "trend" && <DrillList reports={reports} drill={drill} onClose={() => setDrill(null)} rowHref={rowHref} rowHrefTitle={rowHrefTitle} />}
 
       {/* 項目ごとの強みと弱み */}
       <div className="card-paper p-5">
@@ -197,7 +207,7 @@ export function MtlrChapterAnalysis({ reports, ym }: { reports: MtlrReportData[]
                   })}
                 </div>
                 {drill?.source === "category" && drill.category === c.key && (
-                  <div className="mt-3"><DrillList reports={reports} drill={drill} onClose={() => setDrill(null)} /></div>
+                  <div className="mt-3"><DrillList reports={reports} drill={drill} onClose={() => setDrill(null)} rowHref={rowHref} rowHrefTitle={rowHrefTitle} /></div>
                 )}
               </li>
             );
@@ -206,7 +216,7 @@ export function MtlrChapterAnalysis({ reports, ym }: { reports: MtlrReportData[]
       </div>
 
       {/* 前回からの動き */}
-      {movers && (
+      {movers && !hideMovers && (
         <div className="grid gap-4 lg:grid-cols-2">
           {([["📈 前回からスコアが上がった人", movers.up, "up"], ["📉 前回からスコアが下がった人", movers.down, "down"]] as const).map(([title, list, dir]) => {
             const shown = showAllMovers ? list : list.slice(0, 5);

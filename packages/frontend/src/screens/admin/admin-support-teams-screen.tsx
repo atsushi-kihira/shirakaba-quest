@@ -352,7 +352,7 @@ function PermissionsModal({ role, onClose, onSaved }: { role: Role; onClose: () 
       <p className="text-xs font-semibold mb-1" style={{ color: "var(--color-ink-700)" }}>特別な権限</p>
       <div className="mb-4">{SUPPORT_SPECIAL_PERMISSIONS.map((p) => row(p.key, p.label, p.description))}</div>
       <p className="text-xs font-semibold mb-1" style={{ color: "var(--color-ink-700)" }}>管理ダッシュボードの機能へのアクセス</p>
-      <p className="text-[11px] mb-1" style={{ color: "var(--color-ink-500)" }}>付けた機能は、その人の「マイページ」の下の「管理ダッシュボードへ」から開けます。</p>
+      <p className="text-[11px] mb-1" style={{ color: "var(--color-ink-500)" }}>付けた機能は、その人の「マイページ」の下の「管理メニュー」から開けます。</p>
       <div className="mb-3">{ADMIN_FEATURES.map((f) => row(adminFeaturePermission(f.key), f.label))}</div>
       {save.isError && <p className="text-xs mb-3" style={{ color: "var(--color-brand)" }}>{errMessage(save.error, "保存できませんでした")}</p>}
       <div className="flex gap-2">

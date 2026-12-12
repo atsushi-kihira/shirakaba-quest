@@ -9,7 +9,12 @@ import { ChartCard, TrendChart } from "./_stats-charts";
 import { TrainingNameButton } from "./_training-info";
 import { ymShort, type TrainingLookups, type TrainingReportData } from "./_training-shared";
 
-export function TrainingTrend({ reports, lookups }: { reports: TrainingReportData[]; lookups: TrainingLookups }) {
+export function TrainingTrend({ reports, lookups, selfOnly = false }: {
+  reports: TrainingReportData[];
+  lookups: TrainingLookups;
+  /** メンバー向け：「メンバーごとの推移」は、自分（personKey が "me" の行）だけを出す（ほかの人は選べない） */
+  selfOnly?: boolean;
+}) {
   const labels = reports.map((r) => ymShort(r.ym));
   const latest = reports[reports.length - 1];
   const prev = reports.length >= 2 ? reports[reports.length - 2] : null;
@@ -27,9 +32,9 @@ export function TrainingTrend({ reports, lookups }: { reports: TrainingReportDat
     return { all, journey, fresh };
   }), [reports]);
 
-  const personOptions = useMemo(() => latest.rows.map((r) => ({ key: r.personKey, name: r.displayName })), [latest]);
+  const personOptions = useMemo(() => latest.rows.filter((r) => !selfOnly || r.personKey === "me").map((r) => ({ key: r.personKey, name: r.displayName })), [latest, selfOnly]);
   const [personKey, setPersonKey] = useState<string>("");
-  const selected = personOptions.find((p) => p.key === personKey) ?? null;
+  const selected = (selfOnly ? personOptions[0] : personOptions.find((p) => p.key === personKey)) ?? null;
   const personHist = useMemo(() => !selected ? [] : reports.map((r) => {
     const row = r.rows.find((x) => x.personKey === selected.key);
     return row ? { all: countTaken(row.cells), journey: JOURNEY_KEYS.filter((k) => isTaken(row.cells[k])).length } : null;
@@ -111,12 +116,12 @@ export function TrainingTrend({ reports, lookups }: { reports: TrainingReportDat
       </div>
 
       <div className="card-paper p-5">
-        <h3 className="font-semibold text-sm mb-2" style={{ color: "var(--color-ink-800)" }}>🙋 メンバーごとの推移</h3>
-        <select value={personKey} onChange={(e) => setPersonKey(e.target.value)} aria-label="推移を見たいメンバー"
+        <h3 className="font-semibold text-sm mb-2" style={{ color: "var(--color-ink-800)" }}>{selfOnly ? "🙋 あなたの推移" : "🙋 メンバーごとの推移"}</h3>
+        {!selfOnly && <select value={personKey} onChange={(e) => setPersonKey(e.target.value)} aria-label="推移を見たいメンバー"
           className="rounded-xl px-3 py-2 text-sm mb-3" style={{ border: "1px solid var(--color-paper-300)", background: "var(--color-paper-50)", color: "var(--color-ink-900)" }}>
           <option value="">メンバーを選ぶ</option>
           {personOptions.map((p) => <option key={p.key} value={p.key}>{p.name}</option>)}
-        </select>
+        </select>}
         {selected && (
           <ChartCard title={`${selected.name}さんの受講済数`} hint="取り込んだレポートごとの、受講済みの講座の数（メンバーズフォーラムを除く）">
             <TrendChart labels={labels} kind="line" yMin={0} yMax={COUNTED_KEYS.length}
@@ -126,7 +131,13 @@ export function TrainingTrend({ reports, lookups }: { reports: TrainingReportDat
               ]} />
           </ChartCard>
         )}
-        {!selected && <p className="text-xs" style={{ color: "var(--color-ink-500)" }}>メンバーを選ぶと、その人の受講済数の推移が出ます。表の名前を押しても、同じ推移が見られます。</p>}
+        {!selected && (
+          <p className="text-xs" style={{ color: "var(--color-ink-500)" }}>
+            {selfOnly
+              ? "あなたの受講の記録が、まだ見つかっていません。レポートの名前とアプリに登録した名前が違っている可能性があります。運営にお知らせください。"
+              : "メンバーを選ぶと、その人の受講済数の推移が出ます。表の名前を押しても、同じ推移が見られます。"}
+          </p>
+        )}
       </div>
     </div>
   );

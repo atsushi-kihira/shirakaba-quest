@@ -195,7 +195,7 @@ export function MypageScreen() {
             <Link to="/admin"
               className="text-sm px-3 py-1.5 rounded-xl font-medium whitespace-nowrap"
               style={{ background: "var(--color-brand)", color: "white" }}>
-              ⚙️ 管理ダッシュボードへ
+              ⚙️ 管理メニュー
             </Link>
           )}
           {isAdmin && (

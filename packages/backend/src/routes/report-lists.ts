@@ -2,6 +2,8 @@
 // メンバー（一般）向け：メンバートラフィックライトレポート（MTLR）・トレーニングレポートの「一覧」
 // GET /api/report-lists/mtlr?ym=YYYY-MM      — その月のMTLRの一覧（全員ぶんの表）
 // GET /api/report-lists/training?ym=YYYY-MM  — その月のトレーニングレポートの一覧（全員ぶんの表）
+// GET /api/report-lists/mtlr/all             — 「チャプターの分析」用：全部の月の一覧（月ごとの人数の分布・平均などを計算するため）
+// GET /api/report-lists/training/all         — 「推移」用：全部の月の受講状況（名前は付けない。自分の行だけ名前を付ける）
 //
 // 【見せるもの】メンバーなら誰でも、「その月の一覧」（名前と、表に載っている数字）を見られる。
 // 【見せないもの】
@@ -43,6 +45,56 @@ function parseCells(json: string): TrainingCells {
   return cells;
 }
 
+/** 月をまたいで「同じ人」と推測できないように、ほかの人の行は並び順を混ぜ、識別の番号も月ごとに別にする（本人の行だけ "me"） */
+function anonymizeOthers<T extends { personKey: string }>(ym: string, rows: T[]): T[] {
+  const mine = rows.filter((r) => r.personKey === "me");
+  const others = rows.filter((r) => r.personKey !== "me");
+  for (let i = others.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [others[i], others[j]] = [others[j], others[i]];
+  }
+  return [...mine, ...others.map((r, i) => ({ ...r, personKey: `x-${ym}-${i + 1}` }))];
+}
+
+type MtlrRowDb = typeof schema.mtlrRows.$inferSelect;
+
+function mtlrRaw(r: MtlrRowDb) {
+  return {
+    attended: r.attended, absent: r.absent, late: r.late, medical: r.medical, substitute: r.substitute,
+    refInGiven: r.refInGiven, refOutGiven: r.refOutGiven, refOutRate: r.refOutRate,
+    refInReceived: r.refInReceived, refOutReceived: r.refOutReceived,
+    visitors: r.visitors, oneToOne: r.oneToOne, tyfcb: r.tyfcb, ceu: r.ceu,
+    recommend: r.recommend, sponsor: r.sponsor, score: r.score,
+  };
+}
+
+// ---- GET /mtlr/all ----
+// 「チャプターの分析」用。月をまたいで同じ人だと分かる情報（personKey・元の名前・メンバーID）は付けない
+// （行の識別は、月ごとの意味のない番号。本人の行だけ "me"）。
+reportListRoutes.get("/mtlr/all", async (c) => {
+  const db = createDb(c.env.DB);
+  const me = await findMe(db, c.get("userId"), c.get("userType"));
+  if (!me) return c.json(FORBIDDEN, 403);
+
+  await autoLinkUnmatchedRows(db).catch(() => 0);
+  const [reports, rows] = await Promise.all([
+    db.select().from(schema.mtlrReports).all(),
+    db.select().from(schema.mtlrRows).all(),
+  ]);
+  const byReport = new Map<string, MtlrRowDb[]>();
+  for (const r of rows) byReport.set(r.reportId, [...(byReport.get(r.reportId) ?? []), r]);
+  return c.json({
+    data: {
+      reports: reports.sort((a, b) => a.ym.localeCompare(b.ym)).map((rep) => ({
+        ym: rep.ym, periodFrom: rep.periodFrom, periodTo: rep.periodTo, createdOn: rep.createdOn, standard: rep.standard,
+        rows: anonymizeOthers(rep.ym, (byReport.get(rep.id) ?? []).map((r) => ({
+          personKey: r.memberId === me.id ? "me" : "other", displayName: r.displayName, isMe: r.memberId === me.id, raw: mtlrRaw(r),
+        }))),
+      })),
+    },
+  });
+});
+
 // ---- GET /mtlr ----
 reportListRoutes.get("/mtlr", async (c) => {
   const db = createDb(c.env.DB);
@@ -66,15 +118,40 @@ reportListRoutes.get("/mtlr", async (c) => {
           personKey: r.memberId === me.id ? "me" : `p${i + 1}`,
           displayName: r.displayName,
           isMe: r.memberId === me.id,
-          raw: {
-            attended: r.attended, absent: r.absent, late: r.late, medical: r.medical, substitute: r.substitute,
-            refInGiven: r.refInGiven, refOutGiven: r.refOutGiven, refOutRate: r.refOutRate,
-            refInReceived: r.refInReceived, refOutReceived: r.refOutReceived,
-            visitors: r.visitors, oneToOne: r.oneToOne, tyfcb: r.tyfcb, ceu: r.ceu,
-            recommend: r.recommend, sponsor: r.sponsor, score: r.score,
-          },
+          raw: mtlrRaw(r),
         })),
       },
+    },
+  });
+});
+
+// ---- GET /training/all ----
+// 「推移」用。ほかの人の名前・メンバーIDは付けない（受講率・件数の集計に使う、受講の記録だけ）。本人の行だけ名前を付け、"me" で識別する。
+reportListRoutes.get("/training/all", async (c) => {
+  const db = createDb(c.env.DB);
+  const me = await findMe(db, c.get("userId"), c.get("userType"));
+  if (!me) return c.json(FORBIDDEN, 403);
+
+  await autoLinkTrainingRows(db).catch(() => 0);
+  const [reports, rows, settings] = await Promise.all([
+    db.select().from(schema.trainingReports).all(),
+    db.select().from(schema.trainingRows).all(),
+    db.select().from(schema.trainingSettings).all(),
+  ]);
+  const byReport = new Map<string, (typeof rows)>();
+  for (const r of rows) byReport.set(r.reportId, [...(byReport.get(r.reportId) ?? []), r]);
+  const urls: Record<string, string> = {};
+  for (const s of settings) if (s.url) urls[s.trainingKey] = s.url;
+  return c.json({
+    data: {
+      urls,
+      reports: reports.sort((a, b) => a.ym.localeCompare(b.ym)).map((rep) => ({
+        ym: rep.ym, periodFrom: rep.periodFrom, periodTo: rep.periodTo,
+        rows: anonymizeOthers(rep.ym, (byReport.get(rep.id) ?? []).map((r) => {
+          const isMe = r.memberId === me.id;
+          return { personKey: isMe ? "me" : "other", displayName: isMe ? r.displayName : "", isMe, cells: parseCells(r.cells) };
+        })),
+      })),
     },
   });
 });

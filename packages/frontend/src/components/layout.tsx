@@ -4,7 +4,7 @@
 // =============================================================
 import { useEffect } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
-import { Home, Users, ScrollText, Trophy, User, Calendar, Handshake, Sparkles, Lock, BookOpen, Bell, Settings } from "lucide-react";
+import { Home, Users, ScrollText, Trophy, User, Calendar, Handshake, Sparkles, Lock, BookOpen, Bell, Settings, TrafficCone, GraduationCap } from "lucide-react";
 import { useSettings } from "@/hooks/use-settings";
 import { InfoTooltip } from "@/components/info-tooltip";
 import { useOneOnOneSessions, filterActionableOneOnOne, filterInFlightOneOnOneForBadge } from "@/hooks/use-oneonone-status";
@@ -19,7 +19,7 @@ import { LiveToast } from "@/components/live-toast";
 import { api } from "@/lib/api";
 
 // 承認待ち（ゲスト）状態のメンバーには使わせない画面（ナビ自体を非活性表示にする）
-const GUEST_RESTRICTED_PATHS = new Set(["/members", "/collab", "/enishi", "/quests", "/ranking"]);
+const GUEST_RESTRICTED_PATHS = new Set(["/members", "/collab", "/enishi", "/quests", "/ranking", "/reports/stats", "/reports/training"]);
 
 /** アプリ設定からタイトルを取得して <title> に反映するフック（公開エンドポイント使用） */
 function useAppTitle() {
@@ -87,7 +87,7 @@ export function AppLayout() {
   const collabAlerts = useCollabAlerts();
   const settings = useSettings();
   const approved = isApprovedMember(useAuthStore((s) => s.user));
-  // サポートチームの権限で管理ダッシュボードに入れる人には、マイページの下に「管理ダッシュボードへ」を出す
+  // サポートチームの権限で管理ダッシュボードに入れる人には、マイページの下に「管理メニュー」を出す
   const canOpenAdmin = useAuthStore((s) => s.user?.adminAccess?.available) === true;
   const { unreadCount: broadcastUnreadCount } = useBroadcastNotifications();
   // 「通知」メニューのバッジ = 運営からの未読のお知らせ + 各メニューのバッジの元になっている「対応が必要なこと」すべて
@@ -118,13 +118,17 @@ export function AppLayout() {
       description: `${settings.termUsp}を組み合わせて${settings.termQuest}に挑戦し、ポイントを獲得できます` },
     { to: "/meetings", icon: Calendar,   label: "ミーティング",   mobileVisible: true,
       description: "1to1や複数人でのミーティングの申し込み・日程調整・記録を管理します" },
+    { to: "/reports/stats", icon: TrafficCone, label: "メンバートラフィック", mobileVisible: false,
+      description: "チャプター全員の、メンバートラフィックライトレポートの月ごとの一覧を見られます（詳細が見られるのは自分の分だけ）" },
+    { to: "/reports/training", icon: GraduationCap, label: "トレーニング", mobileVisible: false,
+      description: "チャプター全員の、トレーニングレポートの月ごとの一覧を見られます（詳細が見られるのは自分の分だけ）" },
     { to: "/ranking",  icon: Trophy,     label: "順位",           mobileVisible: false,
       description: "チャプター内でのポイントランキングを確認できます" },
     { to: "/notifications", icon: Bell,   label: "通知",           mobileVisible: true,
       description: "運営からのお知らせや、これまでの通知を確認できます" },
     { to: "/me",       icon: User,       label: "マイページ",     mobileVisible: true,
       description: "プロフィール編集・QRコード表示・各種設定はこちらから" },
-    ...(canOpenAdmin ? [{ to: "/admin", icon: Settings, label: "管理ダッシュボードへ", mobileVisible: false,
+    ...(canOpenAdmin ? [{ to: "/admin", icon: Settings, label: "管理メニュー", mobileVisible: false,
       description: "サポートチームの権限で使える、管理ダッシュボードの機能を開きます" }] : []),
   ] as const;
 

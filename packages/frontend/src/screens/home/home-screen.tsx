@@ -4,7 +4,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
-import { Loader2, Users, ScrollText, Trophy, QrCode, ChevronRight, ChevronDown, Calendar, X, Handshake, Sparkles, MessageSquarePlus, Lock, LinkIcon, Clock } from "lucide-react";
+import { Loader2, Users, ScrollText, Trophy, QrCode, ChevronRight, ChevronDown, Calendar, X, Handshake, Sparkles, MessageSquarePlus, Lock, LinkIcon, Clock, TrafficCone, GraduationCap } from "lucide-react";
 import { api } from "@/lib/api";
 import { useBroadcastNotifications, type BroadcastNotification } from "@/hooks/use-broadcast-notifications";
 import { useReminderNotices } from "@/hooks/use-reminder-notices";
@@ -1449,6 +1449,10 @@ export function HomeScreen() {
             description="所属ギルド（チーム）の最近の動きを確認できます" disabled={!approved} />
           <QuickLink to="/ranking"  icon={<Trophy size={18} />}     label="ランキングをチェック"      sub=""       color="var(--color-accent)"
             description="チャプター内でのあなたの順位を確認できます" disabled={!approved} />
+          <QuickLink to="/reports/stats" icon={<TrafficCone size={18} />} label="メンバートラフィックライトレポートを見よう" sub="" color="var(--color-success)"
+            description="チャプター全員の月ごとの一覧と、自分の推移・アドバイスを確認できます" disabled={!approved} />
+          <QuickLink to="/reports/training" icon={<GraduationCap size={18} />} label="トレーニングレポートを見よう" sub="" color="var(--color-accent)"
+            description="チャプター全員の月ごとの受講状況と、自分のおすすめの講座を確認できます" disabled={!approved} />
           <QuickLink to="/meetings" icon={<Calendar size={18} />}   label="ミーティングの日程調整"    sub=""       color="#6B7DB3"
             description="1to1やミーティングの申し込み・日程調整はこちらから" />
           <QuickLink to="/me"       icon={<QrCode size={18} />}     label="自分のQRを表示してカードを渡す" sub="🃏"  color="var(--color-ink-500)"
