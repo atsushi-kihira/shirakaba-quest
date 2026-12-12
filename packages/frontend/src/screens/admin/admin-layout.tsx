@@ -36,14 +36,17 @@ export function AdminLayout() {
   const adminRole = useAuthStore((s) => s.user?.adminRole);
   const user = useAuthStore((s) => s.user);
   // サポートチームの権限で入ったメンバー（管理者アカウントではない）。使える機能だけをメニューに出す
-  const isSupportMember = user?.userType === "member";
+  const isMemberLogin = user?.userType === "member";
+  // 管理者アカウントでもある人（メンバーとしてログインしても、管理者の権限が優先され、すべての機能を使える）
+  const isFullAdminMember = isMemberLogin && user?.adminAccess?.full === true;
+  const isSupportMember = isMemberLogin && !isFullAdminMember;
   const supportFeatures = user?.adminAccess?.features ?? [];
   const clearAuth = useAuthStore((s) => s.clearAuth);
   const navigate = useNavigate();
   const [loggingOut, setLoggingOut] = useState(false);
   // 「メンバートラフィックライトレポート」タイプの管理者は、メンバートラフィックライトレポートだけを使える（種類が分かるまでは、何も出さずに待つ）
   const isStatsAdmin = adminRole === "stats";
-  const badgeCounts = useAdminBadgeCounts(adminRole != null && !isStatsAdmin && !isSupportMember);
+  const badgeCounts = useAdminBadgeCounts((adminRole != null || isFullAdminMember) && !isStatsAdmin && !isSupportMember);
   const { pathname } = useLocation();
 
   const FULL_NAV = [
@@ -90,7 +93,7 @@ export function AdminLayout() {
     };
   }, [appTitle]);
 
-  if (adminRole == null && !isSupportMember) {
+  if (adminRole == null && !isMemberLogin) {
     return <div className="flex h-dvh items-center justify-center"><Loader2 size={24} className="animate-spin" style={{ color: "var(--color-ink-400)" }} /></div>;
   }
   // サポートチームの権限で入った人は、使える機能以外の画面を開こうとしたら、最初に使える画面へ移す

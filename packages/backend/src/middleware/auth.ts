@@ -6,7 +6,7 @@ import { eq } from "drizzle-orm";
 import { createDb, schema } from "../db/index.ts";
 import { isAllowedForStatsAdmin } from "../services/admin-roles.ts";
 import { verifySession } from "../services/auth.ts";
-import { getMemberAccess, isAllowedForMember } from "../services/support-teams.ts";
+import { findLinkedFullAdmin, getMemberAccess, isAllowedForMember } from "../services/support-teams.ts";
 import { resolveEffectiveMemberId } from "../services/resolve-member.ts";
 import type { Env, Variables } from "../types.ts";
 
@@ -68,6 +68,15 @@ export const adminMiddleware = createMiddleware<{
   // サポートチームの権限を持つメンバーは、許された機能のAPIだけ使える
   if (userType === "member") {
     const db = createDb(c.env.DB);
+    // 管理者でもある人（同じメールアドレスの管理者がいる人）は、サポートチームの設定にかかわらず、管理者として扱う（管理者の権限が優先される）
+    const linkedAdmin = await findLinkedFullAdmin(db, c.get("userId"));
+    if (linkedAdmin) {
+      c.set("userId", linkedAdmin.id);
+      c.set("userType", "admin");
+      c.set("adminRole", linkedAdmin.role);
+      await next();
+      return;
+    }
     const access = await getMemberAccess(db, c.get("userId"));
     if (!isAllowedForMember(access, c.req.method, c.req.path)) {
       return c.json({ error: { code: "forbidden", message: "この操作を行う権限がありません" } }, 403);

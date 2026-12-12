@@ -8,6 +8,7 @@ import { authRoutes } from "./routes/auth.ts";
 import { memberRoutes } from "./routes/members.ts";
 import { rankingRoutes } from "./routes/ranking.ts";
 import { meReportsRoutes } from "./routes/me-reports.ts";
+import { reportListRoutes } from "./routes/report-lists.ts";
 import { oneOnOneRoutes } from "./routes/oneonone.ts";
 import { oneOnOnePublicRoutes } from "./routes/oneonone-public.ts";
 import { shareRoutes } from "./routes/shares.ts";
@@ -93,6 +94,7 @@ app.route("/api/access", accessRoutes);
 app.route("/api/members", memberRoutes);
 app.route("/api/ranking", rankingRoutes);
 app.route("/api/me/reports", meReportsRoutes); // 本人のメンバートラフィックライトレポート・トレーニングレポート（本人の行だけを返す）
+app.route("/api/report-lists", reportListRoutes); // メンバー向けの、メンバートラフィックライトレポート・トレーニングレポートの一覧（1か月ぶんの表だけ。各人の詳細は本人の分だけ）
 app.route("/api/shared", sharedPublicRoutes); // 認証なし（URLを知っている人に共有したものの閲覧用。読み取り専用）
 app.route("/api/shares", shareRoutes);
 app.route("/api/otsunagi/public", otsunagiPublicRoutes); // 認証なし（お繋ぎの受付ページ用。認証ありの /api/otsunagi より先に登録する）

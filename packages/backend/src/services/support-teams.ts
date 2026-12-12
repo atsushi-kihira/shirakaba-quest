@@ -1,11 +1,13 @@
 // =============================================================
 // サポートチーム：メンバーが持つ権限の取得と、管理ダッシュボードへのアクセス判定
 // =============================================================
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import type { Db } from "../db/index.ts";
 import { schema } from "../db/index.ts";
 import {
   ADMIN_API_FEATURE,
+  ADMIN_FEATURES,
+  ALL_SUPPORT_PERMISSION_KEYS,
   featuresFromPermissions,
   type AdminFeatureKey,
 } from "@shared/support-teams";
@@ -13,9 +15,24 @@ import {
 export type MemberAccess = {
   permissions: Set<string>;
   features: AdminFeatureKey[];
+  /** 管理者アカウント（管理ダッシュボードで設定された管理者）でもある人。サポートチームの設定にかかわらず、すべての機能・権限を持つ */
+  full: boolean;
 };
 
-const EMPTY: MemberAccess = { permissions: new Set(), features: [] };
+const EMPTY: MemberAccess = { permissions: new Set(), features: [], full: false };
+
+/**
+ * このメンバーと同じメールアドレスの、ふつうの管理者（super_admin / admin）を探す。
+ * 管理ダッシュボードで設定された管理者の権限は、サポートチームの権限より強い（優先される）。
+ * 「メンバートラフィックライトレポート」タイプの管理者は、限られた機能だけなので、ここでは対象にしない。
+ */
+export async function findLinkedFullAdmin(db: Db, memberId: string): Promise<{ id: string; role: string } | null> {
+  const member = await db.select({ email: schema.members.email }).from(schema.members).where(eq(schema.members.id, memberId)).get();
+  if (!member) return null;
+  const admin = await db.select({ id: schema.admins.id, role: schema.admins.role }).from(schema.admins)
+    .where(and(eq(schema.admins.email, member.email), inArray(schema.admins.role, ["super_admin", "admin"]))).get();
+  return admin ?? null;
+}
 
 /**
  * メンバーが、サポートチームの役割から受け取っている権限をまとめる。
@@ -26,6 +43,11 @@ export async function getMemberAccess(db: Db, memberId: string): Promise<MemberA
   const member = await db.select({ status: schema.members.status }).from(schema.members)
     .where(eq(schema.members.id, memberId)).get();
   if (!member || (member.status !== "active" && member.status !== "on_leave")) return EMPTY;
+
+  // 管理者でもある人は、サポートチームの設定より、管理者の権限が優先される（すべての機能・権限を持つ）
+  if (await findLinkedFullAdmin(db, memberId)) {
+    return { permissions: new Set(ALL_SUPPORT_PERMISSION_KEYS), features: ADMIN_FEATURES.map((f) => f.key), full: true };
+  }
 
   const mine = await db.select({ roleId: schema.supportRoleMembers.roleId, isLeader: schema.supportRoleMembers.isLeader })
     .from(schema.supportRoleMembers).where(eq(schema.supportRoleMembers.memberId, memberId)).all();
@@ -39,7 +61,7 @@ export async function getMemberAccess(db: Db, memberId: string): Promise<MemberA
   for (const p of perms) {
     if (p.leaderOnly === 0 || leaderOf.has(p.roleId)) permissions.add(p.permission);
   }
-  return { permissions, features: featuresFromPermissions(permissions) };
+  return { permissions, features: featuresFromPermissions(permissions), full: false };
 }
 
 /** 管理ダッシュボードへ入れるか（機能のアクセス権・サポートチーム管理・レポート閲覧のどれかがあれば入れる） */
@@ -62,6 +84,7 @@ export function visibleFeatures(a: MemberAccess): AdminFeatureKey[] {
  *  - 2つのレポートは、「全員のレポートを見る」権限があれば、見る（GET）だけ使える
  */
 export function isAllowedForMember(access: MemberAccess, method: string, path: string): boolean {
+  if (access.full) return true;
   const seg = path.replace(/^\/api\/admin\/?/, "").split("/")[0] ?? "";
   if (seg === "me-access") return method === "GET" && hasAnyAdminAccess(access);
   const feature = ADMIN_API_FEATURE[seg];

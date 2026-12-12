@@ -3,6 +3,7 @@
 // 入会1年以上の人の「未受講」は、「一度も受けていない」のか「期限切れ」なのか区別できないので、見た目を分けて説明する
 // =============================================================
 import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { CheckCircle2, AlertTriangle } from "lucide-react";
 import {
   COUNTED_KEYS, JOURNEY_KEYS, TRAINING_DEFS, TRAINING_GROUP_LABEL, countTaken, footerMatches, perTrainingRate, summarizeRate,
@@ -10,7 +11,7 @@ import {
 } from "@shared/training";
 import { fmtJpDate } from "./_stats-shared";
 import { TrainingNameButton } from "./_training-info";
-import { evaluateRow, shortDate, type TrainingLookups, type TrainingReportData } from "./_training-shared";
+import { evaluateRow, shortDate, type RowEvaluation, type TrainingLookups, type TrainingReportData } from "./_training-shared";
 
 const GROUPS: TrainingGroup[] = ["journey", "leader", "reference"];
 
@@ -91,13 +92,21 @@ type TrainingTableProps = {
   onSelect?: (personKey: string) => void;
   /** 1人だけの表示（並び替え・人数・全員の合計の行を出さない） */
   single?: boolean;
+  /** 指定すると、各行の「状態」を、これで決める（メンバー向けの一覧で、サーバーが計算した状態を使うとき） */
+  evaluate?: (row: TrainingReportData["rows"][number]) => RowEvaluation;
+  /** 名前を押したときの行き先。null の行は、押せない名前にする（指定すると onSelect より優先） */
+  rowHref?: (row: TrainingReportData["rows"][number]) => string | null;
+  /** 名前のリンクの説明（title） */
+  rowHrefTitle?: string;
+  /** 「運営・リーダー志向」「入会日不明」の表示を出さない（メンバー向け。他の人の入会日や志向は見せない） */
+  hidePersonNotes?: boolean;
 };
 
-export function TrainingTable({ reports, reportIndex, lookups, selectedPersonKey, onSelect, single = false }: TrainingTableProps) {
+export function TrainingTable({ reports, reportIndex, lookups, selectedPersonKey, onSelect, single = false, evaluate, rowHref, rowHrefTitle, hidePersonNotes = false }: TrainingTableProps) {
   const report = reports[reportIndex];
   const [sort, setSort] = useState<SortMode>("report");
 
-  const evaluated = useMemo(() => report.rows.map((row, i) => ({ row, i, ev: evaluateRow(row, reports, reportIndex, lookups) })), [report, reports, reportIndex, lookups]);
+  const evaluated = useMemo(() => report.rows.map((row, i) => ({ row, i, ev: evaluate ? evaluate(row) : evaluateRow(row, reports, reportIndex, lookups) })), [report, reports, reportIndex, lookups, evaluate]);
   const rows = useMemo(() => {
     if (sort === "report") return evaluated;
     const sign = sort === "fewest" ? 1 : -1;
@@ -164,7 +173,16 @@ export function TrainingTable({ reports, reportIndex, lookups, selectedPersonKey
               return (
                 <tr key={row.personKey} style={{ background: isSel ? "var(--color-paper-200)" : undefined, borderBottom: "1px solid var(--color-paper-300)" }}>
                   <td className="sticky left-0 z-10 px-3 py-1.5 whitespace-nowrap" style={{ background: bg }}>
-                    {onSelect ? (
+                    {rowHref ? (
+                      (() => {
+                        const href = rowHref(row);
+                        return href ? (
+                          <Link to={href} title={rowHrefTitle} className="font-medium underline-offset-2 hover:underline" style={{ color: "var(--color-ink-900)" }}>{row.displayName}</Link>
+                        ) : (
+                          <span className="font-medium" style={{ color: "var(--color-ink-900)" }}>{row.displayName}</span>
+                        );
+                      })()
+                    ) : onSelect ? (
                       <button type="button" onClick={() => onSelect(row.personKey)} title="このメンバーの受講状況とおすすめを見る"
                         className="font-medium underline-offset-2 hover:underline text-left" style={{ color: "var(--color-ink-900)" }}>
                         {row.displayName}
@@ -172,8 +190,8 @@ export function TrainingTable({ reports, reportIndex, lookups, selectedPersonKey
                     ) : (
                       <span className="font-medium" style={{ color: "var(--color-ink-900)" }}>{row.displayName}</span>
                     )}
-                    {leader && <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded-full" style={{ background: "var(--color-paper-300)", color: "var(--color-ink-700)" }}>運営・リーダー志向</span>}
-                    {ev.months === null && <span className="ml-1.5 text-[10px]" style={{ color: "var(--color-ink-400)" }} title="入会日が分からないため、入会からの期間を使った判断ができません">入会日不明</span>}
+                    {!hidePersonNotes && leader && <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded-full" style={{ background: "var(--color-paper-300)", color: "var(--color-ink-700)" }}>運営・リーダー志向</span>}
+                    {!hidePersonNotes && ev.months === null && <span className="ml-1.5 text-[10px]" style={{ color: "var(--color-ink-400)" }} title="入会日が分からないため、入会からの期間を使った判断ができません">入会日不明</span>}
                   </td>
                   <td className="px-2 py-1.5 text-center tabular-nums font-semibold" style={{ color: "var(--color-ink-900)" }}>{countTaken(row.cells)}</td>
                   {TRAINING_DEFS.map((d) => {

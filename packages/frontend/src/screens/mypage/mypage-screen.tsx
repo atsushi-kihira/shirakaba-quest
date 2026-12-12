@@ -500,6 +500,24 @@ export function MypageScreen() {
                 </div>
                 <ChevronRight size={18} style={{ color: "var(--color-ink-400)" }} />
               </Link>
+              <Link to="/reports/stats"
+                className="card-paper rounded-3xl p-4 flex items-center gap-3 active:opacity-80 hover:opacity-90 transition block">
+                <span className="text-2xl">🚦</span>
+                <div className="flex-1">
+                  <div className="font-semibold text-sm" style={{ color: "var(--color-ink-800)" }}>メンバートラフィックライトレポート（全員の一覧）</div>
+                  <div className="text-xs mt-0.5" style={{ color: "var(--color-ink-500)" }}>チャプター全員の月ごとの表（詳細が見られるのは自分の分だけ）</div>
+                </div>
+                <ChevronRight size={18} style={{ color: "var(--color-ink-400)" }} />
+              </Link>
+              <Link to="/reports/training"
+                className="card-paper rounded-3xl p-4 flex items-center gap-3 active:opacity-80 hover:opacity-90 transition block">
+                <span className="text-2xl">📋</span>
+                <div className="flex-1">
+                  <div className="font-semibold text-sm" style={{ color: "var(--color-ink-800)" }}>トレーニングレポート（全員の一覧）</div>
+                  <div className="text-xs mt-0.5" style={{ color: "var(--color-ink-500)" }}>チャプター全員の月ごとの受講状況（詳細が見られるのは自分の分だけ）</div>
+                </div>
+                <ChevronRight size={18} style={{ color: "var(--color-ink-400)" }} />
+              </Link>
             </div>
           )}
 

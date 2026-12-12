@@ -220,7 +220,7 @@ authRoutes.get("/me", authMiddleware, async (c) => {
 
     // サポートチームの役割から受け取った権限（管理ダッシュボードへのアクセス・特別な権限）
     const access = await getMemberAccess(db, member.id);
-    const adminAccess = { available: hasAnyAdminAccess(access), features: visibleFeatures(access), permissions: [...access.permissions] };
+    const adminAccess = { available: hasAnyAdminAccess(access), full: access.full, features: visibleFeatures(access), permissions: [...access.permissions] };
 
     // 訪問回数の集計用に記録する（管理画面の「利用状況」）。失敗してもログイン情報の取得には影響させない
     c.executionCtx.waitUntil(recordAccess(db, member.id));

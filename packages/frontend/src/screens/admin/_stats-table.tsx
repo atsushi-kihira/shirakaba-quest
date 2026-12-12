@@ -21,10 +21,14 @@ type MtlrTableProps = {
   caption?: ReactNode;
   /** 指定すると、「閉じる」ボタンを出す */
   onClose?: () => void;
+  /** 名前を押したときの行き先。null を返した行は、押せない名前にする（省略すると、管理画面のメンバーのページ） */
+  rowHref?: (row: MtlrReportData["rows"][number]) => string | null;
+  /** 名前のリンクの説明（title） */
+  rowHrefTitle?: string;
 };
 
 /** MTLRの表。列のタイトルを押すと、昇順・降順に並び替えられる（初期の並び順＝レポートの並び順に戻すボタンつき） */
-export function MtlrTable({ report, highlightPersonKey, caption, onClose }: MtlrTableProps) {
+export function MtlrTable({ report, highlightPersonKey, caption, onClose, rowHref, rowHrefTitle }: MtlrTableProps) {
   const [sort, setSort] = useState<SortState>(null);
 
   const rows = useMemo(() => {
@@ -108,10 +112,17 @@ export function MtlrTable({ report, highlightPersonKey, caption, onClose }: Mtlr
               return (
                 <tr key={row.personKey} style={{ background: isMe ? "var(--color-paper-200)" : undefined, borderBottom: "1px solid var(--color-paper-300)" }}>
                   <td className="sticky left-0 z-10 px-3 py-1.5 whitespace-nowrap" style={{ background: isMe ? "var(--color-paper-200)" : "var(--color-paper-50)" }}>
-                    <Link to={`/admin/stats/members/${encodeURIComponent(row.personKey)}`}
-                      className="font-medium underline-offset-2 hover:underline" style={{ color: "var(--color-ink-900)" }} title="このメンバーの推移とアドバイスを見る">
-                      {row.displayName}
-                    </Link>
+                    {(() => {
+                      const href = rowHref ? rowHref(row) : `/admin/stats/members/${encodeURIComponent(row.personKey)}`;
+                      return href ? (
+                        <Link to={href} className="font-medium underline-offset-2 hover:underline" style={{ color: "var(--color-ink-900)" }}
+                          title={rowHrefTitle ?? "このメンバーの推移とアドバイスを見る"}>
+                          {row.displayName}
+                        </Link>
+                      ) : (
+                        <span className="font-medium" style={{ color: "var(--color-ink-900)" }}>{row.displayName}</span>
+                      );
+                    })()}
                   </td>
                   {MTLR_COLUMNS.map((c) => {
                     const color = cellColor(c, row.raw);

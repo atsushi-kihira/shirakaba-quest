@@ -23,7 +23,7 @@ type MeResponse = {
     businessCommunityJoinedDate?: string | null;
     prefecture?: string | null;
     prefectureStatus?: string | null;
-    adminAccess?: { available: boolean; features: string[]; permissions: string[] };
+    adminAccess?: { available: boolean; full?: boolean; features: string[]; permissions: string[] };
   };
 };
 

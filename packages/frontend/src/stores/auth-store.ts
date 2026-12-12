@@ -28,7 +28,7 @@ type AuthUser = {
   /** メンバーの承認状態（"pending" | "active" | "on_leave" | "deleted"）。管理者には設定されない。 */
   status?: string | null;
   /** サポートチームの役割から受け取った権限（メンバーのみ）。available=管理ダッシュボードへ入れる / features=使える機能 / permissions=特別な権限を含むすべての権限 */
-  adminAccess?: { available: boolean; features: string[]; permissions: string[] } | null;
+  adminAccess?: { available: boolean; full?: boolean; features: string[]; permissions: string[] } | null;
 };
 
 /**
