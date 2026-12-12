@@ -141,6 +141,7 @@ export async function hardDeleteMember(db: Db, env: AutoConferenceEnv, memberId:
   // ---- 認証・ロール ----
   await db.delete(m.authSessions).where(eq(m.authSessions.userId, memberId));
   await db.delete(m.memberRoles).where(eq(m.memberRoles.memberId, memberId));
+  await db.delete(m.supportRoleMembers).where(eq(m.supportRoleMembers.memberId, memberId));
 
   // ---- クエスト・ポイント ----
   await db.delete(m.questAttempts).where(eq(m.questAttempts.memberId, memberId));

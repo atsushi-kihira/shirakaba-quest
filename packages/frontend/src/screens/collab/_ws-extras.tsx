@@ -6,6 +6,7 @@ import { Link } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
 import { Loader2, Lock, Plus } from "lucide-react";
 import { api } from "@/lib/api";
+import { useAuthStore } from "@/stores/auth-store";
 import { DialogCloseButton } from "@/components/dialog-close-button";
 import { fmtDateISO } from "@/lib/date";
 import { useSettings } from "@/hooks/use-settings";
@@ -100,8 +101,12 @@ export function PromoteDraftModal({ ctx, onClose, onDone }: { ctx: WsCtx; onClos
   const contactCount = d.prospects.filter((p) => p.kind === "contact").length;
   const [core, setCore] = useState<Set<string>>(new Set(members.filter((m) => m.locked).map((m) => m.memberId as string)));
   const [error, setError] = useState<string | null>(null);
+  // サポートチームの権限（自分が入らない協働チームを作る）があるときだけ、「自分は入らない」を選べる
+  const canExcludeSelf = useAuthStore((s) => s.user?.adminAccess?.permissions.includes("collab_team_create_for_others")) === true;
+  const [excludeSelf, setExcludeSelf] = useState(false);
+  const minCore = excludeSelf ? 2 : 1;
   const promote = useMutation({
-    mutationFn: () => api.post<{ data: { teamId: string } }>(`/collab/team-drafts/${d.id}/promote`, { type, name: name.trim(), coreMemberIds: [...core] }),
+    mutationFn: () => api.post<{ data: { teamId: string } }>(`/collab/team-drafts/${d.id}/promote`, { type, name: name.trim(), coreMemberIds: [...core], excludeSelf }),
     onSuccess: (res) => onDone(res.data.teamId),
     onError: (e) => setError(errText(e, "チームにできませんでした。もう一度お試しください。")),
   });
@@ -123,11 +128,19 @@ export function PromoteDraftModal({ ctx, onClose, onDone }: { ctx: WsCtx; onClos
         <p className="text-xs mb-3" style={{ color: "var(--color-ink-500)" }}>{type === "loose" ? "承諾なしで、すぐにチームになれます。" : "宣言すると、選んだ中核のメンバーに承諾の確認が届き、全員が承諾すると成立します。"}</p>
         <label className="block text-xs font-medium mb-1" style={{ color: "var(--color-ink-600)" }}>チーム名</label>
         <input value={name} onChange={(e) => setName(e.target.value)} className="w-full px-3 py-2 rounded-xl border text-sm mb-3" style={{ borderColor: "var(--color-paper-300)" }} />
-        <p className="text-xs font-medium mb-1.5" style={{ color: "var(--color-ink-600)" }}>最初から参加する中核のメンバー（自分のほかに1名以上）</p>
+        {canExcludeSelf && (
+          <label className="flex items-center gap-2 text-xs mb-2 px-3 py-2 rounded-xl cursor-pointer" style={{ background: "rgba(212,160,59,0.14)", color: "var(--color-ink-700)" }}>
+            <input type="checkbox" checked={excludeSelf} onChange={(e) => setExcludeSelf(e.target.checked)} />
+            自分はチームに入らない（サポートチームの権限で、ほかのメンバーだけのチームを作る）
+          </label>
+        )}
+        <p className="text-xs font-medium mb-1.5" style={{ color: "var(--color-ink-600)" }}>{excludeSelf ? "チームに参加するメンバー（2名以上）" : "最初から参加する中核のメンバー（自分のほかに1名以上）"}</p>
         <div className="space-y-1 rounded-xl p-2 mb-1.5" style={{ background: "var(--color-paper-200)" }}>
-          <div className="flex items-center gap-2 px-2 py-1.5 text-sm" style={{ color: "var(--color-ink-700)" }}>
-            <input type="checkbox" checked disabled /> {d.members[0]?.emoji} {d.members[0]?.name}（自分）
-          </div>
+          {!excludeSelf && (
+            <div className="flex items-center gap-2 px-2 py-1.5 text-sm" style={{ color: "var(--color-ink-700)" }}>
+              <input type="checkbox" checked disabled /> {d.members[0]?.emoji} {d.members[0]?.name}（自分）
+            </div>
+          )}
           {members.length === 0 && <p className="text-xs px-2 py-2" style={{ color: "var(--color-ink-500)" }}>中核にできるメンバーが、まだメンバー案にいません。先に追加してください。</p>}
           {members.map((m) => (
             <label key={m.key} className="flex items-center gap-2 px-2 py-1.5 rounded-lg cursor-pointer text-sm" style={{ color: "var(--color-ink-700)" }}>
@@ -145,7 +158,7 @@ export function PromoteDraftModal({ ctx, onClose, onDone }: { ctx: WsCtx; onClos
         {error && <p className="text-xs mb-3" style={{ color: "var(--color-brand)" }}>{error}</p>}
         <div className="flex gap-2">
           <button onClick={onClose} disabled={promote.isPending} data-dialog-cancel className="flex-1 py-2.5 rounded-2xl text-sm font-medium disabled:opacity-50" style={{ background: "var(--color-paper-200)", color: "var(--color-ink-600)" }}>キャンセル</button>
-          <button onClick={() => { setError(null); if (!name.trim()) { setError("チーム名を入力してください"); return; } promote.mutate(); }} disabled={promote.isPending || core.size === 0}
+          <button onClick={() => { setError(null); if (!name.trim()) { setError("チーム名を入力してください"); return; } promote.mutate(); }} disabled={promote.isPending || core.size < minCore}
             className="flex-1 py-2.5 rounded-2xl text-sm font-medium text-white disabled:opacity-50 flex items-center justify-center gap-1.5" style={{ background: "var(--color-accent)" }}>
             {promote.isPending && <Loader2 size={14} className="animate-spin" />}{type === "loose" ? "結成する" : "宣言する"}
           </button>

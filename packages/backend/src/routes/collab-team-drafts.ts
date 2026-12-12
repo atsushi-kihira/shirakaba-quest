@@ -12,6 +12,7 @@
 import { Hono } from "hono";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { createDb, schema } from "../db/index.ts";
+import { memberHasPermission } from "../services/support-teams.ts";
 import { authMiddleware } from "../middleware/auth.ts";
 import { newId } from "../services/auth.ts";
 import { isMemberApproved, resolveEffectiveMemberId } from "../services/resolve-member.ts";
@@ -218,7 +219,12 @@ collabTeamDraftRoutes.post("/:id/promote", async (c) => {
   if (!meId) return c.json(err("forbidden", "メンバーとしての承認後にご利用いただけます"), 403);
   const draft = await db.select().from(schema.teamDrafts).where(and(eq(schema.teamDrafts.id, c.req.param("id")), eq(schema.teamDrafts.ownerMemberId, meId))).get();
   if (!draft) return c.json(err("not_found", "チーム案が見つかりません"), 404);
-  const body = await c.req.json<{ type?: string; name?: string; coreMemberIds?: unknown }>().catch(() => ({} as { type?: string; name?: string; coreMemberIds?: unknown }));
+  const body = await c.req.json<{ type?: string; name?: string; coreMemberIds?: unknown; excludeSelf?: boolean }>().catch(() => ({} as { type?: string; name?: string; coreMemberIds?: unknown; excludeSelf?: boolean }));
+  // 自分を含めないチームは、サポートチームの権限（自分が入らない協働チームを作る）を持つ人だけが作れる
+  const excludeSelf = body.excludeSelf === true;
+  if (excludeSelf && !(await memberHasPermission(db, meId, "collab_team_create_for_others"))) {
+    return c.json(err("forbidden", "自分を含めないチームを作る権限がありません"), 403);
+  }
   if (body.type !== "loose" && body.type !== "power") return c.json(err("invalid_input", "チームの種類（緩いチーム／パワーチーム）を選んでください"), 400);
   const name = (body.name ?? draft.title).trim();
   if (!name) return c.json(err("invalid_input", "チーム名を入力してください"), 400);
@@ -227,7 +233,9 @@ collabTeamDraftRoutes.post("/:id/promote", async (c) => {
     .where(and(eq(schema.teamProspects.subjectType, "draft"), eq(schema.teamProspects.subjectId, draft.id), eq(schema.teamProspects.kind, "member"))).all();
   const candidateIds = new Set(prospectRows.map((r) => r.refId).filter((x): x is string => !!x));
   const core = uniqueIds(body.coreMemberIds).filter((id) => id !== meId && candidateIds.has(id));
-  if (core.length < 1) return c.json(err("invalid_input", "最初から参加する中核のメンバーを、自分のほかに1名以上選んでください（外部人脈の方は、正式なチームには入れません）"), 400);
+  if (excludeSelf ? core.length < 2 : core.length < 1) {
+    return c.json(err("invalid_input", excludeSelf ? "最初から参加する中核のメンバーを、2名以上選んでください（外部人脈の方は、正式なチームには入れません）" : "最初から参加する中核のメンバーを、自分のほかに1名以上選んでください（外部人脈の方は、正式なチームには入れません）"), 400);
+  }
   const active = (await db.select({ id: schema.members.id }).from(schema.members).where(and(inArray(schema.members.id, core), eq(schema.members.status, "active"))).all()).map((r) => r.id);
   if (active.length !== core.length) return c.json(err("invalid_input", "選べないメンバーが含まれています。画面を開き直して、選び直してください"), 400);
 
@@ -236,13 +244,13 @@ collabTeamDraftRoutes.post("/:id/promote", async (c) => {
   await db.insert(schema.collabTeams).values({ id: teamId, name, type: body.type, createdBy: meId, createdAt: now, archived: 0 });
   if (body.type === "loose") {
     // 緩いチームは承諾なしですぐ成立する
-    await db.insert(schema.collabTeamMembers).values([meId, ...active].map((memberId) => ({
+    await db.insert(schema.collabTeamMembers).values((excludeSelf ? active : [meId, ...active]).map((memberId) => ({
       id: newId(), teamId, memberId, status: "active" as const, invitedBy: memberId === meId ? null : meId, respondedAt: now, createdAt: now,
     })));
   } else {
     // パワーチームは、他のメンバーに承諾の確認が届き、全員が承諾すると成立する
     await db.insert(schema.collabTeamMembers).values([
-      { id: newId(), teamId, memberId: meId, status: "active" as const, invitedBy: null, respondedAt: now, createdAt: now },
+      ...(excludeSelf ? [] : [{ id: newId(), teamId, memberId: meId, status: "active" as const, invitedBy: null, respondedAt: now, createdAt: now }]),
       ...active.map((memberId) => ({ id: newId(), teamId, memberId, status: "pending" as const, invitedBy: meId, respondedAt: null, createdAt: now })),
     ]);
   }
@@ -263,7 +271,7 @@ collabTeamDraftRoutes.post("/:id/promote", async (c) => {
   await db.delete(schema.teamDrafts).where(eq(schema.teamDrafts.id, draft.id));
 
   const remaining = await db.select({ id: schema.teamProspects.id }).from(schema.teamProspects).where(and(eq(schema.teamProspects.subjectType, "team"), eq(schema.teamProspects.subjectId, teamId))).all();
-  return c.json({ data: { teamId, type: body.type, memberCount: 1 + active.length, candidateCount: remaining.length } }, 201);
+  return c.json({ data: { teamId, type: body.type, memberCount: (excludeSelf ? 0 : 1) + active.length, candidateCount: remaining.length } }, 201);
 });
 
 // ---- 削除 ----

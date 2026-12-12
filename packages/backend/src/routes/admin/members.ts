@@ -45,14 +45,10 @@ export const adminMemberRoutes = new Hono<{ Bindings: Env; Variables: Variables 
 adminMemberRoutes.get("/", async (c) => {
   const db = createDb(c.env.DB);
 
-  const [members, pilot1Ids, pilot2Ids, ptcIds, mtcIds, pmIds, tmIds] = await Promise.all([
+  const [members, pilot1Ids, pilot2Ids] = await Promise.all([
     db.select().from(schema.members).all(),
     getActiveMemberIdsWithRole(db, "pilot1"),
     getActiveMemberIdsWithRole(db, "pilot2"),
-    getActiveMemberIdsWithRole(db, "power_team_coordinator"),
-    getActiveMemberIdsWithRole(db, "mentor_coordinator"),
-    getActiveMemberIdsWithRole(db, "personal_mentor"),
-    getActiveMemberIdsWithRole(db, "topic_mentor"),
   ]);
 
   // 所在地の調べ待ちが残っていれば、いま調べる
@@ -67,10 +63,6 @@ adminMemberRoutes.get("/", async (c) => {
       customFields: parseJson(m.customFields, {}),
       isPilot1: pilot1Ids.has(m.id),
       isPilot2: pilot2Ids.has(m.id),
-      isPowerTeamCoordinator: ptcIds.has(m.id),
-      isMentorCoordinator: mtcIds.has(m.id),
-      isPersonalMentor: pmIds.has(m.id),
-      isTopicMentor: tmIds.has(m.id),
     })),
   });
 });
@@ -261,10 +253,7 @@ adminMemberRoutes.get("/:id/card-image", async (c) => {
   return c.json({ data: { imageDataUrl: dataUrl } });
 });
 
-const VALID_MEMBER_ROLES: MemberRoleName[] = [
-  "pilot1", "pilot2", "power_team_coordinator",
-  "mentor_coordinator", "personal_mentor", "topic_mentor",
-];
+const VALID_MEMBER_ROLES: MemberRoleName[] = ["pilot1", "pilot2"];
 
 // ---- PATCH /api/admin/members/:id/profile ----
 // 本人がマイページの「プロフィール編集」で変えられる項目を、管理者が代わりに編集する（メールアドレスは、下の /email で変更する）

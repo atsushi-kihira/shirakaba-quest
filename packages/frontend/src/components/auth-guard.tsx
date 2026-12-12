@@ -24,7 +24,8 @@ export function AdminGuard() {
   // 未ログイン → 管理者ログイン画面へ（redirect パラメータ付き）
   if (!token) return <Navigate to={loginRedirectTo(location)} replace />;
   // 管理者以外がアクセス → 一般ホームへ
-  if (user && user.userType !== "admin") return <Navigate to="/" replace />;
+  // （サポートチームの権限で管理ダッシュボードへ入れるメンバーは、そのまま通す）
+  if (user && user.userType !== "admin" && !user.adminAccess?.available) return <Navigate to="/" replace />;
   return <Outlet />;
 }
 

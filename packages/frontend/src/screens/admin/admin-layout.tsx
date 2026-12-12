@@ -4,10 +4,11 @@
 import { useEffect, useState } from "react";
 import { Navigate, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Users, ScrollText, Settings, LayoutDashboard, RotateCcw, Star, CalendarDays, Megaphone, UsersRound, Calendar, CreditCard, Mail, Handshake, History, BarChart3, Send, TrafficCone, GraduationCap, Loader2, LogOut } from "lucide-react";
+import { Users, ScrollText, Settings, LayoutDashboard, RotateCcw, Star, CalendarDays, Megaphone, UsersRound, Calendar, CreditCard, Mail, Handshake, History, BarChart3, Send, TrafficCone, GraduationCap, Loader2, LogOut, ShieldCheck } from "lucide-react";
 import { api } from "@/lib/api";
 import { useSettings } from "@/hooks/use-settings";
 import { useAuthStore } from "@/stores/auth-store";
+import { ADMIN_FEATURES } from "@shared/support-teams";
 
 // 未読・要対応の件数を表示するメニューは「メンバー管理（未承認ユーザー）」と
 // 「カード作成（注文リクエスト）」のみに限定する。ミーティング等は日々変動が多く、
@@ -33,12 +34,16 @@ function useAdminBadgeCounts(enabled: boolean) {
 export function AdminLayout() {
   const { termQuest, appTitle } = useSettings();
   const adminRole = useAuthStore((s) => s.user?.adminRole);
+  const user = useAuthStore((s) => s.user);
+  // サポートチームの権限で入ったメンバー（管理者アカウントではない）。使える機能だけをメニューに出す
+  const isSupportMember = user?.userType === "member";
+  const supportFeatures = user?.adminAccess?.features ?? [];
   const clearAuth = useAuthStore((s) => s.clearAuth);
   const navigate = useNavigate();
   const [loggingOut, setLoggingOut] = useState(false);
   // 「メンバートラフィックライトレポート」タイプの管理者は、メンバートラフィックライトレポートだけを使える（種類が分かるまでは、何も出さずに待つ）
   const isStatsAdmin = adminRole === "stats";
-  const badgeCounts = useAdminBadgeCounts(adminRole != null && !isStatsAdmin);
+  const badgeCounts = useAdminBadgeCounts(adminRole != null && !isStatsAdmin && !isSupportMember);
   const { pathname } = useLocation();
 
   const FULL_NAV = [
@@ -60,8 +65,14 @@ export function AdminLayout() {
     { to: "/admin/broadcasts", icon: Send,      label: "通知配信",                end: false },
     { to: "/admin/email-templates", icon: Mail,      label: "メール配信",              end: false },
     { to: "/admin/settings", icon: Settings,        label: "アプリ設定",              end: false },
+    { to: "/admin/support-teams", icon: ShieldCheck, label: "サポートチーム管理",      end: false },
   ] as const;
-  const ADMIN_NAV = isStatsAdmin ? FULL_NAV.filter((n) => n.to === "/admin/stats" || n.to === "/admin/training") : FULL_NAV;
+  const allowedPaths = new Set(ADMIN_FEATURES.filter((f) => supportFeatures.includes(f.key)).map((f) => f.path as string));
+  const ADMIN_NAV = isStatsAdmin
+    ? FULL_NAV.filter((n) => n.to === "/admin/stats" || n.to === "/admin/training")
+    : isSupportMember
+      ? FULL_NAV.filter((n) => allowedPaths.has(n.to))
+      : FULL_NAV;
 
   async function handleLogout() {
     if (loggingOut) return;
@@ -79,8 +90,13 @@ export function AdminLayout() {
     };
   }, [appTitle]);
 
-  if (adminRole == null) {
+  if (adminRole == null && !isSupportMember) {
     return <div className="flex h-dvh items-center justify-center"><Loader2 size={24} className="animate-spin" style={{ color: "var(--color-ink-400)" }} /></div>;
+  }
+  // サポートチームの権限で入った人は、使える機能以外の画面を開こうとしたら、最初に使える画面へ移す
+  if (isSupportMember) {
+    if (ADMIN_NAV.length === 0) return <Navigate to="/home" replace />;
+    if (!ADMIN_NAV.some((n) => pathname === n.to || pathname.startsWith(n.to + "/"))) return <Navigate to={ADMIN_NAV[0].to} replace />;
   }
   if (isStatsAdmin && !pathname.startsWith("/admin/stats") && !pathname.startsWith("/admin/training")) return <Navigate to="/admin/stats" replace />;
 

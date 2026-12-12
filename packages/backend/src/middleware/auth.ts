@@ -6,6 +6,7 @@ import { eq } from "drizzle-orm";
 import { createDb, schema } from "../db/index.ts";
 import { isAllowedForStatsAdmin } from "../services/admin-roles.ts";
 import { verifySession } from "../services/auth.ts";
+import { getMemberAccess, isAllowedForMember } from "../services/support-teams.ts";
 import { resolveEffectiveMemberId } from "../services/resolve-member.ts";
 import type { Env, Variables } from "../types.ts";
 
@@ -64,6 +65,17 @@ export const adminMiddleware = createMiddleware<{
   Variables: Variables;
 }>(async (c, next) => {
   const userType = c.get("userType");
+  // サポートチームの権限を持つメンバーは、許された機能のAPIだけ使える
+  if (userType === "member") {
+    const db = createDb(c.env.DB);
+    const access = await getMemberAccess(db, c.get("userId"));
+    if (!isAllowedForMember(access, c.req.method, c.req.path)) {
+      return c.json({ error: { code: "forbidden", message: "この操作を行う権限がありません" } }, 403);
+    }
+    c.set("adminRole", "support");
+    await next();
+    return;
+  }
   if (userType !== "admin") {
     return c.json(
       { error: { code: "forbidden", message: "管理者権限が必要です" } },

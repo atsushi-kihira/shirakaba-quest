@@ -21,6 +21,8 @@ import { adminOneOnOneRoutes } from "./oneonone.ts";
 import { adminBroadcastRoutes } from "./broadcasts.ts";
 import { adminMtlrRoutes } from "./mtlr.ts";
 import { adminTrainingRoutes } from "./training.ts";
+import { adminSupportTeamRoutes } from "./support-teams.ts";
+import { getMemberAccess, visibleFeatures } from "../../services/support-teams.ts";
 import { createDb, schema } from "../../db/index.ts";
 import { newId } from "../../services/auth.ts";
 import { ADMIN_ROLES, normalizeAdminRole, type AdminRole } from "../../services/admin-roles.ts";
@@ -46,6 +48,16 @@ adminRoutes.route("/oneonone", adminOneOnOneRoutes);
 adminRoutes.route("/broadcasts", adminBroadcastRoutes);
 adminRoutes.route("/mtlr", adminMtlrRoutes);
 adminRoutes.route("/training", adminTrainingRoutes);
+adminRoutes.route("/support-teams", adminSupportTeamRoutes);
+
+// ---- GET /api/admin/me-access ----
+// 管理ダッシュボードで、いまログインしている人が使える機能の一覧（サポートチームの権限を持つメンバー向け）
+adminRoutes.get("/me-access", async (c) => {
+  const db = createDb(c.env.DB);
+  if (c.get("userType") === "admin") return c.json({ data: { full: true, features: [], permissions: [] } });
+  const access = await getMemberAccess(db, c.get("userId"));
+  return c.json({ data: { full: false, features: visibleFeatures(access), permissions: [...access.permissions] } });
+});
 
 // D1のバインド変数上限を避けるため、IN句に渡すID件数を安全な単位に分割するヘルパー
 const POINTS_ID_CHUNK_SIZE = 50;

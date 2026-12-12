@@ -16,6 +16,7 @@ import {
   deleteSession,
 } from "../services/auth.ts";
 import { MailService } from "../services/mailer.ts";
+import { getMemberAccess, hasAnyAdminAccess, visibleFeatures } from "../services/support-teams.ts";
 import { hasMemberRole } from "../services/member-roles.ts";
 import { sendFirstLoginWelcome } from "../services/first-login-welcome.ts";
 import { recordAccess } from "../services/access-log.ts";
@@ -217,6 +218,10 @@ authRoutes.get("/me", authMiddleware, async (c) => {
       hasMemberRole(db, member.id, "pilot2"),
     ]);
 
+    // サポートチームの役割から受け取った権限（管理ダッシュボードへのアクセス・特別な権限）
+    const access = await getMemberAccess(db, member.id);
+    const adminAccess = { available: hasAnyAdminAccess(access), features: visibleFeatures(access), permissions: [...access.permissions] };
+
     // 訪問回数の集計用に記録する（管理画面の「利用状況」）。失敗してもログイン情報の取得には影響させない
     c.executionCtx.waitUntil(recordAccess(db, member.id));
 
@@ -237,6 +242,7 @@ authRoutes.get("/me", authMiddleware, async (c) => {
         prefectureStatus: member.prefectureStatus,
         isPilot1,
         isPilot2,
+        adminAccess,
       },
     });
   }

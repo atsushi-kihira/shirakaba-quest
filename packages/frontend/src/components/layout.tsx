@@ -4,7 +4,7 @@
 // =============================================================
 import { useEffect } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
-import { Home, Users, ScrollText, Trophy, User, Calendar, Handshake, Sparkles, Lock, BookOpen, Bell } from "lucide-react";
+import { Home, Users, ScrollText, Trophy, User, Calendar, Handshake, Sparkles, Lock, BookOpen, Bell, Settings } from "lucide-react";
 import { useSettings } from "@/hooks/use-settings";
 import { InfoTooltip } from "@/components/info-tooltip";
 import { useOneOnOneSessions, filterActionableOneOnOne, filterInFlightOneOnOneForBadge } from "@/hooks/use-oneonone-status";
@@ -87,6 +87,8 @@ export function AppLayout() {
   const collabAlerts = useCollabAlerts();
   const settings = useSettings();
   const approved = isApprovedMember(useAuthStore((s) => s.user));
+  // サポートチームの権限で管理ダッシュボードに入れる人には、マイページの下に「管理ダッシュボードへ」を出す
+  const canOpenAdmin = useAuthStore((s) => s.user?.adminAccess?.available) === true;
   const { unreadCount: broadcastUnreadCount } = useBroadcastNotifications();
   // 「通知」メニューのバッジ = 運営からの未読のお知らせ + 各メニューのバッジの元になっている「対応が必要なこと」すべて
   const { count: actionItemCount } = useActionItems();
@@ -122,6 +124,8 @@ export function AppLayout() {
       description: "運営からのお知らせや、これまでの通知を確認できます" },
     { to: "/me",       icon: User,       label: "マイページ",     mobileVisible: true,
       description: "プロフィール編集・QRコード表示・各種設定はこちらから" },
+    ...(canOpenAdmin ? [{ to: "/admin", icon: Settings, label: "管理ダッシュボードへ", mobileVisible: false,
+      description: "サポートチームの権限で使える、管理ダッシュボードの機能を開きます" }] : []),
   ] as const;
 
   return (

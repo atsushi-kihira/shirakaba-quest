@@ -18,13 +18,9 @@ type AdminMember = AdminMemberDetailBase & {
   status: "pending" | "active" | "guest" | "on_leave" | "rejected" | "deleted";
   isPilot1: boolean;
   isPilot2: boolean;
-  isPowerTeamCoordinator: boolean;
-  isMentorCoordinator: boolean;
-  isPersonalMentor: boolean;
-  isTopicMentor: boolean;
 };
 
-type MemberRoleName = "pilot1" | "pilot2" | "power_team_coordinator" | "mentor_coordinator" | "personal_mentor" | "topic_mentor";
+type MemberRoleName = "pilot1" | "pilot2";
 
 const STATUS_LABEL: Record<string, { label: string; color: string }> = {
   pending:  { label: "承認待ち", color: "var(--color-accent)" },
@@ -366,54 +362,6 @@ export function AdminMembersScreen() {
                           title="パイロット2（今後の新機能）への追加/解除"
                         >
                           🌱 パイロット2{m.isPilot2 ? "中" : ""}
-                        </button>
-                        <button
-                          onClick={() => setRole.mutate({ id: m.id, role: "power_team_coordinator", enabled: !m.isPowerTeamCoordinator })}
-                          disabled={setRole.isPending}
-                          className="px-2.5 py-1 rounded-full text-xs font-medium transition hover:opacity-80"
-                          style={{
-                            background: m.isPowerTeamCoordinator ? "var(--color-accent)" : "var(--color-paper-200)",
-                            color: m.isPowerTeamCoordinator ? "white" : "var(--color-ink-500)",
-                          }}
-                          title="パワーチームコーディネーターの付与/解除"
-                        >
-                          🛡️ PTC{m.isPowerTeamCoordinator ? "" : "にする"}
-                        </button>
-                        <button
-                          onClick={() => setRole.mutate({ id: m.id, role: "mentor_coordinator", enabled: !m.isMentorCoordinator })}
-                          disabled={setRole.isPending}
-                          className="px-2.5 py-1 rounded-full text-xs font-medium transition hover:opacity-80"
-                          style={{
-                            background: m.isMentorCoordinator ? "var(--color-accent)" : "var(--color-paper-200)",
-                            color: m.isMentorCoordinator ? "white" : "var(--color-ink-500)",
-                          }}
-                          title="メンターコーディネーターの付与/解除"
-                        >
-                          🧭 MTC{m.isMentorCoordinator ? "" : "にする"}
-                        </button>
-                        <button
-                          onClick={() => setRole.mutate({ id: m.id, role: "personal_mentor", enabled: !m.isPersonalMentor })}
-                          disabled={setRole.isPending}
-                          className="px-2.5 py-1 rounded-full text-xs font-medium transition hover:opacity-80"
-                          style={{
-                            background: m.isPersonalMentor ? "var(--color-accent)" : "var(--color-paper-200)",
-                            color: m.isPersonalMentor ? "white" : "var(--color-ink-500)",
-                          }}
-                          title="パーソナルメンターの付与/解除"
-                        >
-                          🧑‍🏫 PM{m.isPersonalMentor ? "" : "にする"}
-                        </button>
-                        <button
-                          onClick={() => setRole.mutate({ id: m.id, role: "topic_mentor", enabled: !m.isTopicMentor })}
-                          disabled={setRole.isPending}
-                          className="px-2.5 py-1 rounded-full text-xs font-medium transition hover:opacity-80"
-                          style={{
-                            background: m.isTopicMentor ? "var(--color-accent)" : "var(--color-paper-200)",
-                            color: m.isTopicMentor ? "white" : "var(--color-ink-500)",
-                          }}
-                          title="トピックメンターの付与/解除"
-                        >
-                          📚 TM{m.isTopicMentor ? "" : "にする"}
                         </button>
                       </div>
                     )}

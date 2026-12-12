@@ -1,5 +1,5 @@
 // =============================================================
-// メンバーへの追加ロール（パイロット枠・パワーチームコーディネーター）
+// メンバーへの追加ロール（パイロット枠）
 // =============================================================
 import { and, eq, isNull } from "drizzle-orm";
 import type { Db } from "../db/index.ts";
@@ -8,13 +8,8 @@ import { newId } from "./auth.ts";
 
 // 新機能をパイロット枠で先行公開する場合は、pilot1 / pilot2 のように
 // 機能ごとに細分化したロールで対象メンバーを絞る（初期の一枚岩"pilot"は廃止済み）。
-export type MemberRoleName =
-  | "pilot1"
-  | "pilot2"
-  | "power_team_coordinator"
-  | "mentor_coordinator"    // MTC: メンターコーディネーター
-  | "personal_mentor"       // PM: パーソナルメンター
-  | "topic_mentor";         // TM: トピックメンター
+// （PTC・MTC・PM・TM などの運営の役割は、「サポートチーム管理」に移った）
+export type MemberRoleName = "pilot1" | "pilot2";
 
 export async function hasMemberRole(
   db: Db,

@@ -23,6 +23,7 @@ type MeResponse = {
     businessCommunityJoinedDate?: string | null;
     prefecture?: string | null;
     prefectureStatus?: string | null;
+    adminAccess?: { available: boolean; features: string[]; permissions: string[] };
   };
 };
 
@@ -58,6 +59,7 @@ export function useMe() {
         prefectureStatus: u.prefectureStatus ?? null,
         status: u.status ?? null,
         timezone: u.timezone ?? null,
+        adminAccess: u.adminAccess ?? null,
       });
     }
     if (query.error) {

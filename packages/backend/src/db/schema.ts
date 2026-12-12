@@ -72,6 +72,39 @@ export const memberRoles = sqliteTable(
   (t) => [uniqueIndex("uniq_member_role").on(t.memberId, t.role)]
 );
 
+// ---- サポートチーム（運営を支える役割） ----
+export const supportRoles = sqliteTable("support_roles", {
+  id:          text("id").primaryKey(),
+  name:        text("name").notNull(),
+  description: text("description").notNull().default(""),
+  sortOrder:   integer("sort_order").notNull().default(0),
+  createdAt:   integer("created_at").notNull(),
+});
+
+export const supportRoleMembers = sqliteTable(
+  "support_role_members",
+  {
+    id:        text("id").primaryKey(),
+    roleId:    text("role_id").notNull(),
+    memberId:  text("member_id").notNull(),
+    isLeader:  integer("is_leader").notNull().default(0),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [uniqueIndex("uniq_support_role_member").on(t.roleId, t.memberId)]
+);
+
+export const supportRolePermissions = sqliteTable(
+  "support_role_permissions",
+  {
+    id:         text("id").primaryKey(),
+    roleId:     text("role_id").notNull(),
+    permission: text("permission").notNull(),
+    leaderOnly: integer("leader_only").notNull().default(0),
+    createdAt:  integer("created_at").notNull(),
+  },
+  (t) => [uniqueIndex("uniq_support_role_permission").on(t.roleId, t.permission)]
+);
+
 // ---- 協働マップ ----
 
 export const collaborationLinks = sqliteTable(

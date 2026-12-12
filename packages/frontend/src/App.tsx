@@ -63,6 +63,7 @@ import { AdminUsageReportScreen } from "@/screens/admin/admin-usage-report-scree
 import { AdminStatsScreen } from "@/screens/admin/admin-stats-screen";
 import { AdminStatsMemberScreen } from "@/screens/admin/admin-stats-member-screen";
 import { AdminTrainingScreen } from "@/screens/admin/admin-training-screen";
+import { AdminSupportTeamsScreen } from "@/screens/admin/admin-support-teams-screen";
 import { DialogEscapeSupport } from "@/components/dialog-escape-support";
 import { AppErrorBoundary } from "@/components/error-boundary";
 import { UpdateNotice } from "@/components/update-notice";
@@ -225,6 +226,7 @@ export default function App() {
                 <Route path="email-templates" element={<AdminEmailTemplatesScreen />} />
                 <Route path="broadcasts" element={<AdminBroadcastsScreen />} />
                 <Route path="settings" element={<AdminSettingsScreen />} />
+                <Route path="support-teams" element={<AdminSupportTeamsScreen />} />
               </Route>
             </Route>
 

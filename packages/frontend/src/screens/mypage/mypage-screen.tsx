@@ -190,6 +190,14 @@ export function MypageScreen() {
               </span>
             )}
           </Link>
+          {/* サポートチームの権限で、管理ダッシュボードの機能を使える人（スマホでは左のメニューが出ないため、ここからも開ける） */}
+          {!isAdmin && user?.adminAccess?.available && (
+            <Link to="/admin"
+              className="text-sm px-3 py-1.5 rounded-xl font-medium whitespace-nowrap"
+              style={{ background: "var(--color-brand)", color: "white" }}>
+              ⚙️ 管理ダッシュボードへ
+            </Link>
+          )}
           {isAdmin && (
             <Link to="/admin"
               className="text-sm px-3 py-1.5 rounded-xl font-medium"
