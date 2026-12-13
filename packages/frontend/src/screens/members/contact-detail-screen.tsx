@@ -10,7 +10,7 @@ import { api } from "@/lib/api";
 import { ProfileSheetCard } from "@/components/profile-sheet/profile-sheet-card";
 import { EditContactModal, type Contact } from "./_external-contacts-tab";
 import { VISIBILITY_LABEL } from "./contact-visibility";
-import { SnsLinks, hasSns } from "@/components/contact-sns-fields";
+import { ContactReachList, hasSns } from "@/components/contact-sns-fields";
 import { fmtDateISO } from "@/lib/date";
 import { useTimezone } from "@/hooks/use-timezone";
 import { VisitorCandidateButton } from "@/components/visitor-candidate-button";
@@ -61,6 +61,7 @@ export function ContactDetailScreen() {
             <p className="text-xs mt-1" style={{ color: "var(--color-ink-500)" }}>
               {[contact.specialty, contact.company, contact.prefecture ? `📍${contact.prefecture}` : null, ...contact.relationships].filter(Boolean).join(" ・ ") || "（詳細未入力）"}
             </p>
+            <ContactReachList contact={contact} />
             <div className="mt-3">
               <label className="block text-[11px] mb-1" style={{ color: "var(--color-ink-500)" }}>公開範囲</label>
               <div className="flex items-center gap-2">
@@ -78,7 +79,6 @@ export function ContactDetailScreen() {
               <p className="text-sm mt-3 whitespace-pre-wrap" style={{ color: "var(--color-ink-700)" }}>{contact.businessSummaryDetail || contact.businessSummary}</p>
             ) : null}
             {contact.note && <p className="text-xs mt-2 whitespace-pre-wrap" style={{ color: "var(--color-ink-500)" }}>備考: {contact.note}</p>}
-            <SnsLinks contact={contact} />
             <p className="text-[11px] mt-3" style={{ color: "var(--color-ink-400)" }}>
               {contact.createdAt > 0 && <>📅 登録日 {fmtDateISO(contact.createdAt, tz)}</>}
               {contact.createdAt > 0 && !contact.email && !hasSns(contact) && " ・ "}

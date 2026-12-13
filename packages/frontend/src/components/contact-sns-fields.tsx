@@ -47,25 +47,78 @@ export function ContactSnsFields({ value, onChange }: { value: SnsFieldValues; o
   );
 }
 
-/** 詳細画面で、登録済みのSNSのつながりを見せる（URLならリンクにする） */
-export function SnsLinks({ contact }: { contact: Partial<Record<SnsKey, string | null>> }) {
-  const items = SNS_DEFS.filter((d) => !!contact[d.key]);
+// ---- 連絡先（メール・SNS）の表示。押せば、メール作成やSNSのページが開く ----
+export type ContactReachSource = Partial<Record<SnsKey, string | null>> & { email?: string | null };
+export type ContactReachItem = { key: "email" | SnsKey; icon: string; label: string; value: string; href: string | null };
+
+const HTTP_RE = /^https?:\/\//i;
+
+/** 登録された文字（URLまたはID）から、開けるリンク先を作る。作れないときは null（文字だけ表示する） */
+function snsHref(key: SnsKey, raw: string): string | null {
+  const v = raw.trim();
+  if (HTTP_RE.test(v)) return v;
+  if (key === "snsMessenger") {
+    if (/^(www\.)?(m\.me|facebook\.com|fb\.com)\//i.test(v)) return `https://${v}`;
+    if (/^[A-Za-z0-9._-]+$/.test(v)) return `https://m.me/${v}`;
+  } else if (key === "snsLinkedin") {
+    if (/^([a-z]{2,3}\.|www\.)?linkedin\.com\//i.test(v)) return `https://${v}`;
+    if (/^[A-Za-z0-9_%-]+$/.test(v)) return `https://www.linkedin.com/in/${v}`;
+  } else {
+    if (/^(line\.me|lin\.ee)\//i.test(v)) return `https://${v}`;
+    if (/^@[A-Za-z0-9._-]+$/.test(v)) return `https://line.me/R/ti/p/${v}`;
+    if (/^[A-Za-z0-9._-]+$/.test(v)) return `https://line.me/R/ti/p/~${v}`;
+  }
+  return null;
+}
+
+/** 登録されている連絡先を、表示順（メール → Messenger → LinkedIn → LINE）の一覧にする */
+function contactReachItems(c: ContactReachSource): ContactReachItem[] {
+  const items: ContactReachItem[] = [];
+  const email = c.email?.trim();
+  if (email) items.push({ key: "email", icon: "✉️", label: "メール", value: email, href: `mailto:${email}` });
+  for (const d of SNS_DEFS) {
+    const v = c[d.key]?.trim();
+    if (v) items.push({ key: d.key, icon: d.icon, label: d.label, value: v, href: snsHref(d.key, v) });
+  }
+  return items;
+}
+
+const linkStyle = { color: "var(--color-brand)" } as const;
+
+/** 一覧用：1行にならべる小さな連絡先（メールはアドレス、SNSは名前を押せる） */
+export function ContactReachInline({ contact }: { contact: ContactReachSource }) {
+  const items = contactReachItems(contact);
   if (items.length === 0) return null;
   return (
-    <div className="mt-3 space-y-1">
-      <p className="text-[11px]" style={{ color: "var(--color-ink-500)" }}>SNSのつながり（あなただけに見えます）</p>
-      {items.map((d) => {
-        const v = contact[d.key] as string;
-        const isUrl = /^https?:\/\//i.test(v);
-        return (
-          <p key={d.key} className="text-xs break-all" style={{ color: "var(--color-ink-700)" }}>
-            {d.icon} {d.label}：
-            {isUrl
-              ? <a href={v} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2" style={{ color: "var(--color-brand)" }}>{v}</a>
-              : v}
-          </p>
+    <p className="text-[11px] mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5" style={{ color: "var(--color-ink-500)" }}>
+      {items.map((it) => {
+        const text = it.key === "email" ? it.value : it.label;
+        return it.href ? (
+          <a key={it.key} href={it.href} target={it.key === "email" ? undefined : "_blank"} rel="noopener noreferrer" title={`${it.label}：${it.value}`}
+            className="underline underline-offset-2 break-all" style={linkStyle}>{it.icon} {text}</a>
+        ) : (
+          <span key={it.key} title={`${it.label}：${it.value}`} className="break-all">{it.icon} {it.key === "email" ? it.value : `${it.label}：${it.value}`}</span>
         );
       })}
+    </p>
+  );
+}
+
+/** 詳細画面用：登録済みの連絡先を1つずつ、押せる形で見せる */
+export function ContactReachList({ contact }: { contact: ContactReachSource }) {
+  const items = contactReachItems(contact);
+  if (items.length === 0) return null;
+  return (
+    <div className="mt-2 space-y-1">
+      {items.map((it) => (
+        <p key={it.key} className="text-xs break-all" style={{ color: "var(--color-ink-700)" }}>
+          {it.icon} {it.label}：
+          {it.href
+            ? <a href={it.href} target={it.key === "email" ? undefined : "_blank"} rel="noopener noreferrer" className="underline underline-offset-2" style={linkStyle}>{it.value}</a>
+            : it.value}
+        </p>
+      ))}
+      <p className="text-[11px]" style={{ color: "var(--color-ink-400)" }}>🔒 連絡先は、あなただけに見えます</p>
     </div>
   );
 }

@@ -23,7 +23,7 @@ import { ProfileSheetCsvImportModal } from "@/components/profile-sheet/profile-s
 import { SheetFormatGuide } from "@/components/profile-sheet/sheet-format-guide";
 import { readTableFile, TABLE_FILE_ACCEPT } from "@/lib/csv-parse";
 import { useSettings } from "@/hooks/use-settings";
-import { ContactSnsFields, SNS_DEFS, hasSns, snsFromContact, snsPayload } from "@/components/contact-sns-fields";
+import { ContactReachInline, ContactSnsFields, SNS_DEFS, hasSns, snsFromContact, snsPayload } from "@/components/contact-sns-fields";
 import { EMPTY_BASICS, hasSheetContent, normTag, saveDeferredSheet, useSheetIndex, useSheetSearchText, useSheetTags, type ContactBasics } from "@/components/profile-sheet/profile-sheet-shared";
 import type { ProfileSheetFields } from "@shared/types";
 import { CONTACT_IMPORT_MODES, EXTERNAL_CONTACTS_LIMIT, type ContactImportMode } from "@shared/external-contacts";
@@ -1643,6 +1643,7 @@ function MyContactsSection() {
                       <p className="text-xs truncate" style={{ color: "var(--color-ink-500)" }}>
                         {[ct.specialty, ct.company, ct.prefecture ? `📍${ct.prefecture}` : null, ...ct.relationships].filter(Boolean).join(" ・ ") || "（詳細未入力）"}
                       </p>
+                      <ContactReachInline contact={ct} />
                       {ct.businessSummary && (
                         <p className="text-xs truncate mt-0.5" style={{ color: "var(--color-ink-600)" }}>{ct.businessSummary}</p>
                       )}
