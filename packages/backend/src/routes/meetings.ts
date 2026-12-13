@@ -25,7 +25,7 @@
 // DELETE /api/meetings/:id/invitees/:memberId    — メンバー招待を削除
 // DELETE /api/meetings/:id/external/:externalId  — 外部ゲスト招待を削除
 // =============================================================
-import { listSupportTeamsForPicker, loadSupportTeamMemberIds } from "../services/support-teams.ts";
+import { listSupportTeamsForPicker, loadSupportTeamsMemberIds } from "../services/support-teams.ts";
 import { Hono } from "hono";
 import { eq, inArray, and, or, sql, isNull, isNotNull, desc } from "drizzle-orm";
 import { createDb, schema } from "../db/index.ts";
@@ -156,8 +156,8 @@ meetingRoutes.post("/", async (c) => {
     scope: "all" | "team" | "collab_team" | "support_team" | "selected" | "group";
     teamId?: string;
     collabTeamId?: string;
-    /** scope=support_team 用。サポートチームのID（作成時のメンバーを、招待メンバーにする） */
-    supportTeamId?: string;
+    /** scope=support_team 用。サポートチームのID（複数可。作成時のメンバーを、招待メンバーにする） */
+    supportTeamIds?: string[];
     inviteeIds?: string[];   // scope=selected 用
     /** scope=group 用。主催者本人が作ったグループのID */
     groupId?: string;
@@ -206,10 +206,10 @@ meetingRoutes.post("/", async (c) => {
 
   // 対象者を「サポートチーム」で指定した場合は、作成時のチームのメンバーを招待メンバー（scope=selected）にする
   if (body.scope === "support_team") {
-    const team = await loadSupportTeamMemberIds(db, body.supportTeamId);
+    const team = await loadSupportTeamsMemberIds(db, body.supportTeamIds);
     if (!team) return c.json({ error: { code: "invalid_input", message: "サポートチームを選び直してください" } }, 400);
     if (team.memberIds.filter((id) => id !== memberId).length === 0 && !(body.guests?.length)) {
-      return c.json({ error: { code: "invalid_input", message: `サポートチーム「${team.name}」に、あなた以外のメンバーがいません` } }, 400);
+      return c.json({ error: { code: "invalid_input", message: `選んだサポートチーム（${team.names.join("・")}）に、あなた以外のメンバーがいません` } }, 400);
     }
     body.scope = "selected";
     body.inviteeIds = team.memberIds;
@@ -573,7 +573,7 @@ meetingRoutes.post("/suggest-slots", async (c) => {
     scope: "all" | "team" | "collab_team" | "support_team" | "selected";
     teamId?: string;
     collabTeamId?: string;
-    supportTeamId?: string;
+    supportTeamIds?: string[];
     inviteeIds?: string[];
     priorityMemberIds?: string[]; // scope=all の場合に、確認を優先したいメンバー（最大10人）
     daysOfWeek: number[];
@@ -636,7 +636,7 @@ meetingRoutes.post("/suggest-slots", async (c) => {
       .where(and(eq(schema.collabTeamMembers.teamId, body.collabTeamId), eq(schema.collabTeamMembers.status, "active"))).all();
     candidateMemberIds = rows.map((r) => r.memberId);
   } else if (body.scope === "support_team") {
-    const team = await loadSupportTeamMemberIds(db, body.supportTeamId);
+    const team = await loadSupportTeamsMemberIds(db, body.supportTeamIds);
     if (!team) return c.json({ error: { code: "invalid_input", message: "サポートチームを選び直してください" } }, 400);
     candidateMemberIds = team.memberIds;
   } else if (body.scope === "selected") {

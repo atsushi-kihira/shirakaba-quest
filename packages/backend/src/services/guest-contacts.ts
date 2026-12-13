@@ -5,7 +5,7 @@
 //     会社名が空欄のときだけ補う（主催者が入れた内容は上書きしない）
 //   ・会社名・屋号が入っていない回答は、登録しない
 //   ・公開範囲は「存在のみ公開」で登録する（名前・会社名は他のメンバーに見えない）。主催者が、人脈の管理ページで、あとから変えられる。
-//   ・登録件数の上限（非公開を除いて300件）に達している場合は、登録せずに保留（guest_contact_proposals）にして、主催者に確認する。
+//   ・登録件数の上限（非公開を除いた上限）に達している場合は、登録せずに保留（guest_contact_proposals）にして、主催者に確認する。
 //     主催者は、「非公開として登録する」「既存の人脈を1件、非公開に変えて、存在のみ公開で登録する」「登録しない」から選ぶ
 //   ・メンバー（承認済み）のメールアドレスは、外部人脈にしない
 // =============================================================
@@ -13,8 +13,9 @@ import { and, eq, ne, sql } from "drizzle-orm";
 import type { Db } from "../db/index.ts";
 import { schema } from "../db/index.ts";
 import { newId } from "./auth.ts";
+import { EXTERNAL_CONTACTS_LIMIT } from "@shared/external-contacts";
 
-export const CONTACT_LIMIT = 300; // collab.ts の EXTERNAL_CONTACTS_LIMIT（非公開を除く登録上限）と同じ
+export const CONTACT_LIMIT = EXTERNAL_CONTACTS_LIMIT; // 外部人脈の登録上限（非公開を除く。共通定義）
 
 export const normalizeEmail = (s: string): string => s.trim().toLowerCase();
 export const isEmailLike = (s: string): boolean => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);

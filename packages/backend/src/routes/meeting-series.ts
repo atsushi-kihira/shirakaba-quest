@@ -9,7 +9,7 @@
 // DELETE /api/meeting-series/:id          — 定例会をキャンセル（未来の開催回もあわせてキャンセル）
 // POST   /api/meeting-series/:id/occurrences/change — 確定済みの開催回の日時変更・日程の追加
 // =============================================================
-import { loadSupportTeamMemberIds } from "../services/support-teams.ts";
+import { loadSupportTeamsMemberIds } from "../services/support-teams.ts";
 import { Hono } from "hono";
 import { eq, and, or, ne, inArray, gte, isNotNull } from "drizzle-orm";
 import { createDb, schema } from "../db/index.ts";
@@ -160,8 +160,8 @@ meetingSeriesRoutes.post("/", async (c) => {
     scope: "all" | "team" | "collab_team" | "support_team" | "selected" | "group";
     teamId?: string;
     collabTeamId?: string;
-    /** scope=support_team 用。サポートチームのID（作成時のメンバーを、招待メンバーにする） */
-    supportTeamId?: string;
+    /** scope=support_team 用。サポートチームのID（複数可。作成時のメンバーを、招待メンバーにする） */
+    supportTeamIds?: string[];
     inviteeIds?: string[];
     /** scope=group 用。主催者本人が作ったグループのID */
     groupId?: string;
@@ -225,10 +225,10 @@ meetingSeriesRoutes.post("/", async (c) => {
   const numberedTitles = body.numberedTitles !== false;
   // 対象者を「サポートチーム」で指定した場合は、作成時のチームのメンバーを招待メンバー（scope=selected）にする
   if (body.scope === "support_team") {
-    const team = await loadSupportTeamMemberIds(db, body.supportTeamId);
+    const team = await loadSupportTeamsMemberIds(db, body.supportTeamIds);
     if (!team) return c.json({ error: { code: "invalid_input", message: "サポートチームを選び直してください" } }, 400);
     if (team.memberIds.filter((id) => id !== memberId).length === 0 && !(body.guests?.length)) {
-      return c.json({ error: { code: "invalid_input", message: `サポートチーム「${team.name}」に、あなた以外のメンバーがいません` } }, 400);
+      return c.json({ error: { code: "invalid_input", message: `選んだサポートチーム（${team.names.join("・")}）に、あなた以外のメンバーがいません` } }, 400);
     }
     body.scope = "selected";
     body.inviteeIds = team.memberIds;

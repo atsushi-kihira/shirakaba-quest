@@ -50,7 +50,7 @@ export function AiSlotSearchPanel({
   scope,
   teamId,
   collabTeamId,
-  supportTeamId,
+  supportTeamIds,
   inviteeIds,
   allMembers,
   onResults,
@@ -59,7 +59,7 @@ export function AiSlotSearchPanel({
   scope: "all" | "team" | "collab_team" | "support_team" | "selected";
   teamId?: string;
   collabTeamId?: string;
-  supportTeamId?: string;
+  supportTeamIds?: string[];
   inviteeIds: string[];
   allMembers?: Array<{ id: string; name: string; emoji: string; bgColor: string }>;
   onResults: (slots: SuggestedSlot[]) => void;
@@ -84,7 +84,7 @@ export function AiSlotSearchPanel({
         scope,
         teamId: scope === "team" ? teamId : undefined,
         collabTeamId: scope === "collab_team" ? collabTeamId : undefined,
-        supportTeamId: scope === "support_team" ? supportTeamId : undefined,
+        supportTeamIds: scope === "support_team" ? supportTeamIds : undefined,
         inviteeIds: scope === "selected" ? inviteeIds : undefined,
         priorityMemberIds: scope === "all" && priorityMemberIds.length > 0 ? priorityMemberIds : undefined,
         daysOfWeek,
@@ -124,7 +124,7 @@ export function AiSlotSearchPanel({
     if (diffDays(searchFrom, searchTo) > MAX_RANGE_DAYS) { setError(`検索期間は最大${MAX_RANGE_DAYS}日（8週間）までです`); return; }
     if (scope === "team" && !teamId) { setError("ギルドを選択してください"); return; }
     if (scope === "collab_team" && !collabTeamId) { setError("対象チームを選択してください"); return; }
-    if (scope === "support_team" && !supportTeamId) { setError("サポートチームを選択してください"); return; }
+    if (scope === "support_team" && !(supportTeamIds?.length)) { setError("サポートチームを1つ以上選択してください"); return; }
     if (scope === "selected" && inviteeIds.length === 0) { setError("メンバーを1人以上選択してください"); return; }
     searchMutation.mutate();
   }

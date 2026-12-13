@@ -104,7 +104,7 @@ export function MeetingSeriesNewScreen() {
   const [groupId, setGroupId] = useState("");
   const [teamId, setTeamId] = useState("");
   const [collabTeamId, setCollabTeamId] = useState("");
-  const [supportTeamId, setSupportTeamId] = useState("");
+  const [supportTeamIds, setSupportTeamIds] = useState<string[]>([]);
   const [inviteeIds, setInviteeIds] = useState<string[]>([]);
   // 外部ゲスト（作成と同時に招待）と、作成前に発行したゲスト用の共有URLの予約
   const [guests, setGuests] = useState<GuestDraft[]>([]);
@@ -261,7 +261,7 @@ export function MeetingSeriesNewScreen() {
     if (noEmailGuest) { setError(`ゲスト「${noEmailGuest}」さんのメールアドレスを入力してください（メールで案内しない方は、一覧から外して、「招待メールを送る」のチェックを外して追加し直してください）`); return; }
     if (scope === "team" && !teamId) { setError("ギルドを選択してください"); return; }
     if (scope === "collab_team" && !collabTeamId) { setError("対象チームを選択してください"); return; }
-    if (scope === "support_team" && !supportTeamId) { setError("サポートチームを選択してください"); return; }
+    if (scope === "support_team" && supportTeamIds.length === 0) { setError("サポートチームを1つ以上選択してください"); return; }
     if (scope === "group" && !selectedGroup) { setError("グループを選択してください"); return; }
     if (scope === "group" && !groupHasPeople(selectedGroup) && guests.length === 0) { setError("選んだグループに、メンバーか外部ゲストが入っていません。グループに追加してください"); return; }
     if (scope === "selected" && inviteeIds.length === 0 && guests.length === 0) { setError("招待するメンバー、または外部ゲストを1人以上選んでください"); return; }
@@ -277,7 +277,7 @@ export function MeetingSeriesNewScreen() {
       scope,
       teamId: scope === "team" ? teamId : undefined,
       collabTeamId: scope === "collab_team" ? collabTeamId : undefined,
-      supportTeamId: scope === "support_team" ? supportTeamId : undefined,
+      supportTeamIds: scope === "support_team" ? supportTeamIds : undefined,
       inviteeIds: scope === "selected" ? inviteeIds : undefined,
       groupId: scope === "group" ? groupId : undefined,
       inviteReservationToken: reservationToken ?? undefined,
@@ -447,7 +447,7 @@ export function MeetingSeriesNewScreen() {
           )}
 
           {scope === "support_team" && (
-            <SupportTeamScopePicker teams={supportTeams} loading={supportTeamsLoading} value={supportTeamId} onChange={setSupportTeamId} />
+            <SupportTeamScopePicker teams={supportTeams} loading={supportTeamsLoading} value={supportTeamIds} onChange={setSupportTeamIds} />
           )}
 
           {scope === "group" && (

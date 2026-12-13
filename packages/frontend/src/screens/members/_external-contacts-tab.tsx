@@ -26,6 +26,9 @@ import { useSettings } from "@/hooks/use-settings";
 import { ContactSnsFields, SNS_DEFS, hasSns, snsFromContact, snsPayload } from "@/components/contact-sns-fields";
 import { EMPTY_BASICS, hasSheetContent, normTag, saveDeferredSheet, useSheetIndex, useSheetSearchText, useSheetTags, type ContactBasics } from "@/components/profile-sheet/profile-sheet-shared";
 import type { ProfileSheetFields } from "@shared/types";
+import { CONTACT_IMPORT_MODES, EXTERNAL_CONTACTS_LIMIT, type ContactImportMode } from "@shared/external-contacts";
+import { fmtDateISO } from "@/lib/date";
+import { useTimezone } from "@/hooks/use-timezone";
 
 type Visibility = "private" | "existence" | "full";
 type BusinessSummaryStatus = "pending" | "processing" | "done" | "not_found" | "skipped" | "error";
@@ -68,8 +71,10 @@ function summaryStatusBadge(ct: Contact): { label: string; bg: string; color: st
   }
 }
 
-const EXTERNAL_CONTACTS_LIMIT = 300;
 const BULK_SUMMARY_LIMIT = 20;
+
+/** メールアドレスもSNSも入っていない（連絡先の情報がない）人か */
+const hasNoContactInfo = (ct: Pick<Contact, "email" | "snsMessenger" | "snsLinkedin" | "snsLine">): boolean => !ct.email && !hasSns(ct);
 
 // 公開レベルごとの色分け（詳細まで公開＝開いている＝エメラルド、存在まで公開＝控えめな金、非公開＝閉じている＝グレー）
 const VISIBILITY_STYLE: Record<Visibility, { bg: string; border: string; badgeBg: string; badgeColor: string }> = {
@@ -755,6 +760,7 @@ function ImportSection() {
   const qc = useQueryClient();
   const [format, setFormat] = useState<"generic" | "eight">("generic");
   const [defaultVisibility, setDefaultVisibility] = useState<Visibility>("existence");
+  const [mode, setMode] = useState<ContactImportMode>("add_skip");
   const [headers, setHeaders] = useState<string[]>([]);
   const [rows, setRows] = useState<string[][]>([]);
   const [mapping, setMapping] = useState<Record<MappedField, string | null>>({ name: null, specialty: null, company: null, note: null, email: null, snsMessenger: null, snsLinkedin: null, snsLine: null });
@@ -762,6 +768,7 @@ function ImportSection() {
   const [fileName, setFileName] = useState("");
   const [specialtyDrafts, setSpecialtyDrafts] = useState<{ value: string; apply: boolean; needsReview: boolean }[]>([]);
 
+  // 専門分野の提案に、すでに登録している専門分野も使う
   const { data: existingContactsData } = useQuery({
     queryKey: ["collab", "contacts"],
     queryFn: () => api.get<{ data: Contact[] }>("/collab/contacts"),
@@ -848,12 +855,32 @@ function ImportSection() {
     setSpecialtyDrafts((prev) => prev.map((d, idx) => (idx === i ? { ...d, ...patch } : d)));
   }
 
+  // 取り込む前に、「新しく追加・更新・飛ばす」が何人ずつになるかを、サーバーに確かめる（登録はしない）
+  type ImportPreview = { create: number; update: number; skip: number; skippedSamples: { name: string; reason: string }[]; limitMessage: string | null };
+  // 確かめた結果は、そのときの行・登録のしかた・公開範囲といっしょに持つ（条件が変わったら「確かめ中」に戻す）
+  const [previewResult, setPreviewResult] = useState<{ rows: unknown; mode: ContactImportMode; visibility: Visibility; format: string; preview: ImportPreview | null } | null>(null);
+  useEffect(() => {
+    if (finalRows.length === 0) return;
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      api.post<{ data: ImportPreview }>("/collab/contacts/import", { source: format, defaultVisibility, mode, dryRun: true, contacts: finalRows })
+        .then((res) => { if (!cancelled) setPreviewResult({ rows: finalRows, mode, visibility: defaultVisibility, format, preview: res.data }); })
+        .catch(() => { if (!cancelled) setPreviewResult({ rows: finalRows, mode, visibility: defaultVisibility, format, preview: null }); });
+    }, 300);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [finalRows, format, defaultVisibility, mode]);
+  const previewCurrent = previewResult !== null && previewResult.rows === finalRows && previewResult.mode === mode
+    && previewResult.visibility === defaultVisibility && previewResult.format === format;
+  const previewLoading = finalRows.length > 0 && !previewCurrent;
+  const preview = previewCurrent ? previewResult.preview : null;
+
   const importMutation = useMutation({
-    mutationFn: () => api.post("/collab/contacts/import", { source: format, defaultVisibility, contacts: finalRows }),
-    onSuccess: () => {
+    mutationFn: () => api.post<{ data: { imported: number; updated: number; skipped: number } }>("/collab/contacts/import", { source: format, defaultVisibility, mode, contacts: finalRows }),
+    onSuccess: (res) => {
       qc.invalidateQueries({ queryKey: ["collab", "contacts"] });
-      setHeaders([]); setRows([]); setFileName(""); setSpecialtyDrafts([]);
-      alert(`${finalRows.length}件の人脈を取り込みました`);
+      setHeaders([]); setRows([]); setFileName(""); setSpecialtyDrafts([]); setPreviewResult(null);
+      const { imported, updated, skipped } = res.data;
+      alert(`取り込みが終わりました\n・新しく追加：${imported}件\n・情報を更新：${updated}件\n・追加も更新もしなかった：${skipped}件`);
     },
     onError: (e: Error) => setError(e.message || "取り込みに失敗しました"),
   });
@@ -1005,6 +1032,23 @@ function ImportSection() {
             </div>
           )}
 
+          <p className="text-xs font-medium mb-1" style={{ color: "var(--color-ink-600)" }}>登録のしかた</p>
+          <div className="space-y-1.5 mb-3">
+            {CONTACT_IMPORT_MODES.map((m) => (
+              <label key={m.value} className="flex items-start gap-2.5 px-3 py-2 rounded-2xl cursor-pointer transition"
+                style={{ background: mode === m.value ? "rgba(181,56,75,0.08)" : "var(--color-paper-200)", border: mode === m.value ? "1.5px solid rgba(181,56,75,0.3)" : "1.5px solid transparent" }}>
+                <input type="radio" name="contactImportMode" checked={mode === m.value} onChange={() => setMode(m.value)} className="mt-1 shrink-0" />
+                <span className="min-w-0">
+                  <span className="block text-sm font-medium" style={{ color: "var(--color-ink-800)" }}>{m.label}</span>
+                  <span className="block text-[11px]" style={{ color: "var(--color-ink-500)" }}>{m.description}</span>
+                </span>
+              </label>
+            ))}
+            <p className="text-[11px] px-1" style={{ color: "var(--color-ink-400)" }}>
+              「すでにいる人」は、メールアドレスが同じ人、または名前が同じ人（会社名が違う人は別の人として扱います）です。足す情報は、空欄のところを埋めるだけで、すでに入っている内容は書き換えません（備考は、後ろに足します）。
+            </p>
+          </div>
+
           <label className="block text-xs font-medium mb-1" style={{ color: "var(--color-ink-600)" }}>公開範囲（あとから人脈ごとに変更できます）</label>
           <select value={defaultVisibility} onChange={(e) => setDefaultVisibility(e.target.value as Visibility)}
             className="w-full px-3 py-2 rounded-xl border text-sm mb-3" style={{ borderColor: "var(--color-paper-300)" }}>
@@ -1012,26 +1056,34 @@ function ImportSection() {
           </select>
           <NotFoundPrivateNote />
 
-          {(() => {
-            const currentCount = existingContactsData?.data.length ?? 0;
-            const remainingSlots = EXTERNAL_CONTACTS_LIMIT - currentCount;
-            const overLimit = finalRows.length > remainingSlots;
-            return (
+          <div className="text-xs mb-3 p-3 rounded-xl" style={{ background: "var(--color-paper-200)", color: "var(--color-ink-700)" }}>
+            {previewLoading || !preview ? (
+              <p style={{ color: "var(--color-ink-400)" }}>取り込みの内容を確かめています…</p>
+            ) : (
               <>
-                {overLimit && (
-                  <p className="text-xs mb-3" style={{ color: "var(--color-brand)" }}>
-                    外部人脈は合計{EXTERNAL_CONTACTS_LIMIT}件まで登録できます。現在{currentCount}件登録済みのため、あと{Math.max(remainingSlots, 0)}件までしか取り込めません（{finalRows.length}件を取り込もうとしています）。
-                  </p>
+                <p className="font-medium mb-1">この内容で取り込むと（{finalRows.length}行）</p>
+                <p>・新しく追加：{preview.create}件</p>
+                <p>・すでにいる人の情報を更新：{preview.update}件</p>
+                <p>・追加も更新もしない：{preview.skip}件</p>
+                {preview.skippedSamples.length > 0 && (
+                  <details className="mt-1.5">
+                    <summary className="cursor-pointer" style={{ color: "var(--color-ink-500)" }}>追加も更新もしない人を見る{preview.skip > preview.skippedSamples.length ? `（先頭${preview.skippedSamples.length}件）` : ""}</summary>
+                    <ul className="mt-1 max-h-40 overflow-y-auto space-y-0.5">
+                      {preview.skippedSamples.map((x, i) => <li key={i}>{x.name}：<span style={{ color: "var(--color-ink-500)" }}>{x.reason}</span></li>)}
+                    </ul>
+                  </details>
                 )}
-                {error && <p className="text-xs mb-3" style={{ color: "var(--color-brand)" }}>{error}</p>}
-
-                <button onClick={() => importMutation.mutate()} disabled={importMutation.isPending || finalRows.length === 0 || overLimit}
-                  className="w-full py-3 rounded-2xl text-sm font-medium text-white disabled:opacity-50" style={{ background: "var(--color-brand)" }}>
-                  {finalRows.length}件を取り込む
-                </button>
               </>
-            );
-          })()}
+            )}
+          </div>
+          {preview?.limitMessage && <p className="text-xs mb-3" style={{ color: "var(--color-brand)" }}>{preview.limitMessage}</p>}
+          {error && <p className="text-xs mb-3" style={{ color: "var(--color-brand)" }}>{error}</p>}
+
+          <button onClick={() => importMutation.mutate()}
+            disabled={importMutation.isPending || finalRows.length === 0 || previewLoading || !preview || !!preview.limitMessage || preview.create + preview.update === 0}
+            className="w-full py-3 rounded-2xl text-sm font-medium text-white disabled:opacity-50" style={{ background: "var(--color-brand)" }}>
+            {importMutation.isPending ? "取り込み中…" : preview ? `${preview.create + preview.update}件を取り込む` : "取り込む"}
+          </button>
         </>
       )}
       {error && headers.length === 0 && <p className="text-xs" style={{ color: "var(--color-brand)" }}>{error}</p>}
@@ -1078,6 +1130,7 @@ function IntroRequestsSection() {
 
 function MyContactsSection() {
   const qc = useQueryClient();
+  const tz = useTimezone();
   const { termSheetMemo } = useSettings();
   const { data: sheetIds } = useSheetIndex("contact");
   const { data: sheetTexts } = useSheetSearchText("contact"); // もらった資料のメモも、検索の対象にする
@@ -1594,6 +1647,11 @@ function MyContactsSection() {
                         <p className="text-xs truncate mt-0.5" style={{ color: "var(--color-ink-600)" }}>{ct.businessSummary}</p>
                       )}
                       {ct.note && <p className="text-xs truncate mt-0.5" style={{ color: "var(--color-ink-400)" }}>{ct.note}</p>}
+                      <p className="text-[11px] mt-0.5" style={{ color: "var(--color-ink-400)" }}>
+                        {ct.createdAt > 0 && <>📅 登録日 {fmtDateISO(ct.createdAt, tz)}</>}
+                        {ct.createdAt > 0 && hasNoContactInfo(ct) && " ・ "}
+                        {hasNoContactInfo(ct) && <span title="メールアドレスもSNSも登録されていません">連絡先情報なし</span>}
+                      </p>
                     </div>
                     <div className="flex gap-1 shrink-0 self-start">
                       <button onClick={() => setEditingContact(ct)}

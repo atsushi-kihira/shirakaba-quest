@@ -20,16 +20,18 @@ import { MailService } from "../services/mailer.ts";
 import { addMilestone, canUseActionItems, deleteTeamWorkspaceData, onJoinApproved, onTeamCreated } from "../services/team-workspace.ts";
 import { awardVisitorOneOnOnePoints } from "../services/oneonone-event.ts";
 import { snsForInsert, snsForPatch, cleanSns, type SnsInput } from "../services/contact-sns.ts";
+import { planContactImport } from "../services/contact-import.ts";
 import { listMapPositions, saveMapPositions, resetMapPositions, MAP_POSITION_INVALID_MESSAGE } from "../services/map-positions.ts";
 import { generateCompanySummary } from "../services/company-summary.ts";
 import { prefecturePatch, sweepPendingPrefectures } from "../services/prefecture.ts";
 import { waitUpTo } from "../services/sweep-util.ts";
 import { deleteSheetLinksFor } from "../services/profile-sheet-extras.ts";
 import { findPrefecture } from "@shared/prefectures";
+import { EXTERNAL_CONTACTS_LIMIT as SHARED_CONTACTS_LIMIT, isContactImportMode } from "@shared/external-contacts";
 import type { Env, Variables } from "../types.ts";
 
-// 1人あたりの外部人脈の登録上限（1件登録・CSV取込の合計）
-export const EXTERNAL_CONTACTS_LIMIT = 300;
+// 1人あたりの外部人脈の登録上限（1件登録・CSV取込の合計）。数は shared/external-contacts.ts で決める
+export const EXTERNAL_CONTACTS_LIMIT = SHARED_CONTACTS_LIMIT;
 // 「人脈をさがす」等の遅延生成トリガーで対象にできる上限（検索結果ページ数に合わせる）
 const LAZY_SUMMARY_BATCH_LIMIT = 30;
 // 遅延生成トリガー1回あたり、実際にAI生成まで進める件数（waitUntilの実行時間制限内に収まるように少なく保つ）
@@ -2250,31 +2252,57 @@ collabRoutes.post("/contacts/import", async (c) => {
   const body = await c.req.json<{
     source?: string;
     defaultVisibility?: string;
+    /** 登録のしかた（新しく追加・すでにいる人は飛ばす／新しく追加・すでにいる人は情報を足す／すでにいる人の情報だけ更新）。送られてこなければ「飛ばす」 */
+    mode?: string;
+    /** true なら、登録はせずに、どう振り分けられるかだけを返す（確認用） */
+    dryRun?: boolean;
     // SNSのつながり（snsMessenger・snsLinkedin・snsLine）は任意。これらの列がない古い形式のファイルでも、取り込める
     contacts: ({ name: string; specialty?: string; company?: string; note?: string; email?: string } & SnsInput)[];
   }>();
 
   const visibility = ["private", "existence", "full"].includes(body.defaultVisibility ?? "") ? body.defaultVisibility! : "existence";
   const source = ["generic", "eight"].includes(body.source ?? "") ? body.source! : "manual";
+  const mode = isContactImportMode(body.mode) ? body.mode : "add_skip";
   const rows = (body.contacts ?? []).filter((r) => r.name?.trim()).slice(0, 1000);
   if (rows.length === 0) return c.json({ error: { code: "invalid_input", message: "登録できる行がありません（名前が空です）" } }, 400);
 
-  // 登録上限は非公開の人脈を含めない（非公開はメモ用途のため上限対象外）。取り込み先が非公開ならそもそも上限チェック不要。
-  if (visibility !== "private") {
-    const existingNonPrivateCount = await db.select({ id: schema.externalContacts.id }).from(schema.externalContacts)
-      .where(and(eq(schema.externalContacts.ownerMemberId, meId), ne(schema.externalContacts.visibility, "private"))).all();
-    const remainingSlots = EXTERNAL_CONTACTS_LIMIT - existingNonPrivateCount.length;
+  // いま登録されている自分の人脈と照らし合わせて、行ごとに「追加・更新・飛ばす」を決める
+  const existingRows = await db.select({
+    id: schema.externalContacts.id, name: schema.externalContacts.name, specialty: schema.externalContacts.specialty,
+    company: schema.externalContacts.company, note: schema.externalContacts.note, email: schema.externalContacts.email,
+    snsMessenger: schema.externalContacts.snsMessenger, snsLinkedin: schema.externalContacts.snsLinkedin, snsLine: schema.externalContacts.snsLine,
+    visibility: schema.externalContacts.visibility,
+  }).from(schema.externalContacts).where(eq(schema.externalContacts.ownerMemberId, meId)).all();
+  const plan = planContactImport(existingRows, rows, mode);
+  const toCreate = plan.filter((p) => p.action === "create");
+  const toUpdate = plan.filter((p): p is Extract<typeof p, { action: "update" }> => p.action === "update");
+  const skipped = plan.filter((p): p is Extract<typeof p, { action: "skip" }> => p.action === "skip");
+
+  // 登録上限は非公開の人脈を含めない（非公開はメモ用途のため上限対象外）。新しく追加する人がいなければ、上限は関係ない。
+  let limitMessage: string | null = null;
+  if (visibility !== "private" && toCreate.length > 0) {
+    const nonPrivateCount = existingRows.filter((r) => r.visibility !== "private").length;
+    const remainingSlots = EXTERNAL_CONTACTS_LIMIT - nonPrivateCount;
     if (remainingSlots <= 0) {
-      return c.json({ error: { code: "contact_limit_exceeded", message: `外部人脈は非公開を除いて合計${EXTERNAL_CONTACTS_LIMIT}件まで登録できます。すでに上限に達しているため、取り込めません。` } }, 400);
-    }
-    if (rows.length > remainingSlots) {
-      return c.json({ error: { code: "contact_limit_exceeded", message: `外部人脈は非公開を除いて合計${EXTERNAL_CONTACTS_LIMIT}件まで登録できます。現在${existingNonPrivateCount.length}件登録済みのため、あと${remainingSlots}件までしか取り込めません（${rows.length}件を取り込もうとしています）。` } }, 400);
+      limitMessage = `外部人脈は非公開を除いて合計${EXTERNAL_CONTACTS_LIMIT}件まで登録できます。すでに上限に達しているため、新しい人を追加できません。`;
+    } else if (toCreate.length > remainingSlots) {
+      limitMessage = `外部人脈は非公開を除いて合計${EXTERNAL_CONTACTS_LIMIT}件まで登録できます。現在${nonPrivateCount}件登録済みのため、あと${remainingSlots}件までしか追加できません（新しく追加する人が${toCreate.length}人います）。`;
     }
   }
 
+  const summary = {
+    create: toCreate.length, update: toUpdate.length,
+    skip: skipped.length,
+    // 飛ばした人の内訳（画面に、先頭の数人を見せる）
+    skippedSamples: skipped.slice(0, 30).map((p) => ({ name: rows[p.index]!.name.trim(), reason: p.reason })),
+  };
+  if (body.dryRun) return c.json({ data: { ...summary, limitMessage } });
+  if (limitMessage) return c.json({ error: { code: "contact_limit_exceeded", message: limitMessage } }, 400);
+
   const now = Math.floor(Date.now() / 1000);
   const shouldGenerateSummary = visibility !== "private";
-  const values = rows.map((r) => {
+  const values = toCreate.map((p) => {
+    const r = rows[p.index]!;
     const company = r.company?.trim() || null;
     return {
       id: newId(), ownerMemberId: meId,
@@ -2300,14 +2328,25 @@ collabRoutes.post("/contacts/import", async (c) => {
     await db.insert(schema.externalContacts).values(values.slice(i, i + CHUNK_SIZE));
   }
 
-  if (values.some((v) => v.businessSummaryStatus === "pending")) {
+  // すでにいる人への、追加の情報。1件ずつ更新するが、D1への往復を減らすため、まとめて送る（batch）
+  const updates = toUpdate.map((p) => db.update(schema.externalContacts)
+    .set({ ...p.patch, updatedAt: now })
+    .where(and(eq(schema.externalContacts.id, p.contactId), eq(schema.externalContacts.ownerMemberId, meId))));
+  for (let i = 0; i < updates.length; i += 50) {
+    await db.batch(updates.slice(i, i + 50) as [typeof updates[number], ...typeof updates]);
+  }
+  // 会社名が新しく入った人は、会社の説明の作成を始める（非公開の人は対象外）
+  const companyAddedIds = toUpdate.filter((p) => p.patch.company).map((p) => p.contactId);
+  const requeued = companyAddedIds.length > 0 ? await requeueSkippedSummaries(db, companyAddedIds) : false;
+
+  if (requeued || values.some((v) => v.businessSummaryStatus === "pending")) {
     const origin = new URL(c.req.url).origin;
     c.executionCtx.waitUntil(sweepPendingCompanySummaries(db, c.env, origin, 0));
   }
   // 所在地（都道府県）も、会社名からバックグラウンドで自動入力する
   c.executionCtx.waitUntil(sweepPendingPrefectures(db, c.env, new URL(c.req.url).origin, 0));
 
-  return c.json({ data: { imported: rows.length } }, 201);
+  return c.json({ data: { imported: toCreate.length, updated: toUpdate.length, skipped: skipped.length, skippedSamples: summary.skippedSamples } }, 201);
 });
 
 // D1のバインド変数上限を避けるため、IN句に渡すID件数を安全な単位に分割するヘルパー

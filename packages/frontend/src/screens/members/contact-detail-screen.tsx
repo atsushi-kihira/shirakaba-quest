@@ -10,7 +10,9 @@ import { api } from "@/lib/api";
 import { ProfileSheetCard } from "@/components/profile-sheet/profile-sheet-card";
 import { EditContactModal, type Contact } from "./_external-contacts-tab";
 import { VISIBILITY_LABEL } from "./contact-visibility";
-import { SnsLinks } from "@/components/contact-sns-fields";
+import { SnsLinks, hasSns } from "@/components/contact-sns-fields";
+import { fmtDateISO } from "@/lib/date";
+import { useTimezone } from "@/hooks/use-timezone";
 import { VisitorCandidateButton } from "@/components/visitor-candidate-button";
 
 type Visibility = "private" | "existence" | "full";
@@ -18,6 +20,7 @@ type Visibility = "private" | "existence" | "full";
 export function ContactDetailScreen() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const tz = useTimezone();
   const { data, isLoading, isError } = useQuery({
     queryKey: ["collab", "contacts"],
     queryFn: () => api.get<{ data: Contact[] }>("/collab/contacts"),
@@ -76,6 +79,11 @@ export function ContactDetailScreen() {
             ) : null}
             {contact.note && <p className="text-xs mt-2 whitespace-pre-wrap" style={{ color: "var(--color-ink-500)" }}>備考: {contact.note}</p>}
             <SnsLinks contact={contact} />
+            <p className="text-[11px] mt-3" style={{ color: "var(--color-ink-400)" }}>
+              {contact.createdAt > 0 && <>📅 登録日 {fmtDateISO(contact.createdAt, tz)}</>}
+              {contact.createdAt > 0 && !contact.email && !hasSns(contact) && " ・ "}
+              {!contact.email && !hasSns(contact) && "連絡先情報なし"}
+            </p>
             <button onClick={() => setEditing(true)} className="inline-flex items-center gap-1.5 mt-3 px-3 py-1.5 rounded-xl text-xs font-medium"
               style={{ background: "var(--color-paper-200)", color: "var(--color-ink-700)" }}>
               <Pencil size={12} /> 名前・会社などの基本情報を編集する

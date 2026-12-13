@@ -123,30 +123,58 @@ export async function listSupportRoles(db: Db) {
 }
 
 
-/** ミーティング・定例会の「対象者」に選べるサポートチームの一覧（名前と人数だけ。メンバーの一覧は返さない）。利用中のメンバーが1人以上いるチームだけ */
-export async function listSupportTeamsForPicker(db: Db): Promise<Array<{ id: string; name: string; memberCount: number }>> {
+export type SupportTeamPickerMember = { id: string; name: string; emoji: string; bgColor: string };
+export type SupportTeamPickerItem = { id: string; name: string; memberCount: number; members: SupportTeamPickerMember[] };
+
+/**
+ * ミーティング・定例会の対象者に選べるサポートチームの一覧（利用中のメンバーが1人以上いる役割だけ）。
+ * 「誰が入っているか」を確認できるよう、メンバーの名前とアイコンだけを返す（会社名・連絡先などは返さない）。
+ */
+export async function listSupportTeamsForPicker(db: Db): Promise<SupportTeamPickerItem[]> {
   const [roles, rows] = await Promise.all([
     db.select().from(schema.supportRoles).all(),
-    db.select({ roleId: schema.supportRoleMembers.roleId, memberId: schema.supportRoleMembers.memberId })
+    db.select({
+      roleId: schema.supportRoleMembers.roleId,
+      id: schema.members.id, name: schema.members.name, furigana: schema.members.furigana,
+      emoji: schema.members.emoji, bgColor: schema.members.bgColor,
+    })
       .from(schema.supportRoleMembers)
       .innerJoin(schema.members, eq(schema.members.id, schema.supportRoleMembers.memberId))
       .where(eq(schema.members.status, "active")).all(),
   ]);
-  const count = new Map<string, number>();
-  for (const r of rows) count.set(r.roleId, (count.get(r.roleId) ?? 0) + 1);
+  const byRole = new Map<string, Array<SupportTeamPickerMember & { furigana: string }>>();
+  for (const r of rows) {
+    const list = byRole.get(r.roleId) ?? [];
+    if (!list.some((m) => m.id === r.id)) list.push({ id: r.id, name: r.name, furigana: r.furigana, emoji: r.emoji, bgColor: r.bgColor });
+    byRole.set(r.roleId, list);
+  }
   return roles
     .sort((a, b) => a.sortOrder - b.sortOrder || a.createdAt - b.createdAt)
-    .filter((r) => (count.get(r.id) ?? 0) > 0)
-    .map((r) => ({ id: r.id, name: r.name, memberCount: count.get(r.id) ?? 0 }));
+    .filter((r) => (byRole.get(r.id)?.length ?? 0) > 0)
+    .map((r) => {
+      const members = (byRole.get(r.id) ?? [])
+        .sort((a, b) => a.furigana.localeCompare(b.furigana, "ja") || a.name.localeCompare(b.name, "ja"))
+        .map(({ id, name, emoji, bgColor }) => ({ id, name, emoji, bgColor }));
+      return { id: r.id, name: r.name, memberCount: members.length, members };
+    });
 }
 
-/** サポートチームの、利用中のメンバーのID（ミーティング・定例会の招待メンバーにする。チームがなければ null） */
-export async function loadSupportTeamMemberIds(db: Db, supportTeamId: string | undefined | null): Promise<{ name: string; memberIds: string[] } | null> {
-  if (!supportTeamId) return null;
-  const role = await db.select().from(schema.supportRoles).where(eq(schema.supportRoles.id, supportTeamId)).get();
-  if (!role) return null;
+/**
+ * 選んだサポートチーム（複数可）の、利用中のメンバーのID（重なる人は1人にまとめる）。
+ * ミーティング・定例会の招待メンバーにする。1つもチームが見つからなければ null。
+ * names は、見つかったチームの名前（エラー文などに使う）。
+ */
+export async function loadSupportTeamsMemberIds(
+  db: Db,
+  supportTeamIds: Array<string | undefined | null> | undefined | null,
+): Promise<{ names: string[]; memberIds: string[] } | null> {
+  const ids = [...new Set((supportTeamIds ?? []).filter((x): x is string => typeof x === "string" && x.length > 0))];
+  if (ids.length === 0 || ids.length > 50) return null;
+  const roles = await db.select().from(schema.supportRoles).where(inArray(schema.supportRoles.id, ids)).all();
+  // 選ばれたチームが1つでも見つからないときは、選び直してもらう
+  if (roles.length !== ids.length) return null;
   const rows = await db.select({ memberId: schema.supportRoleMembers.memberId }).from(schema.supportRoleMembers)
     .innerJoin(schema.members, eq(schema.members.id, schema.supportRoleMembers.memberId))
-    .where(and(eq(schema.supportRoleMembers.roleId, supportTeamId), eq(schema.members.status, "active"))).all();
-  return { name: role.name, memberIds: [...new Set(rows.map((r) => r.memberId))] };
+    .where(and(inArray(schema.supportRoleMembers.roleId, ids), eq(schema.members.status, "active"))).all();
+  return { names: roles.map((r) => r.name), memberIds: [...new Set(rows.map((r) => r.memberId))] };
 }
