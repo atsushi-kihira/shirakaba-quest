@@ -8,6 +8,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Loader2 } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { MemberAvatar } from "@/components/member-avatar";
+import { useAdviceViewpoints } from "@/hooks/use-advice-viewpoints";
 import { mtlrYmLabel, summarizeChapter, totalColor } from "@shared/mtlr";
 import { MtlrMemberAnalysis } from "./_stats-member-view";
 import { COLOR_CLASS, MTLR_QUERY_KEY, personHistory, rankInReport, useIsStatsAdmin, useMemberAdvice, useMtlrData } from "./_stats-shared";
@@ -18,7 +19,8 @@ export function AdminStatsMemberScreen() {
   const { data, isLoading, isError } = useMtlrData();
   const reports = data?.reports;
   const statsAdmin = useIsStatsAdmin();
-  const advice = useMemberAdvice(reports ?? [], personKey);
+  const viewpoints = useAdviceViewpoints("mtlr", true);
+  const advice = useMemberAdvice(reports ?? [], personKey, viewpoints);
   const hist = useMemo(() => personHistory(reports ?? [], personKey), [reports, personKey]);
 
   if (isLoading) {

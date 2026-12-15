@@ -3,19 +3,22 @@
 // 月ごとのレポートを取り込み、表の再現・チャプター全体の分析・メンバーごとの推移とアドバイスを見られる。
 // 当面は管理者だけの機能。
 // =============================================================
+import { useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import { mtlrYmLabel } from "@shared/mtlr";
-import { useIsStatsAdmin, useMtlrData } from "./_stats-shared";
+import { mtlrViewpointCounter, useIsStatsAdmin, useMtlrData } from "./_stats-shared";
+import { AdviceViewpointsManager } from "./_advice-viewpoints-manager";
 import { MtlrTable } from "./_stats-table";
 import { MtlrChapterAnalysis } from "./_stats-chapter";
 import { MtlrImportPanel } from "./_stats-import";
 import { MtlrLinkPanel, MtlrReportList } from "./_stats-manage";
 
-type Tab = "table" | "chapter" | "import";
+type Tab = "table" | "chapter" | "advice" | "import";
 const TABS: { key: Tab; label: string }[] = [
   { key: "table", label: "📋 月ごとの表" },
   { key: "chapter", label: "📊 チャプターの分析" },
+  { key: "advice", label: "💡 アドバイス観点" },
   { key: "import", label: "📥 取り込み・管理" },
 ];
 
@@ -24,16 +27,18 @@ export function AdminStatsScreen() {
   const statsAdmin = useIsStatsAdmin();
   const [params, setParams] = useSearchParams();
 
-  const reports = data?.reports ?? [];
+  const reports = useMemo(() => data?.reports ?? [], [data]);
   const yms = reports.map((r) => r.ym);
   const requestedTab = params.get("tab");
-  const tab: Tab = requestedTab === "chapter" || requestedTab === "import" || requestedTab === "table"
+  const tab: Tab = requestedTab === "chapter" || requestedTab === "import" || requestedTab === "table" || requestedTab === "advice"
     ? requestedTab
     : reports.length === 0 ? "import" : "table";
   const ymParam = params.get("ym");
   const ym = ymParam && yms.includes(ymParam) ? ymParam : yms[yms.length - 1] ?? "";
   const report = reports.find((r) => r.ym === ym);
   const idx = yms.indexOf(ym);
+
+  const counter = useMemo(() => mtlrViewpointCounter(reports), [reports]);
 
   function update(next: { tab?: Tab; ym?: string }) {
     const p = new URLSearchParams(params);
@@ -64,7 +69,7 @@ export function AdminStatsScreen() {
           </button>
         ))}
 
-        {tab !== "import" && reports.length > 0 && (
+        {(tab === "table" || tab === "chapter") && reports.length > 0 && (
           <div className="ml-auto flex items-center gap-1">
             <button type="button" aria-label="一つ前の月" disabled={idx <= 0} onClick={() => update({ ym: yms[idx - 1] })}
               className="w-9 h-9 rounded-xl flex items-center justify-center disabled:opacity-30" style={{ border: "1px solid var(--color-paper-300)", background: "var(--color-paper-50)" }}>
@@ -92,6 +97,8 @@ export function AdminStatsScreen() {
           <MtlrReportList data={data} canDelete={!statsAdmin} />
           {reports.length > 0 && !statsAdmin && <MtlrLinkPanel data={data} />}
         </div>
+      ) : tab === "advice" ? (
+        <AdviceViewpointsManager domain="mtlr" counter={counter} latestLabel={reports.length > 0 ? mtlrYmLabel(reports[reports.length - 1].ym) : ""} readOnly={statsAdmin} />
       ) : !report ? (
         <div className="card-paper p-8 text-center">
           <p className="text-sm mb-3" style={{ color: "var(--color-ink-600)" }}>まだレポートが取り込まれていません。</p>

@@ -12,15 +12,17 @@ import { TrainingFocus } from "./_training-focus";
 import { TrainingImportPanel } from "./_training-import";
 import { TrainingLeaderPanel, TrainingLinkPanel, TrainingLinkSettings, TrainingReportList } from "./_training-manage";
 import { TrainingMemberPanel } from "./_training-member";
-import { useTrainingData, useTrainingLookups } from "./_training-shared";
+import { trainingViewpointCounter, useTrainingData, useTrainingLookups } from "./_training-shared";
+import { AdviceViewpointsManager } from "./_advice-viewpoints-manager";
 import { TrainingSummary, TrainingTable } from "./_training-table";
 import { TrainingTrend } from "./_training-trend";
 
-type Tab = "table" | "focus" | "trend" | "import";
+type Tab = "table" | "focus" | "trend" | "advice" | "import";
 const TABS: { key: Tab; label: string }[] = [
   { key: "table", label: "📋 受講状況の表" },
   { key: "focus", label: "🎯 入会初期のフォーカス" },
   { key: "trend", label: "📈 推移" },
+  { key: "advice", label: "💡 アドバイス観点" },
   { key: "import", label: "📥 取り込み・管理" },
 ];
 
@@ -33,7 +35,8 @@ export function AdminTrainingScreen() {
   const emptyData = useMemo(() => ({ reports: [], members: [], links: [], leaderKeys: [], settings: [] }), []);
   const lookups = useTrainingLookups(data ?? emptyData);
 
-  const reports = data?.reports ?? [];
+  const reports = useMemo(() => data?.reports ?? [], [data]);
+  const counter = useMemo(() => trainingViewpointCounter(reports, lookups), [reports, lookups]);
   const yms = reports.map((r) => r.ym);
   const requestedTab = params.get("tab");
   const tab: Tab = TABS.some((t) => t.key === requestedTab)
@@ -80,7 +83,7 @@ export function AdminTrainingScreen() {
           </button>
         ))}
 
-        {tab !== "import" && tab !== "trend" && reports.length > 0 && (
+        {tab !== "import" && tab !== "trend" && tab !== "advice" && reports.length > 0 && (
           <div className="ml-auto flex items-center gap-1">
             <button type="button" aria-label="一つ前の月" disabled={idx <= 0} onClick={() => update({ ym: yms[idx - 1] })}
               className="w-9 h-9 rounded-xl flex items-center justify-center disabled:opacity-30" style={{ border: "1px solid var(--color-paper-300)", background: "var(--color-paper-50)" }}>
@@ -110,6 +113,8 @@ export function AdminTrainingScreen() {
           {reports.length > 0 && <TrainingLeaderPanel data={data} lookups={lookups} />}
           {!statsAdmin && <TrainingLinkSettings lookups={lookups} />}
         </div>
+      ) : tab === "advice" ? (
+        <AdviceViewpointsManager domain="training" counter={counter} latestLabel={reports.length > 0 ? mtlrYmLabel(reports[reports.length - 1].ym) : ""} readOnly={statsAdmin} />
       ) : !report ? (
         <div className="card-paper p-8 text-center">
           <p className="text-sm mb-3" style={{ color: "var(--color-ink-600)" }}>まだレポートが取り込まれていません。</p>

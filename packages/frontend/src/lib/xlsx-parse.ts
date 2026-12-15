@@ -77,7 +77,32 @@ function serialToDate(serial: number): string {
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")}`;
 }
 
-export async function parseXlsx(buf: ArrayBuffer): Promise<string[][]> {
+export type XlsxSheetTable = { name: string; rows: string[][] };
+
+/** ブックの中の、シートの名前と、ファイルの場所（上から順） */
+async function listSheets(entries: ZipEntry[], read: (name: string) => Promise<string | null>): Promise<{ name: string; path: string }[]> {
+  const names = new Set(entries.map((e) => e.name));
+  const fallback = entries.map((e) => e.name).filter((n) => /^xl\/worksheets\/sheet\d+\.xml$/.test(n))
+    .sort((a, b) => Number(a.match(/(\d+)\.xml$/)![1]) - Number(b.match(/(\d+)\.xml$/)![1]))
+    .map((path, i) => ({ name: `シート${i + 1}`, path }));
+  const wbXml = await read("xl/workbook.xml");
+  const relXml = await read("xl/_rels/workbook.xml.rels");
+  if (!wbXml || !relXml) return fallback;
+  const targets = new Map<string, string>();
+  for (const r of Array.from(parseXml(relXml).getElementsByTagName("Relationship"))) {
+    const t = r.getAttribute("Target") ?? "";
+    targets.set(r.getAttribute("Id") ?? "", t.startsWith("/") ? t.slice(1) : `xl/${t}`);
+  }
+  const out: { name: string; path: string }[] = [];
+  for (const sh of Array.from(parseXml(wbXml).getElementsByTagName("sheet"))) {
+    const rid = sh.getAttribute("r:id") ?? sh.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id") ?? "";
+    const path = targets.get(rid);
+    if (path && names.has(path)) out.push({ name: sh.getAttribute("name") ?? "", path });
+  }
+  return out.length > 0 ? out : fallback;
+}
+
+async function parseWorkbook(buf: ArrayBuffer, onlyFirst: boolean): Promise<XlsxSheetTable[]> {
   const bytes = new Uint8Array(buf);
   const view = new DataView(buf);
   const entries = listZipEntries(view, bytes);
@@ -87,15 +112,9 @@ export async function parseXlsx(buf: ArrayBuffer): Promise<string[][]> {
     return e ? readEntry(view, bytes, e) : null;
   };
 
-  // 最初のシート
-  let sheetPath = "xl/worksheets/sheet1.xml";
-  if (!byName.has(sheetPath)) {
-    const first = entries.map((e) => e.name).filter((n) => /^xl\/worksheets\/sheet\d+\.xml$/.test(n)).sort()[0];
-    if (!first) throw new Error("no_sheet");
-    sheetPath = first;
-  }
-  const sheetXml = await read(sheetPath);
-  if (!sheetXml) throw new Error("no_sheet");
+  let sheets = await listSheets(entries, read);
+  if (sheets.length === 0) throw new Error("no_sheet");
+  if (onlyFirst) sheets = sheets.slice(0, 1);
 
   // 文字列の一覧
   const shared: string[] = [];
@@ -129,34 +148,53 @@ export async function parseXlsx(buf: ArrayBuffer): Promise<string[][]> {
     }
   }
 
-  const doc = parseXml(sheetXml);
-  const table: string[][] = [];
-  for (const rowEl of Array.from(doc.getElementsByTagName("row"))) {
-    const rIdx = Number(rowEl.getAttribute("r")) - 1;
-    const cells: string[] = [];
-    for (const c of Array.from(rowEl.getElementsByTagName("c"))) {
-      const ref = c.getAttribute("r") ?? "";
-      const col = colIndexOf(ref);
-      if (col < 0) continue;
-      const type = c.getAttribute("t");
-      const v = c.getElementsByTagName("v")[0]?.textContent ?? "";
-      let value = "";
-      if (type === "s") value = shared[Number(v)] ?? "";
-      else if (type === "inlineStr") value = Array.from(c.getElementsByTagName("t")).map((t) => t.textContent ?? "").join("");
-      else if (type === "str") value = v;
-      else if (type === "b") value = v === "1" ? "TRUE" : "FALSE";
-      else if (type === "e") value = "";
-      else if (v !== "") {
-        const style = Number(c.getAttribute("s") ?? -1);
-        const num = Number(v);
-        value = style >= 0 && xfIsDate[style] && Number.isFinite(num) && num > 0 ? serialToDate(num) : v;
+  const result: XlsxSheetTable[] = [];
+  for (const sh of sheets) {
+    const sheetXml = await read(sh.path);
+    if (!sheetXml) continue;
+    const doc = parseXml(sheetXml);
+    const table: string[][] = [];
+    for (const rowEl of Array.from(doc.getElementsByTagName("row"))) {
+      const rIdx = Number(rowEl.getAttribute("r")) - 1;
+      const cells: string[] = [];
+      for (const c of Array.from(rowEl.getElementsByTagName("c"))) {
+        const ref = c.getAttribute("r") ?? "";
+        const col = colIndexOf(ref);
+        if (col < 0) continue;
+        const type = c.getAttribute("t");
+        const v = c.getElementsByTagName("v")[0]?.textContent ?? "";
+        let value = "";
+        if (type === "s") value = shared[Number(v)] ?? "";
+        else if (type === "inlineStr") value = Array.from(c.getElementsByTagName("t")).map((t) => t.textContent ?? "").join("");
+        else if (type === "str") value = v;
+        else if (type === "b") value = v === "1" ? "TRUE" : "FALSE";
+        else if (type === "e") value = "";
+        else if (v !== "") {
+          const style = Number(c.getAttribute("s") ?? -1);
+          const num = Number(v);
+          value = style >= 0 && xfIsDate[style] && Number.isFinite(num) && num > 0 ? serialToDate(num) : v;
+        }
+        while (cells.length < col) cells.push("");
+        cells[col] = value;
       }
-      while (cells.length < col) cells.push("");
-      cells[col] = value;
+      const at = Number.isFinite(rIdx) && rIdx >= 0 ? rIdx : table.length;
+      while (table.length < at) table.push([]);
+      table[at] = cells;
     }
-    const at = Number.isFinite(rIdx) && rIdx >= 0 ? rIdx : table.length;
-    while (table.length < at) table.push([]);
-    table[at] = cells;
+    // 1つ目だけ読むときは空行を除く。全シートを読むときは、Excelの行番号とずれないように、空行も残す
+    result.push({ name: sh.name, rows: onlyFirst ? table.filter((r) => r.some((c) => c.trim() !== "")) : table.map((r) => r ?? []) });
   }
-  return table.filter((r) => r.some((c) => c.trim() !== ""));
+  return result;
+}
+
+/** 最初のシートだけを、行×列の文字列の表にする */
+export async function parseXlsx(buf: ArrayBuffer): Promise<string[][]> {
+  const sheets = await parseWorkbook(buf, true);
+  if (sheets.length === 0) throw new Error("no_sheet");
+  return sheets[0].rows;
+}
+
+/** すべてのシートを、名前つきで読む（空行も、Excelの行番号のまま残す） */
+export async function parseXlsxSheets(buf: ArrayBuffer): Promise<XlsxSheetTable[]> {
+  return parseWorkbook(buf, false);
 }

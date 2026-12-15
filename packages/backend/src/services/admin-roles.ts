@@ -22,6 +22,9 @@ const STATS_ADMIN_ALLOWED: { method: string; path: string }[] = [
   { method: "POST", path: "/api/admin/mtlr/preview" },
   { method: "POST", path: "/api/admin/mtlr/import" },
   { method: "GET", path: "/api/admin/training/all" },
+  // アドバイス観点は「見る」だけ（追加・変更・削除はできない）
+  { method: "GET", path: "/api/admin/mtlr/advice-viewpoints" },
+  { method: "GET", path: "/api/admin/training/advice-viewpoints" },
   { method: "POST", path: "/api/admin/training/preview" },
   { method: "POST", path: "/api/admin/training/import" },
 ];

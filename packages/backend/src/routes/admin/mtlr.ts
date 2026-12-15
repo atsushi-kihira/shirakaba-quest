@@ -6,6 +6,7 @@
 // DELETE /api/admin/mtlr/reports/:ym        — その月のレポートを削除
 // PUT    /api/admin/mtlr/links              — 名前とメンバーを手でひも付ける（memberId: null は「メンバーではない」）
 // DELETE /api/admin/mtlr/links/:personKey   — 手でのひも付けを取り消す（自動の当てはめに戻す）
+// GET/POST/PATCH/DELETE /api/admin/mtlr/advice-viewpoints — アドバイス観点（編集できる知見。advice-viewpoints.ts）
 //
 // 当面は管理者だけの機能。一般メンバー向けに開くときは、本人の行だけを返す専用のAPIを別に作ること
 // （ここの /all は全員の数字を返すので、そのまま開放しない）。
@@ -14,11 +15,14 @@ import { Hono } from "hono";
 import { eq, inArray } from "drizzle-orm";
 import { createDb, schema } from "../../db/index.ts";
 import { newId } from "../../services/auth.ts";
+import { adviceViewpointRoutes } from "./advice-viewpoints.ts";
 import { autoLinkUnmatchedRows, resolvePeople, validateImportRows } from "../../services/mtlr.ts";
 import { MTLR_STANDARD, mtlrDisplayName, mtlrPersonKey, mtlrYmOf } from "@shared/mtlr";
 import type { Env, Variables } from "../../types.ts";
 
 export const adminMtlrRoutes = new Hono<{ Bindings: Env; Variables: Variables }>();
+
+adminMtlrRoutes.route("/advice-viewpoints", adviceViewpointRoutes("mtlr")); // アドバイス観点（編集できる知見）
 
 const err = (code: string, message: string) => ({ error: { code, message } });
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;

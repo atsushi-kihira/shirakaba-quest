@@ -2,6 +2,7 @@
 // メンバー本人向け：メンバートラフィックライトレポート（MTLR）・トレーニングレポートの、自分のデータ
 // GET /api/me/reports/stats     — 自分の月ごとのメンバートラフィックライトレポートの数字と、チャプター全体の平均
 // GET /api/me/reports/training  — 自分の月ごとのトレーニング受講状況と、チャプター全体の受講率
+// GET /api/me/reports/advice-viewpoints/:domain — アドバイス観点（有効で「本人にも見せる」ものだけ。運営用のメモは返さない）
 //
 // 【プライバシー】ここで返すのは、ログインしている本人の行だけ。ほかの人の名前・数字・順位は一切返さない。
 // チャプター全体の数字は、人数・平均・受講率などの集計値だけ（個人は特定できない）。
@@ -13,6 +14,7 @@ import { eq } from "drizzle-orm";
 import { createDb, schema } from "../db/index.ts";
 import { authMiddleware } from "../middleware/auth.ts";
 import { autoLinkUnmatchedRows } from "../services/mtlr.ts";
+import { isAdviceDomain, listViewpointsForMember } from "../services/advice-viewpoints.ts";
 import { autoLinkTrainingRows, latestMtlrScores, pickLeaderTrack } from "../services/training.ts";
 import { summarizeChapter } from "@shared/mtlr";
 import { COUNTED_KEYS, JOURNEY_KEYS, TRAINING_KEYS, countTaken, perTrainingRate, summarizeRate, type TrainingCells, type TrainingKey } from "@shared/training";
@@ -161,4 +163,15 @@ meReportsRoutes.get("/training", async (c) => {
   for (const s of settings) if (s.url) urls[s.trainingKey] = s.url;
 
   return c.json({ data: { linked: data.length > 0, displayName, joinedDate: me.joinedDate, leaderTrack, urls, reports: data } });
+});
+
+// ---- GET /advice-viewpoints/:domain ----
+// 自分の画面で、アドバイスを出すための「観点」。本人に見せてよいものだけ（運営だけの観点・運営用のメモは、ここでは返さない）
+meReportsRoutes.get("/advice-viewpoints/:domain", async (c) => {
+  const db = createDb(c.env.DB);
+  const me = await findMe(db, c.get("userId"), c.get("userType"));
+  if (!me) return c.json({ data: [] });
+  const domain = c.req.param("domain");
+  if (!isAdviceDomain(domain)) return c.json({ error: { code: "not_found", message: "見つかりませんでした" } }, 404);
+  return c.json({ data: await listViewpointsForMember(db, domain) });
 });

@@ -8,6 +8,8 @@ import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Loader2 } from "lucide-react";
 import { api } from "@/lib/api";
+import { useAdviceViewpoints } from "@/hooks/use-advice-viewpoints";
+import { applyMtlrViewpoints } from "@shared/advice-viewpoints";
 import { buildMemberAdvice, mtlrYmLabel, totalColor, type MtlrRaw } from "@shared/mtlr";
 import { MtlrMemberAnalysis } from "@/screens/admin/_stats-member-view";
 import { COLOR_CLASS } from "@/screens/admin/_stats-shared";
@@ -32,11 +34,14 @@ export function MyStatsScreen() {
   });
 
   const reports = useMemo(() => data?.reports ?? [], [data]);
+  const viewpoints = useAdviceViewpoints("mtlr", false);
   const advice = useMemo(() => {
     if (reports.length === 0) return null;
     const last = reports[reports.length - 1];
-    return buildMemberAdvice(reports.map((r) => ({ ym: r.ym, raw: r.raw })), { rank: last.chapter.rank, count: last.chapter.count, averageScore: last.chapter.averageScore, maxMeetings: last.chapter.maxMeetings });
-  }, [reports]);
+    const points = reports.map((r) => ({ ym: r.ym, raw: r.raw }));
+    const chapter = { rank: last.chapter.rank, count: last.chapter.count, averageScore: last.chapter.averageScore, maxMeetings: last.chapter.maxMeetings };
+    return applyMtlrViewpoints(buildMemberAdvice(points, chapter), { history: points, chapter }, viewpoints, false);
+  }, [reports, viewpoints]);
 
   return (
     <div className="max-w-5xl mx-auto px-4 py-6 pb-24 space-y-5">

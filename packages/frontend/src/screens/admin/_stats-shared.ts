@@ -4,6 +4,7 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import { applyMtlrViewpoints, buildMtlrContext, mtlrViewpointMatches, type AdviceViewpoint } from "@shared/advice-viewpoints";
 import { useAuthStore } from "@/stores/auth-store";
 import {
   MTLR_CATEGORY_ORDER, buildMemberAdvice, computeMtlr, summarizeChapter, totalColor,
@@ -102,15 +103,29 @@ export function chapterContext(report: MtlrReportData, personKey: string): Chapt
   return { rank: rankInReport(report, personKey), count: s.count, averageScore: s.averageScore, maxMeetings: s.maxMeetings };
 }
 
-/** メンバー1人ぶんのアドバイス */
-export function useMemberAdvice(reports: MtlrReportData[], personKey: string) {
+/** メンバー1人ぶんのアドバイス（基本のアドバイス＋アドバイス観点から出るアドバイス。管理画面なので、運営だけの観点も含む） */
+export function useMemberAdvice(reports: MtlrReportData[], personKey: string, viewpoints: AdviceViewpoint[] = []) {
   return useMemo(() => {
     const hist = personHistory(reports, personKey);
     if (hist.length === 0) return null;
     const points: MtlrHistoryPoint[] = hist.map((h) => ({ ym: h.report.ym, raw: h.row.raw }));
     const last = hist[hist.length - 1];
-    return buildMemberAdvice(points, chapterContext(last.report, personKey));
-  }, [reports, personKey]);
+    const chapter = chapterContext(last.report, personKey);
+    return applyMtlrViewpoints(buildMemberAdvice(points, chapter), { history: points, chapter }, viewpoints, true);
+  }, [reports, personKey, viewpoints]);
+}
+
+/** 最新のレポートで、その観点に当てはまる人数を数える関数（アドバイス観点の画面用） */
+export function mtlrViewpointCounter(reports: MtlrReportData[]): ((vp: AdviceViewpoint) => { matched: number; total: number }) | null {
+  const last = reports[reports.length - 1];
+  if (!last) return null;
+  const contexts = last.rows.flatMap((row) => {
+    const hist = personHistory(reports, row.personKey);
+    const points: MtlrHistoryPoint[] = hist.map((h) => ({ ym: h.report.ym, raw: h.row.raw }));
+    const ctx = buildMtlrContext({ history: points, chapter: chapterContext(last, row.personKey) });
+    return ctx ? [ctx] : [];
+  });
+  return (vp) => ({ matched: contexts.filter((c) => mtlrViewpointMatches(vp, c)).length, total: contexts.length });
 }
 
 export { MTLR_CATEGORY_ORDER };

@@ -342,6 +342,10 @@ export type AdviceItem = {
   icon: string;
   title: string;
   body: string;
+  /** 運営だけに見せるアドバイス（アドバイス観点で「運営だけに見せる」にしたもの） */
+  adminOnly?: boolean;
+  /** アドバイス観点から出たアドバイスの元（advice_viewpoints.id） */
+  viewpointId?: string;
 };
 
 export type ChapterContext = {
@@ -490,15 +494,6 @@ export function buildMemberAdvice(history: MtlrHistoryPoint[], chapter?: Chapter
   }
   if (received >= 20 && latest.raw.tyfcb < 380) {
     items.push({ kind: "watch", icon: "💴", title: "もらったリファーラルが、サンキュー金額に届いていません", body: `もらったリファーラルは${received}件ですが、サンキュー金額は${latest.raw.tyfcb.toLocaleString()}千円です。成約したものの報告（サンキュースリップ）が、まだ出ていないかもしれません。` });
-  }
-  if (b.categories.oneToOne.points >= 20 && b.categories.referrals.points <= 15) {
-    items.push({ kind: "watch", icon: "🤝", title: "1to1はたくさんしています", body: "1to1の回数は十分です。会って分かった相手の強みを、リファーラルにつなげると、点数がさらに伸びます。" });
-  }
-  if (history.length >= 3 && history.slice(-3).every((h) => h.raw.visitors === 0)) {
-    items.push({ kind: "watch", icon: "🚪", title: "ビジターが3回続けて0名です", body: "ビジターは満点が25点と、いちばん配点が大きい項目です。まず1名の招待から始めてみましょう。" });
-  }
-  if (given >= 10 && latest.raw.refOutRate < 40) {
-    items.push({ kind: "info", icon: "🏢", title: "内与が中心です。外与も増やしましょう", body: `渡したリファーラルのうち、外与（チャプター外の知人や企業をメンバーに紹介したもの）は${latest.raw.refOutRate}%です。内与は、自分がメンバーのお客様になることで、メンバーのサービスを深く知る大切な行動です。ただ、内与が多いとサンキュー金額は少額になりがちです。チャプター外のお客様のご紹介（外与）を意識すると、メンバーへの貢献度が高まります。` });
   }
 
   // ---- 見方のメモ ----

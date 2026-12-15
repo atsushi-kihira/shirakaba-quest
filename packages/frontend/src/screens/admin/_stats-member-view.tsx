@@ -9,6 +9,7 @@ import {
 } from "@shared/mtlr";
 import { ChartCard, TrendChart } from "./_stats-charts";
 import { COLOR_CLASS, cellColor, fmtJpDate, ymShort } from "./_stats-shared";
+import { LinkifiedText } from "@/components/linkified-text";
 
 const COLOR_WORD: Record<MtlrColor, string> = { green: "緑", yellow: "黄", red: "赤", gray: "グレー" };
 const CAT_COLOR = (k: MtlrCategoryKey) => `var(--mtlr-cat-${k})`;
@@ -108,19 +109,42 @@ export function MtlrMemberAnalysis({ name, points, chapterAvg, advice, monthHref
                 <section key={sec.kind}>
                   <h3 className="text-sm font-semibold mb-1.5" style={{ color: "var(--color-ink-700)" }}>{sec.title}</h3>
                   <ul className="space-y-2">
-                    {items.map((it) => (
-                      <li key={it.title} className="rounded-xl px-3 py-2.5 text-sm" style={{ background: "var(--color-paper-100)" }}>
-                        <div className="font-medium" style={{ color: "var(--color-ink-900)" }}>{it.icon} {it.title}</div>
-                        <div className="mt-0.5" style={{ color: "var(--color-ink-700)" }}>{it.body}</div>
-                      </li>
-                    ))}
+                    {items.map((it, idx) => {
+                      const head = (
+                        <>
+                          {it.icon} {it.title}
+                          {it.adminOnly && (
+                            <span className="ml-2 align-middle text-[10px] px-1.5 py-0.5 rounded-full font-medium" title="アドバイス観点で「運営だけに見せる」にした内容です。本人の画面には出ません"
+                              style={{ background: "var(--color-ink-800)", color: "white" }}>運営だけに表示</span>
+                          )}
+                        </>
+                      );
+                      // アドバイス観点から出た文章は長いので、折りたたみにする（各分類の、最初の2つだけ開いておく）
+                      if (it.viewpointId) {
+                        const order = items.slice(0, idx).filter((x) => x.viewpointId).length;
+                        return (
+                          <li key={it.viewpointId} className="rounded-xl px-3 py-2.5 text-sm" style={{ background: "var(--color-paper-100)" }}>
+                            <details open={order < 2}>
+                              <summary className="font-medium cursor-pointer" style={{ color: "var(--color-ink-900)" }}>{head}</summary>
+                              <LinkifiedText text={it.body} newTab className="mt-1 leading-relaxed" style={{ color: "var(--color-ink-700)" }} />
+                            </details>
+                          </li>
+                        );
+                      }
+                      return (
+                        <li key={it.title} className="rounded-xl px-3 py-2.5 text-sm" style={{ background: "var(--color-paper-100)" }}>
+                          <div className="font-medium" style={{ color: "var(--color-ink-900)" }}>{head}</div>
+                          <LinkifiedText text={it.body} newTab className="mt-0.5 leading-relaxed" style={{ color: "var(--color-ink-700)" }} />
+                        </li>
+                      );
+                    })}
                   </ul>
                 </section>
               );
             })}
           </div>
           <p className="text-xs mt-4" style={{ color: "var(--color-ink-500)" }}>
-            アドバイスは、レポートの数字から決まったルールで作っています。数字に表れない事情（病気・出張・入会したばかりなど）は反映されていません。
+            アドバイスは、レポートの数字から、決まったルールと「アドバイス観点」（運営が育てている伝えたいこと）で作っています。数字に表れない事情（病気・出張・入会したばかりなど）は反映されていません。
           </p>
         </div>
       )}

@@ -99,43 +99,68 @@ export function useMemberListOptions(storageKey: string): {
   return { sort, group, setSort, setGroup };
 }
 
-const selectStyle = { background: "var(--color-paper-50)", border: "1.5px solid var(--color-paper-300)", color: "var(--color-ink-800)" } as const;
+/** 選択肢を、押して選ぶボタンで全部見せる（プルダウンだと、狭い場所で選択肢が隠れてしまうため） */
+function ChoiceGroup<K extends string>({ icon, title, value, options, hint, onChange }: {
+  icon: string; title: string; value: K; options: { key: K; label: string }[]; hint: string; onChange: (k: K) => void;
+}) {
+  return (
+    <div role="radiogroup" aria-label={title} className="min-w-0">
+      <p className="text-sm font-semibold mb-1.5" style={{ color: "var(--color-ink-700)" }}>{icon} {title}</p>
+      <div className="flex flex-wrap gap-1.5">
+        {options.map((o) => {
+          const active = o.key === value;
+          return (
+            <button key={o.key} type="button" role="radio" aria-checked={active} onClick={() => onChange(o.key)}
+              className="px-3 py-1.5 rounded-full text-xs font-medium transition"
+              style={{
+                background: active ? "var(--color-brand)" : "var(--color-paper-50)",
+                color: active ? "white" : "var(--color-ink-700)",
+                border: `1.5px solid ${active ? "var(--color-brand)" : "var(--color-paper-300)"}`,
+              }}>
+              {o.label}
+            </button>
+          );
+        })}
+      </div>
+      <p className="text-[11px] mt-1.5 leading-relaxed" style={{ color: "var(--color-ink-400)" }}>{hint}</p>
+    </div>
+  );
+}
 
 export function MemberListOptions({ sort, group, onSort, onGroup }: {
   sort: MemberSortKey; group: MemberGroupKey; onSort: (s: MemberSortKey) => void; onGroup: (g: MemberGroupKey) => void;
 }) {
   const { appTitle, termBusinessCommunity } = useSettings();
-  const sortLabels: Record<MemberSortKey, string> = useMemo(() => ({
-    registered_desc: `${appTitle}のアカウント登録が新しい順`,
-    registered_asc: `${appTitle}のアカウント登録が古い順`,
-    joined_desc: `${termBusinessCommunity}入会が新しい順`,
-    joined_asc: `${termBusinessCommunity}入会が古い順`,
+  const sortOptions: { key: MemberSortKey; label: string }[] = useMemo(() => [
+    { key: "registered_desc", label: "登録が新しい順" },
+    { key: "registered_asc", label: "登録が古い順" },
+    { key: "joined_desc", label: "入会が新しい順" },
+    { key: "joined_asc", label: "入会が古い順" },
+  ], []);
+  const sortHints: Record<MemberSortKey, string> = useMemo(() => ({
+    registered_desc: `${appTitle}のアカウント登録が、新しい人から順に並べています`,
+    registered_asc: `${appTitle}のアカウント登録が、古い人から順に並べています`,
+    joined_desc: `${termBusinessCommunity}への入会が、新しい人から順に並べています`,
+    joined_asc: `${termBusinessCommunity}への入会が、古い人から順に並べています`,
   }), [appTitle, termBusinessCommunity]);
-  const groupLabels: Record<MemberGroupKey, string> = {
-    none: "分けない（全員を順番に並べる）",
-    prefecture: "会社・屋号の所在地（都道府県）で分ける",
-    joined_year: `${termBusinessCommunity}入会年で分ける`,
+  const groupOptions: { key: MemberGroupKey; label: string }[] = [
+    { key: "none", label: "分けない" },
+    { key: "prefecture", label: "所在地で分ける" },
+    { key: "joined_year", label: "入会年で分ける" },
+  ];
+  const groupHints: Record<MemberGroupKey, string> = {
+    none: "全員を、1つの一覧に順番に並べます",
+    prefecture: "会社・屋号の所在地（都道府県）ごとに、見出しをつけて分けます",
+    joined_year: `${termBusinessCommunity}に入会した年ごとに、見出しをつけて分けます`,
   };
   const changed = sort !== DEFAULT_SORT || group !== DEFAULT_GROUP;
   return (
-    <div className="mb-4 grid gap-2 sm:grid-cols-2">
-      <label className="flex items-center gap-2 text-sm min-w-0" style={{ color: "var(--color-ink-600)" }}>
-        <span className="font-medium shrink-0">↕️ 並び順</span>
-        <select value={sort} onChange={(e) => onSort(e.target.value as MemberSortKey)}
-          className="flex-1 min-w-0 rounded-xl px-2 py-1.5 text-sm outline-none" style={selectStyle}>
-          {SORT_KEYS.map((k) => <option key={k} value={k}>{sortLabels[k]}</option>)}
-        </select>
-      </label>
-      <label className="flex items-center gap-2 text-sm min-w-0" style={{ color: "var(--color-ink-600)" }}>
-        <span className="font-medium shrink-0">🗂️ 分け方</span>
-        <select value={group} onChange={(e) => onGroup(e.target.value as MemberGroupKey)}
-          className="flex-1 min-w-0 rounded-xl px-2 py-1.5 text-sm outline-none" style={selectStyle}>
-          {GROUP_KEYS.map((k) => <option key={k} value={k}>{groupLabels[k]}</option>)}
-        </select>
-      </label>
+    <div className="mb-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
+      <ChoiceGroup icon="↕️" title="並び順" value={sort} options={sortOptions} hint={sortHints[sort]} onChange={onSort} />
+      <ChoiceGroup icon="🗂️" title="分け方" value={group} options={groupOptions} hint={groupHints[group]} onChange={onGroup} />
       {changed && (
         <button type="button" onClick={() => { onSort(DEFAULT_SORT); onGroup(DEFAULT_GROUP); }}
-          className="justify-self-start text-xs font-medium px-2.5 py-1.5 rounded-full sm:col-span-2"
+          className="justify-self-start text-xs font-medium px-2.5 py-1.5 rounded-full sm:col-span-2 lg:col-span-1"
           style={{ background: "var(--color-paper-200)", color: "var(--color-ink-600)" }}>
           標準の並びに戻す
         </button>

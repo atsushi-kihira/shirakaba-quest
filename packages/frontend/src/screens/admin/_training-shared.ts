@@ -4,6 +4,7 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import { buildTrainingContext, trainingViewpointMatches, type AdviceViewpoint } from "@shared/advice-viewpoints";
 import {
   FOCUS_KEYS, TRAINING_BY_KEY, TRAINING_KEYS, cellStatus, focusState, isFirstYear, isTaken, tenureMonths,
   type CellStatus, type FocusState, type TrainingCells, type TrainingKey,
@@ -130,3 +131,11 @@ export const FOCUS_STATE_LABEL: Record<FocusState, string> = {
 export const FOCUS_STATE_CLASS: Record<FocusState, string> = {
   done: "mtlr-green", due: "mtlr-yellow", overdue: "mtlr-red", upcoming: "",
 };
+
+/** 最新のレポートで、その観点に当てはまる人数を数える関数（アドバイス観点の画面用） */
+export function trainingViewpointCounter(reports: TrainingReportData[], lookups: TrainingLookups): ((vp: AdviceViewpoint) => { matched: number; total: number }) | null {
+  const report = reports[reports.length - 1];
+  if (!report) return null;
+  const contexts = report.rows.map((row) => buildTrainingContext({ cells: row.cells, months: rowTenure(row, report, lookups), leader: lookups.leaderKeys.has(row.personKey) }));
+  return (vp) => ({ matched: contexts.filter((c) => trainingViewpointMatches(vp, c)).length, total: contexts.length });
+}

@@ -7,6 +7,7 @@
 // PUT    /api/admin/training/links               — 名前とメンバーを手でひも付ける（メンバートラフィックライトレポートと共通。memberId: null は「メンバーではない」）
 // DELETE /api/admin/training/links/:personKey    — 手でのひも付けを取り消す
 // PUT    /api/admin/training/settings/:key       — 講座の説明ページのリンク
+// GET/POST/PATCH/DELETE /api/admin/training/advice-viewpoints — アドバイス観点（編集できる知見。advice-viewpoints.ts）
 //
 // 当面は管理者だけの機能。一般メンバー向けに開くときは、本人の行だけを返す専用のAPIを別に作ること
 // （ここの /all は全員の受講状況を返すので、そのまま開放しない）。
@@ -14,6 +15,7 @@
 import { Hono } from "hono";
 import { eq, inArray } from "drizzle-orm";
 import { createDb, schema } from "../../db/index.ts";
+import { adviceViewpointRoutes } from "./advice-viewpoints.ts";
 import { newId } from "../../services/auth.ts";
 import { resolvePeople } from "../../services/mtlr.ts";
 import { autoLinkTrainingRows, latestMtlrScores, pickLeaderTrack, validateTrainingRows } from "../../services/training.ts";
@@ -22,6 +24,8 @@ import { TRAINING_KEYS, type TrainingCells } from "@shared/training";
 import type { Env, Variables } from "../../types.ts";
 
 export const adminTrainingRoutes = new Hono<{ Bindings: Env; Variables: Variables }>();
+
+adminTrainingRoutes.route("/advice-viewpoints", adviceViewpointRoutes("training")); // アドバイス観点（編集できる知見）
 
 const err = (code: string, message: string) => ({ error: { code, message } });
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;

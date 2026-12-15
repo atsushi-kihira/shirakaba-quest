@@ -73,19 +73,20 @@ export function JoinedRangeFilter({ value, onChange }: { value: JoinedRange; onC
   const swapped = !!value.from && !!value.to && value.from > value.to;
   return (
     <div className="mb-4">
-      <div className="flex items-center gap-2 flex-wrap text-sm" style={{ color: "var(--color-ink-600)" }}>
-        <span className="font-medium">📅 {termBusinessCommunity}入会日</span>
+      <p className="text-sm font-semibold mb-1.5" style={{ color: "var(--color-ink-700)" }}>📅 {termBusinessCommunity}入会日で絞り込む</p>
+      <div className="grid grid-cols-[auto_1fr] items-center gap-x-2 gap-y-1.5 text-sm" style={{ color: "var(--color-ink-600)" }}>
+        <span className="text-xs font-medium">から</span>
         <YearMonthSelect value={value.from} label="入会日（開始）" defaultMonth={1} onChange={(v) => onChange({ ...value, from: v })} />
-        <span>〜</span>
+        <span className="text-xs font-medium">まで</span>
         <YearMonthSelect value={value.to} label="入会日（終了）" defaultMonth={12} onChange={(v) => onChange({ ...value, to: v })} />
-        {isJoinedRangeActive(value) && (
-          <button type="button" onClick={() => onChange(EMPTY_JOINED_RANGE)}
-            className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1.5 rounded-full"
-            style={{ background: "var(--color-paper-200)", color: "var(--color-ink-600)" }}>
-            <X size={12} />範囲をクリア
-          </button>
-        )}
       </div>
+      {isJoinedRangeActive(value) && (
+        <button type="button" onClick={() => onChange(EMPTY_JOINED_RANGE)}
+          className="mt-1.5 inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1.5 rounded-full"
+          style={{ background: "var(--color-paper-200)", color: "var(--color-ink-600)" }}>
+          <X size={12} />範囲をクリア
+        </button>
+      )}
       {swapped && (
         <p className="text-xs mt-1" style={{ color: "var(--color-brand)" }}>開始の年月が終了より後になっています。入れ替えてご確認ください。</p>
       )}

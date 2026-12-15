@@ -1,7 +1,7 @@
 // =============================================================
 // Drizzle ORM スキーマ定義 (D1/SQLite)
 // =============================================================
-import { sqliteTable, text, integer, real, primaryKey, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { sqliteTable, text, integer, real, primaryKey, uniqueIndex, index } from "drizzle-orm/sqlite-core";
 
 export const members = sqliteTable("members", {
   id:                  text("id").primaryKey(),
@@ -1799,3 +1799,28 @@ export const trainingSettings = sqliteTable("training_settings", {
   url:         text("url").notNull().default(""),
   updatedAt:   integer("updated_at").notNull(),
 });
+
+// ---- アドバイス観点（MTLR・トレーニングレポートのアドバイスの元になる、運営が編集できる知見） ----
+export const adviceViewpoints = sqliteTable(
+  "advice_viewpoints",
+  {
+    id:           text("id").primaryKey(),
+    domain:       text("domain").notNull(),                        // 'mtlr' | 'training'
+    title:        text("title").notNull(),
+    body:         text("body").notNull(),
+    icon:         text("icon").notNull().default("💡"),
+    kind:         text("kind").notNull().default("info"),           // 'good' | 'next' | 'watch' | 'info'
+    conditionKey: text("condition_key").notNull().default("always"),
+    threshold:    real("threshold"),
+    target:       text("target").notNull().default("all"),          // 'all' | 'new' | 'veteran'
+    scoreMin:     integer("score_min"),                             // MTLRだけ
+    scoreMax:     integer("score_max"),                             // MTLRだけ
+    visibility:   text("visibility").notNull().default("member"),   // 'member' | 'admin'
+    note:         text("note").notNull().default(""),                // 運営用のメモ。本人には見せない
+    enabled:      integer("enabled").notNull().default(1),
+    sortOrder:    integer("sort_order").notNull().default(0),
+    createdAt:    integer("created_at").notNull(),
+    updatedAt:    integer("updated_at").notNull(),
+  },
+  (t) => [index("idx_advice_viewpoints_domain").on(t.domain, t.sortOrder)]
+);

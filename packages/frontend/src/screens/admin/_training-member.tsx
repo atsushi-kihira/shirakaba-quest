@@ -10,8 +10,11 @@ import {
 } from "@shared/training";
 import type { FocusState } from "@shared/training";
 import { mtlrYmLabel } from "@shared/mtlr";
+import { trainingViewpointItems } from "@shared/advice-viewpoints";
+import { useAdviceViewpoints } from "@/hooks/use-advice-viewpoints";
 import { ChartCard, TrendChart } from "./_stats-charts";
 import { TrainingNameButton } from "./_training-info";
+import { LinkifiedText } from "@/components/linkified-text";
 import {
   FOCUS_STATE_CLASS, FOCUS_STATE_LABEL, evaluateRow, focusItems, isFirstYear, shortDate, ymShort,
   type TrainingLookups, type TrainingReportData,
@@ -36,6 +39,8 @@ export function TrainingMemberPanel({ reports, reportIndex, personKey, lookups, 
   const report = reports[reportIndex];
   const row = report.rows.find((r) => r.personKey === personKey);
   const topRef = useRef<HTMLDivElement>(null);
+  // アドバイス観点（運営が育てているアドバイス）。管理画面では運営だけの観点も、本人の画面では本人に見せるものだけ
+  const viewpoints = useAdviceViewpoints("training", !self);
   // 管理画面で表の名前を押したとき、開いたレポートの先頭まで画面を動かす（表を見たままで気づかないため）。マイページ（閉じるボタンなし）では動かさない
   useEffect(() => {
     if (onClose && row) topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -65,6 +70,7 @@ export function TrainingMemberPanel({ reports, reportIndex, personKey, lookups, 
   const missingJourney = !first ? JOURNEY_KEYS.filter((k) => !isTaken(row.cells[k])) : [];
   const missingLeader = leader ? TRAINING_DEFS.filter((d) => d.group === "leader" && !isTaken(row.cells[d.key])) : [];
   const tltMissing = first && !isTaken(row.cells.tlt);
+  const viewpointItems = trainingViewpointItems({ cells: row.cells, months: ev.months, leader }, viewpoints, !self);
 
   return (
     <div ref={topRef} className="card-paper p-5 space-y-4 scroll-mt-4">
@@ -160,6 +166,28 @@ export function TrainingMemberPanel({ reports, reportIndex, personKey, lookups, 
               ))}
             </ul>
           )}
+        </section>
+      )}
+
+      {viewpointItems.length > 0 && (
+        <section>
+          <h3 className="font-semibold text-sm mb-2" style={{ color: "var(--color-ink-800)" }}>💡 アドバイス</h3>
+          <ul className="space-y-2">
+            {viewpointItems.map((it, idx) => (
+              <li key={it.viewpointId ?? it.title} className="rounded-xl px-3 py-2.5 text-sm" style={{ background: "var(--color-paper-100)", border: "1px solid var(--color-paper-300)" }}>
+                <details open={idx < 2}>
+                  <summary className="font-medium cursor-pointer" style={{ color: "var(--color-ink-900)" }}>
+                    {it.icon} {it.title}
+                    {it.adminOnly && (
+                      <span className="ml-2 align-middle text-[10px] px-1.5 py-0.5 rounded-full font-medium" title="アドバイス観点で「運営だけに見せる」にした内容です。本人の画面には出ません"
+                        style={{ background: "var(--color-ink-800)", color: "white" }}>運営だけに表示</span>
+                    )}
+                  </summary>
+                  <LinkifiedText text={it.body} newTab className="mt-1 leading-relaxed" style={{ color: "var(--color-ink-700)" }} />
+                </details>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 
