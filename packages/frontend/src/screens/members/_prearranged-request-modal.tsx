@@ -7,7 +7,8 @@ import { DurationSelect } from "@/components/duration-select";
 import { useDefaultMeetingDuration } from "@/hooks/use-default-meeting-duration";
 import { OneOnOneEventSelector } from "@/components/oneonone-event-selector";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { X, Loader2, CalendarClock } from "lucide-react";
+import { X, Loader2, CalendarClock, CheckCircle } from "lucide-react";
+import { ConferenceUrlRow } from "@/components/conference-url-row";
 import { api, ApiError } from "@/lib/api";
 import { useAuthStore } from "@/stores/auth-store";
 import { DEFAULT_START_TIME, addMinutesToTime } from "@/lib/meeting-time";
@@ -59,6 +60,8 @@ export function PrearrangedRequestModal({
   const [note, setNote] = useState("");
   const [notifyByEmail, setNotifyByEmail] = useState(true);
   const [error, setError] = useState("");
+  // 申込が完了したあと、会議URLが発行されていれば、URLを見せてコピーできる画面に切り替える
+  const [sent, setSent] = useState<{ url: string; startAt: string } | null>(null);
 
   const { data: zoomData } = useQuery<ZoomStatus>({
     queryKey: ["scheduler", "zoom-status"],
@@ -92,10 +95,36 @@ export function PrearrangedRequestModal({
     },
     onSuccess: (res) => {
       qc.invalidateQueries({ queryKey: ["oneonone"] });
-      onSuccess(res.data.conferenceUrl);
+      const url = res.data.conferenceUrl;
+      if (url) setSent({ url, startAt: `${date} ${time}` });
+      else onSuccess(null);
     },
     onError: (e) => setError(e instanceof ApiError ? e.message : "エラーが発生しました"),
   });
+
+  if (sent) {
+    return (
+      <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" style={{ background: "rgba(0,0,0,0.4)" }}>
+        <div className="card-paper rounded-t-3xl sm:rounded-3xl w-full sm:max-w-md max-h-[90vh] overflow-y-auto p-5 space-y-3">
+          <h2 className="text-lg font-bold flex items-center gap-2" style={{ fontFamily: "var(--font-klee)", color: "var(--color-ink-900)" }}>
+            <CheckCircle size={20} style={{ color: "var(--color-success)" }} />
+            1to1を申し込みました
+          </h2>
+          <p className="text-xs leading-relaxed" style={{ color: "var(--color-ink-600)" }}>
+            {responderName}さんに、{sent.startAt} の1to1を申し込みました{notifyByEmail ? "（メールでも案内しています）" : ""}。
+            当日使う会議URLは、下のとおりです。{responderName}さんにも案内されますが、コピーしてDM等でお伝えすることもできます。
+          </p>
+          <div className="p-3 rounded-2xl" style={{ background: "rgba(90,140,92,0.08)", border: "1px solid rgba(90,140,92,0.2)" }}>
+            <ConferenceUrlRow url={sent.url} />
+          </div>
+          <p className="text-[11px]" style={{ color: "var(--color-ink-400)" }}>
+            あとから確認するときは、ミーティング画面の「1to1ミーティング」タブで見られます。
+          </p>
+          <button onClick={() => onSuccess(sent.url)} className="w-full py-2.5 rounded-2xl text-sm font-medium text-white" style={{ background: "var(--color-brand)" }}>閉じる</button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" style={{ background: "rgba(0,0,0,0.4)" }}>

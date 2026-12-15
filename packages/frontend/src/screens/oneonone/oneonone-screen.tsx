@@ -4,7 +4,7 @@
 // =============================================================
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Check, X, Clock, CheckCircle, Loader2, Lock, Users, Camera, Calendar, Link2, Pencil } from "lucide-react";
+import { Check, X, Clock, CheckCircle, Loader2, Lock, Users, Camera, Calendar, Pencil } from "lucide-react";
 import { Link } from "react-router-dom";
 import { api } from "@/lib/api";
 import { useAuthStore } from "@/stores/auth-store";
@@ -20,6 +20,7 @@ import { ResponseUrlCopyRow } from "../meetings/_oneonone-sections";
 import { AutoSchedulerShareLinkPanel } from "@/components/scheduler-share-link-panel";
 import { OneOnOneDmMessage } from "@/components/oneonone-dm-message";
 import { SelectedCommentNote } from "@/components/response-comment";
+import { ConferenceUrlRow } from "@/components/conference-url-row";
 
 type Session = {
   id: string;
@@ -509,18 +510,7 @@ function ScheduledInfo({ session, tz, onEdit, reselect }: { session: Session; tz
         日程確定: {fmtDateTimeFull(session.scheduledFor ?? 0, tz ?? "Asia/Tokyo")}
         {session.scheduledForEndUtc && `〜${fmtTime(session.scheduledForEndUtc, tz ?? "Asia/Tokyo")}`}
       </p>
-      {session.conferenceUrl && (
-        <a
-          href={session.conferenceUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-xs mt-1.5 font-medium underline underline-offset-2 flex items-center gap-1.5 break-all"
-          style={{ color: "var(--color-brand)" }}
-        >
-          <Link2 size={13} className="shrink-0" />
-          {label} URL: {session.conferenceUrl}
-        </a>
-      )}
+      {session.conferenceUrl && <ConferenceUrlRow url={session.conferenceUrl} label={`${label} URL`} className="mt-1.5" />}
       {session.selectedComment && (
         <SelectedCommentNote comment={session.selectedComment} fromName={session.myRole === "requester" ? session.partner?.name ?? "相手" : null} />
       )}

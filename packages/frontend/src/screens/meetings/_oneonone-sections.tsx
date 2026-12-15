@@ -21,6 +21,7 @@ import { canReselectSchedule } from "@/lib/oneonone-reselect";
 import { AutoSchedulerShareLinkPanel } from "@/components/scheduler-share-link-panel";
 import { OneOnOneDmMessage } from "@/components/oneonone-dm-message";
 import { SelectedCommentNote } from "@/components/response-comment";
+import { ConferenceUrlRow } from "@/components/conference-url-row";
 
 type Period = "1m" | "6m" | "1y" | "all";
 const PERIOD_LABELS: Record<Period, string> = { "1m": "直近1ヶ月", "6m": "直近6ヶ月", "1y": "直近1年", all: "すべて" };
@@ -106,18 +107,7 @@ export function InProgressOneOnOneSection() {
                         📅 確定日時: {fmtDateTimeFull(s.scheduledFor, tz)}
                         {s.scheduledForEndUtc && `〜${fmtTime(s.scheduledForEndUtc, tz)}`}
                       </p>
-                      {s.conferenceUrl && (
-                        <a
-                          href={s.conferenceUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          onClick={(e) => e.stopPropagation()}
-                          className="text-xs mt-0.5 font-medium underline underline-offset-2 block truncate"
-                          style={{ color: "var(--color-brand)" }}
-                        >
-                          🔗 会議URL: {s.conferenceUrl}
-                        </a>
-                      )}
+                      {s.conferenceUrl && <ConferenceUrlRow url={s.conferenceUrl} className="mt-1" />}
                       {s.selectedComment && (
                         <SelectedCommentNote comment={s.selectedComment} fromName={s.myRole === "requester" ? s.partner?.name ?? "相手" : null} className="mt-1.5" />
                       )}

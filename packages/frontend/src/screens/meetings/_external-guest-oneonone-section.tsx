@@ -11,6 +11,7 @@ import { useSettings } from "@/hooks/use-settings";
 import { AddContactFromBookingModal } from "@/components/add-contact-from-booking-modal";
 import { EditBookingScheduleModal } from "./_edit-booking-schedule-modal";
 import { PendingGuestInvitesList, type GuestInviteListItem } from "./_guest-invite-panel";
+import { ConferenceUrlRow } from "@/components/conference-url-row";
 
 type ExternalBooking = {
   id: string;
@@ -205,14 +206,7 @@ export function ExternalGuestOneOnOneSection() {
                   <p className="text-xs mt-0.5 font-medium" style={{ color: "var(--color-success)" }}>
                     📅 確定日時: {fmtDateTimeRange(b.startAtUtc, b.endAtUtc)}
                   </p>
-                  {b.conferenceUrl && (
-                    <a href={b.conferenceUrl} target="_blank" rel="noopener noreferrer"
-                      onClick={(e) => e.stopPropagation()}
-                      className="text-xs mt-0.5 font-medium underline underline-offset-2 block truncate"
-                      style={{ color: "var(--color-brand)" }}>
-                      🔗 会議URL: {b.conferenceUrl}
-                    </a>
-                  )}
+                  {b.conferenceUrl && <ConferenceUrlRow url={b.conferenceUrl} className="mt-1" />}
                   <button
                     onClick={() => setEditingBooking(b)}
                     className="text-xs mt-1 flex items-center gap-1"

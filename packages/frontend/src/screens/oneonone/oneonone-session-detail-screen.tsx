@@ -6,7 +6,7 @@
 import { useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, Check, X, Clock, CheckCircle, Loader2, Calendar, Link2, Pencil } from "lucide-react";
+import { ChevronLeft, Check, X, Clock, CheckCircle, Loader2, Calendar, Pencil } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { useTimezone } from "@/hooks/use-timezone";
 import { fmtDateISO } from "@/lib/date";
@@ -17,6 +17,7 @@ import { ReselectScheduleButton } from "../meetings/_reselect-schedule-button";
 import { canReselectSchedule } from "@/lib/oneonone-reselect";
 import { EventReminderSetting } from "@/components/reminder-settings";
 import { SelectedCommentNote } from "@/components/response-comment";
+import { ConferenceUrlRow } from "@/components/conference-url-row";
 
 type Session = {
   id: string;
@@ -165,14 +166,7 @@ export function OneOnOneSessionDetailScreen() {
               <Calendar size={13} />
               日程確定: {fmtDateISO(session.scheduledFor, tz)}
             </p>
-            {session.conferenceUrl && (
-              <a href={session.conferenceUrl} target="_blank" rel="noopener noreferrer"
-                className="text-xs mt-1.5 font-medium underline underline-offset-2 flex items-center gap-1.5 break-all"
-                style={{ color: "var(--color-brand)" }}>
-                <Link2 size={13} className="shrink-0" />
-                {conferenceLabel} URL: {session.conferenceUrl}
-              </a>
-            )}
+            {session.conferenceUrl && <ConferenceUrlRow url={session.conferenceUrl} label={`${conferenceLabel} URL`} className="mt-1.5" />}
             {session.selectedComment && (
               <SelectedCommentNote comment={session.selectedComment} fromName={session.myRole === "requester" ? partner?.name ?? "相手" : null} />
             )}

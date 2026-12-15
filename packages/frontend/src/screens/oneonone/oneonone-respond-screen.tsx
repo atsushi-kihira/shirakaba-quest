@@ -14,6 +14,7 @@ import { useAuthStore } from "@/stores/auth-store";
 import { AvailabilityNotice, SlotAvailabilityNote, useAvailabilityForSlots } from "@/components/candidate-availability";
 import { CandidateCalendarView } from "@/components/candidate-calendar-view";
 import { ResponseCommentField } from "@/components/response-comment";
+import { ConferenceUrlRow } from "@/components/conference-url-row";
 
 type CandidateSlot = { id: string; startAt: number; endAt: number };
 
@@ -275,16 +276,7 @@ export function OneOnOneRespondScreen() {
           {d.conferenceUrl && conferenceLabel && (
             <div>
               <p className="text-xs font-medium mb-1" style={{ color: "var(--color-ink-500)" }}>▼ 会議URL</p>
-              <a
-                href={d.conferenceUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-sm font-medium underline underline-offset-2 flex items-center gap-1.5 break-all"
-                style={{ color: "var(--color-brand)" }}
-              >
-                <Link2 size={14} className="shrink-0" />
-                {conferenceLabel}: {d.conferenceUrl}
-              </a>
+              <ConferenceUrlRow url={d.conferenceUrl} label={conferenceLabel} />
             </div>
           )}
 
