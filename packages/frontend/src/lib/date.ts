@@ -74,3 +74,23 @@ export function tsToDateInput(ts: number, tz = DEFAULT_TZ): string {
   const p = parts(ts, tz, { year: "numeric", month: "2-digit", day: "2-digit" });
   return `${get(p, "year")}-${get(p, "month")}-${get(p, "day")}`;
 }
+
+/**
+ * "YYYY-MM-DD"（date input の値）→ Unix秒。指定タイムゾーンのその日の始まり（00:00:00）、
+ * endOfDay=true なら、その日の終わり（23:59:59）を返す。
+ */
+export function dateInputToTs(date: string, tz = DEFAULT_TZ, endOfDay = false): number {
+  const [y, m, d] = date.split("-").map(Number);
+  const wall = Date.UTC(y, m - 1, d, endOfDay ? 23 : 0, endOfDay ? 59 : 0, endOfDay ? 59 : 0);
+  // そのタイムゾーンの、その時刻での UTC とのずれを求めて、引く（夏時間の切り替え日でも、ずれを再計算して合わせる）
+  const offsetAt = (utcMs: number): number => {
+    const p = new Intl.DateTimeFormat("en-US", {
+      timeZone: tz, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric",
+    }).formatToParts(new Date(utcMs));
+    const n = (t: string) => Number(p.find((x) => x.type === t)?.value ?? 0);
+    return Date.UTC(n("year"), n("month") - 1, n("day"), n("hour"), n("minute"), n("second")) - utcMs;
+  };
+  let utc = wall - offsetAt(wall);
+  utc = wall - offsetAt(utc);
+  return Math.floor(utc / 1000);
+}

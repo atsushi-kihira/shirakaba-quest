@@ -45,6 +45,10 @@ adminSeasonRoutes.post("/", async (c) => {
     return c.json({ error: { code: "invalid_input", message: "シーズン名は必須です" } }, 400);
   }
 
+  if (body.endsAt != null && body.endsAt <= (body.startsAt ?? now)) {
+    return c.json({ error: { code: "invalid_input", message: "終了日は、開始日より後の日にしてください" } }, 400);
+  }
+
   const id = newId();
   await db.insert(schema.seasons).values({
     id,
@@ -70,11 +74,27 @@ adminSeasonRoutes.post("/", async (c) => {
 adminSeasonRoutes.patch("/:id", async (c) => {
   const db = createDb(c.env.DB);
   const now = Math.floor(Date.now() / 1000);
-  type PatchBody = { name?: string; theme?: string; endsAt?: number | null; pointOneOnOne?: number | null; pointRealCard?: number | null; pointQuestNormal?: number | null; pointQuestHard?: number | null; pointWelcomeQuestBonus?: number | null };
+  type PatchBody = { name?: string; theme?: string; startsAt?: number; endsAt?: number | null; pointOneOnOne?: number | null; pointRealCard?: number | null; pointQuestNormal?: number | null; pointQuestHard?: number | null; pointWelcomeQuestBonus?: number | null };
   const body = await c.req.json<PatchBody>().catch(() => ({} as PatchBody));
+
+  // 期間（開始・終了）の変更。どちらか片方だけ変えるときは、もう片方は今の値と比べて確かめる
+  const current = await db.select().from(schema.seasons).where(eq(schema.seasons.id, c.req.param("id"))).get();
+  if (!current) return c.json({ error: { code: "not_found", message: "シーズンが見つかりません" } }, 404);
+  if (body.startsAt !== undefined && (!Number.isInteger(body.startsAt) || body.startsAt <= 0)) {
+    return c.json({ error: { code: "invalid_input", message: "開始日が正しくありません" } }, 400);
+  }
+  if (body.endsAt !== undefined && body.endsAt !== null && (!Number.isInteger(body.endsAt) || body.endsAt <= 0)) {
+    return c.json({ error: { code: "invalid_input", message: "終了日が正しくありません" } }, 400);
+  }
+  const nextStart = body.startsAt ?? current.startsAt;
+  const nextEnd = body.endsAt !== undefined ? body.endsAt : current.endsAt;
+  if (nextEnd !== null && nextEnd <= nextStart) {
+    return c.json({ error: { code: "invalid_input", message: "終了日は、開始日より後の日にしてください" } }, 400);
+  }
 
   await db.update(schema.seasons).set({
     ...(body.name  !== undefined && { name: body.name!.trim() }),
+    ...(body.startsAt !== undefined && { startsAt: body.startsAt }),
     ...(body.theme !== undefined && { theme: body.theme!.trim() }),
     ...(body.endsAt !== undefined && { endsAt: body.endsAt }),
     ...(body.pointOneOnOne          !== undefined && { pointOneOnOne: body.pointOneOnOne }),

@@ -7,6 +7,8 @@ import { Plus, Play, StopCircle, Pencil, Check, X, Trash2, AlertTriangle } from 
 import { api } from "@/lib/api";
 import type { Season } from "@shared/types";
 import { useSettings } from "@/hooks/use-settings";
+import { useTimezone } from "@/hooks/use-timezone";
+import { fmtDateISO, tsToDateInput, dateInputToTs } from "@/lib/date";
 
 type SeasonsResponse = { data: Season[] };
 
@@ -22,6 +24,7 @@ export function AdminSeasonsScreen() {
   });
 
   const seasons = data?.data ?? [];
+  const tz = useTimezone();
 
   const activate = useMutation({
     mutationFn: (id: string) => api.patch(`/admin/seasons/${id}/activate`),
@@ -81,9 +84,9 @@ export function AdminSeasonsScreen() {
                         <p className="text-sm mt-1" style={{ color: "var(--color-ink-600)" }}>{s.theme}</p>
                       )}
                       <p className="text-xs mt-1" style={{ color: "var(--color-ink-400)" }}>
-                        {new Date(s.startsAt * 1000).toLocaleDateString("ja-JP")}
+                        📅 {fmtDateISO(s.startsAt, tz)}
                         {" 〜 "}
-                        {s.endsAt ? new Date(s.endsAt * 1000).toLocaleDateString("ja-JP") : "（終了日未設定）"}
+                        {s.endsAt ? fmtDateISO(s.endsAt, tz) : "（終了日未設定）"}
                       </p>
                     </div>
                     <div className="flex gap-2 shrink-0">
@@ -95,7 +98,7 @@ export function AdminSeasonsScreen() {
                       >
                         <Pencil size={14} style={{ color: "var(--color-ink-500)" }} />
                       </button>
-                      {!s.isActive && !s.endsAt && (
+                      {!s.isActive && (!s.endsAt || s.endsAt * 1000 > Date.now()) && (
                         <button
                           onClick={() => activate.mutate(s.id)}
                           disabled={activate.isPending}
@@ -201,6 +204,40 @@ function DeleteSeasonModal({ season, onClose }: { season: Season; onClose: () =>
   );
 }
 
+// ---- 期間（開始日・終了日）の入力 ----
+function PeriodFields({ start, end, onStart, onEnd }: {
+  start: string; end: string; onStart: (v: string) => void; onEnd: (v: string) => void;
+}) {
+  const invalid = !!start && !!end && end < start;
+  const inputStyle = { borderColor: "var(--color-paper-300)", background: "var(--color-paper-50)", color: "var(--color-ink-800)" } as const;
+  return (
+    <div>
+      <p className="text-xs font-semibold mb-2" style={{ color: "var(--color-ink-600)" }}>📅 シーズンの期間</p>
+      <div className="grid grid-cols-[auto_1fr] items-center gap-x-2 gap-y-2">
+        <label className="text-xs" style={{ color: "var(--color-ink-600)" }}>開始日</label>
+        <input type="date" value={start} onChange={(e) => onStart(e.target.value)}
+          className="px-3 py-1.5 rounded-xl border text-sm w-full" style={inputStyle} />
+        <label className="text-xs" style={{ color: "var(--color-ink-600)" }}>終了日</label>
+        <div className="flex items-center gap-2">
+          <input type="date" value={end} onChange={(e) => onEnd(e.target.value)}
+            className="px-3 py-1.5 rounded-xl border text-sm w-full" style={inputStyle} />
+          {end && (
+            <button type="button" onClick={() => onEnd("")} className="shrink-0 text-xs px-2.5 py-1.5 rounded-full"
+              style={{ background: "var(--color-paper-200)", color: "var(--color-ink-600)" }}>
+              未設定にする
+            </button>
+          )}
+        </div>
+      </div>
+      <p className="text-[11px] mt-1.5 leading-relaxed" style={{ color: invalid ? "var(--color-brand)" : "var(--color-ink-400)" }}>
+        {invalid
+          ? "終了日は、開始日と同じ日か、それより後の日にしてください"
+          : "終了日は、その日の終わりまでが期間です。終了日を空にすると、「終了」を押すまで続きます。期間を変えると、シーズンランキングの集計範囲も変わります。"}
+      </p>
+    </div>
+  );
+}
+
 type PointConfig = {
   pointOneOnOne: string;
   pointRealCard: string;
@@ -262,9 +299,17 @@ function CreateModal({ onClose }: { onClose: () => void }) {
   const [name, setName] = useState("");
   const [theme, setTheme] = useState("");
   const [pts, setPts] = useState<PointConfig>(emptyPts());
+  const tz = useTimezone();
+  const [start, setStart] = useState(() => tsToDateInput(Math.floor(Date.now() / 1000), tz));
+  const [end, setEnd] = useState("");
+  const periodInvalid = !start || (!!end && end < start);
 
   const create = useMutation({
-    mutationFn: () => api.post("/admin/seasons", { name: name.trim(), theme: theme.trim(), ...ptsToBody(pts) }),
+    mutationFn: () => api.post("/admin/seasons", {
+      name: name.trim(), theme: theme.trim(), ...ptsToBody(pts),
+      startsAt: dateInputToTs(start, tz),
+      endsAt: end ? dateInputToTs(end, tz, true) : undefined,
+    }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["admin", "seasons"] });
       onClose();
@@ -303,6 +348,7 @@ function CreateModal({ onClose }: { onClose: () => void }) {
               style={{ borderColor: "var(--color-paper-300)" }}
             />
           </div>
+          <PeriodFields start={start} end={end} onStart={setStart} onEnd={setEnd} />
           <PointConfigFields pts={pts} onChange={(key, v) => setPts((p) => ({ ...p, [key]: v }))} />
         </div>
         <div className="flex gap-3 mt-5">
@@ -312,7 +358,7 @@ function CreateModal({ onClose }: { onClose: () => void }) {
           </button>
           <button
             onClick={() => create.mutate()}
-            disabled={!name.trim() || create.isPending}
+            disabled={!name.trim() || periodInvalid || create.isPending}
             className="flex-1 py-2.5 rounded-2xl text-sm font-medium text-white flex items-center justify-center gap-2 disabled:opacity-50"
             style={{ background: "var(--color-brand)" }}
           >
@@ -337,8 +383,20 @@ function EditForm({ season, onDone }: { season: Season & { pointOneOnOne?: numbe
     pointQuestHard:   season.pointQuestHard    != null ? String(season.pointQuestHard)    : "",
   });
 
+  const tz = useTimezone();
+  const initialStart = tsToDateInput(season.startsAt, tz);
+  const initialEnd = season.endsAt ? tsToDateInput(season.endsAt, tz) : "";
+  const [start, setStart] = useState(initialStart);
+  const [end, setEnd] = useState(initialEnd);
+  const periodInvalid = !start || (!!end && end < start);
+
   const save = useMutation({
-    mutationFn: () => api.patch(`/admin/seasons/${season.id}`, { name: name.trim(), theme: theme.trim(), ...ptsToBody(pts) }),
+    // 日付を変えていないときは、いまの開始・終了の時刻をそのまま残す（「終了」ボタンで決まった時刻などを、日付の丸めで変えないため）
+    mutationFn: () => api.patch(`/admin/seasons/${season.id}`, {
+      name: name.trim(), theme: theme.trim(), ...ptsToBody(pts),
+      ...(start !== initialStart && { startsAt: dateInputToTs(start, tz) }),
+      ...(end !== initialEnd && { endsAt: end ? dateInputToTs(end, tz, true) : null }),
+    }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["admin", "seasons"] });
       onDone();
@@ -361,7 +419,13 @@ function EditForm({ season, onDone }: { season: Season & { pointOneOnOne?: numbe
           className="w-full px-3 py-2 rounded-xl border text-sm resize-none"
           style={{ borderColor: "var(--color-paper-300)" }}
         />
+        <PeriodFields start={start} end={end} onStart={setStart} onEnd={setEnd} />
         <PointConfigFields pts={pts} onChange={(key, v) => setPts((p) => ({ ...p, [key]: v }))} />
+        {save.isError && (
+          <p className="text-xs" style={{ color: "var(--color-brand)" }}>
+            {save.error instanceof Error ? save.error.message : "保存できませんでした"}
+          </p>
+        )}
       </div>
       <div className="flex gap-2 mt-3">
         <button onClick={onDone} className="flex items-center gap-1 px-3 py-1.5 rounded-2xl text-xs"
@@ -370,7 +434,7 @@ function EditForm({ season, onDone }: { season: Season & { pointOneOnOne?: numbe
         </button>
         <button
           onClick={() => save.mutate()}
-          disabled={!name.trim() || save.isPending}
+          disabled={!name.trim() || periodInvalid || save.isPending}
           className="flex items-center gap-1 px-3 py-1.5 rounded-2xl text-xs text-white disabled:opacity-50"
           style={{ background: "var(--color-success)" }}
         >
