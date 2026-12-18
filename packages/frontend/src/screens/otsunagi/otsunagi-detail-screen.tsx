@@ -11,6 +11,7 @@ import { api, ApiError } from "@/lib/api";
 import { useAuthStore } from "@/stores/auth-store";
 import { GoogleNotConnectedWarning } from "@/components/google-not-connected-warning";
 import { DurationSelect } from "@/components/duration-select";
+import { CalendarPreviewLink } from "@/components/calendar-preview-link";
 import { SchedulingMethodSelector, type SchedulingMethod } from "../meetings/_scheduling-method-selector";
 import { CandidateDateEntry, isValidCandidateSet, candidateRowsToPayload, emptyCandidateRow, type CandidateRow } from "../meetings/_candidate-date-entry";
 import { StageBadge } from "./otsunagi-screen";
@@ -100,6 +101,7 @@ function PrepareForm({ detail }: { detail: OtsunagiDetail }) {
       </p>
       {!googleConnected && <GoogleNotConnectedWarning />}
       <SchedulingMethodSelector method={method} onChange={setMethod} googleConnected={googleConnected} copy="member" />
+      {method === "public_url" && <CalendarPreviewLink />}
       <div className="mt-3"><DurationSelect value={duration} onChange={setDuration} label="所要時間" /></div>
       {method === "candidates" && (
         <div className="mt-3">

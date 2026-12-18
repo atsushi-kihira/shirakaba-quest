@@ -423,6 +423,19 @@ export function AdminMembersScreen() {
                         </button>
                       </>
                     )}
+                    {(m.status === "active" || m.status === "on_leave") && (
+                      <button
+                        onClick={() => {
+                          if (confirm(`${m.name}さんを、ゲストユーザーに変更しますか？\n\n白樺のメンバーとしての利用はできなくなり、メンバー一覧やランキングなどには出なくなります（記録は残ります）。あとから「承認」を押せば、メンバーに戻せます。`)) markGuest.mutate(m.id);
+                        }}
+                        disabled={markGuest.isPending}
+                        className="p-2 rounded-2xl transition hover:opacity-80"
+                        style={{ background: "var(--color-paper-200)" }}
+                        title="ゲストユーザーに変更する（誤って承認した場合など。記録は残り、あとから承認でメンバーに戻せます）"
+                      >
+                        <Ghost size={16} style={{ color: "#6B7DB3" }} />
+                      </button>
+                    )}
                     {m.status === "active" && (
                       <button
                         onClick={() => goOnLeave.mutate(m.id)}

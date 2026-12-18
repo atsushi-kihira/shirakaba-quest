@@ -15,6 +15,7 @@ import { useTimezone } from "@/hooks/use-timezone";
 import { useSettings } from "@/hooks/use-settings";
 import { fmtDateTime } from "@/lib/date";
 import { SchedulingMethodSelector, type SchedulingMethod } from "./_scheduling-method-selector";
+import { CalendarPreviewLink } from "@/components/calendar-preview-link";
 import { OneOnOneEventSelector } from "@/components/oneonone-event-selector";
 import { OneOnOneDmMessage } from "@/components/oneonone-dm-message";
 import { DurationSelect } from "@/components/duration-select";
@@ -300,9 +301,12 @@ export function GuestInvitePanel({ initialCandidate }: { initialCandidate?: Pref
         </div>
 
         {schedulingMethod === "public_url" ? (
-          <p className="text-xs px-3 py-2.5 rounded-xl" style={{ background: "var(--color-paper-100)", color: "var(--color-ink-500)" }}>
-            🔗 公開予約URLは、この内容で申込みを行ったのちに表示されます。
-          </p>
+          <div className="space-y-2">
+            <p className="text-xs px-3 py-2.5 rounded-xl" style={{ background: "var(--color-paper-100)", color: "var(--color-ink-500)" }}>
+              🔗 公開予約URLは、この内容で申込みを行ったのちに表示されます。
+            </p>
+            <CalendarPreviewLink className="" />
+          </div>
         ) : (
           <>
             <DurationSelect value={duration} onChange={setDuration} />

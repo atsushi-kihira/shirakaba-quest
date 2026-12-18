@@ -23,6 +23,9 @@ export type ChangelogEntry = {
 };
 
 export const CHANGELOG: ChangelogEntry[] = [
+  { id: "2026-12-17-calendar-preview-link", date: "2026-12-17", kind: "improvement", title: "1to1の「公開予約URL」で、相手からの見え方を、送る前に確かめられるようになりました", path: "/meetings/one-on-one",
+    summary: "1to1の日程の決め方で「公開予約URL」を選ぶと、「カレンダーページを表示（相手からの見え方を確認）」のリンクが出ます。押すと、相手に見える、あなたの空き時間のページが新しいタブで開きます。メンバーへの申込に加えて、外部の方を1to1に招待する画面と、お繋ぎの日程を用意する画面でも使えます。",
+    benefit: "予定が入っている時間が空きとして出ていないかなどを、送る前に確かめられるので、安心して相手にURLを送れます。" },
   { id: "2026-12-15-oneonone-conference-url-copy", date: "2026-12-15", kind: "improvement", title: "1to1の会議URLが、申し込み直後にも、あとからでも、コピーできるようになりました", path: "/meetings?tab=oneonone",
     summary: "日時を指定して1to1を申し込むと、発行された会議URLがその場で表示され、ワンタップでコピーできます。ミーティング画面の「1to1ミーティング」タブでも、会議URLが全文表示され、「コピー」ボタンから、編集画面を開かずにコピーできます。",
     benefit: "相手にDMなどでURLを伝えたいときや、当日にURLを探したいときに、すぐにコピーできます。" },

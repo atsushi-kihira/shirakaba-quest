@@ -4,12 +4,11 @@
 // （公開予約URL／候補日提示）を選べる。候補日提示の場合、ここで2〜20件の候補日時を用意する。
 // =============================================================
 import { useEffect, useRef, useState } from "react";
-import type { MouseEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { X, Loader2, Handshake, ExternalLink } from "lucide-react";
+import { X, Loader2, Handshake } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { useAuthStore } from "@/stores/auth-store";
-import { useAutoSchedulerShareLink } from "@/components/scheduler-share-link-panel";
+import { CalendarPreviewLink } from "@/components/calendar-preview-link";
 import { SchedulingMethodSelector, type SchedulingMethod } from "../meetings/_scheduling-method-selector";
 import { DurationSelect } from "@/components/duration-select";
 import { useDefaultMeetingDuration } from "@/hooks/use-default-meeting-duration";
@@ -38,7 +37,6 @@ export function NormalRequestModal({
   onSuccess: () => void;
 }) {
   const qc = useQueryClient();
-  const { data: previewShareData, generate: previewGenerate } = useAutoSchedulerShareLink();
   const { data: googleStatusData } = useQuery<{ data: { connected: boolean } }>({
     queryKey: ["scheduler", "google-status"],
     queryFn: () => api.get("/scheduler/oauth/google/status"),
@@ -111,18 +109,6 @@ export function NormalRequestModal({
     submitMutation.mutate();
   }
 
-  // 相手からどう見えるかを事前に確認できるよう、自分の予約ページを新しいタブで開く
-  const previewUrl = previewShareData?.publicUrl ?? null;
-  function handleCalendarPreviewClick(e: MouseEvent) {
-    if (previewUrl) return; // <a href> にまかせる
-    e.preventDefault();
-    previewGenerate.mutate(undefined, {
-      onSuccess: (res) => {
-        if (res.data.publicUrl) window.open(res.data.publicUrl, "_blank", "noopener,noreferrer");
-      },
-    });
-  }
-
   if (sent?.url) {
     return (
       <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" style={{ background: "rgba(0,0,0,0.4)" }}>
@@ -166,17 +152,7 @@ export function NormalRequestModal({
             <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--color-ink-600)" }}>日程の決め方</label>
             <SchedulingMethodSelector method={schedulingMethod} onChange={setSchedulingMethod} googleConnected={googleConnected} copy="member" />
             {schedulingMethod === "public_url" ? (
-              <a
-                href={previewUrl ?? "#"}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={handleCalendarPreviewClick}
-                className="inline-flex items-center gap-1.5 text-xs font-medium mt-2"
-                style={{ color: "var(--color-brand)" }}
-              >
-                <ExternalLink size={13} />
-                📅 カレンダーページを表示（相手からの見え方を確認）
-              </a>
+              <CalendarPreviewLink />
             ) : (
               <div className="mt-2.5">
                 <CandidateDateEntry candidates={candidateRows} onChange={setCandidateRows} googleConnected={googleConnected} duration={duration} />

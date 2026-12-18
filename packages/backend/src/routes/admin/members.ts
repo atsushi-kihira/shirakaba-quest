@@ -2,7 +2,7 @@
 // 管理者向けメンバー管理ルート
 // GET    /api/admin/members
 // PATCH  /api/admin/members/:id/approve      — 承認（active化。ゲストからの昇格にも使う）
-// PATCH  /api/admin/members/:id/mark-guest   — ゲストユーザーに振り分ける（承認待ちから除外）
+// PATCH  /api/admin/members/:id/mark-guest   — ゲストユーザーに振り分ける（承認待ち・アクティブ・休会中から。承認待ちからは除外される）
 // PATCH  /api/admin/members/:id/reject       — 利用却下（記録は残す。承認待ち・ゲストどちらからも可）
 // PATCH  /api/admin/members/:id/leave        — 休会にする（記録は残す）
 // PATCH  /api/admin/members/:id/reactivate   — 休会からアクティブに戻す
@@ -387,13 +387,24 @@ adminMemberRoutes.patch("/:id/approve", async (c) => {
 // ---- PATCH /api/admin/members/:id/mark-guest ----
 // ゲストユーザーに振り分ける：白樺のメンバーとしてではなく、スケジューラー等の
 // 限定機能だけを使うゲストとして扱う。承認待ち一覧・バッジの対象からは外れる。
+// 承認待ちのほか、誤って承認してしまったアクティブ・休会中のメンバーも、ゲストユーザーに変えられる
+// （記録は消さない。あとから「承認」で、メンバーに戻せる）。
 adminMemberRoutes.patch("/:id/mark-guest", async (c) => {
   const db = createDb(c.env.DB);
   const now = Math.floor(Date.now() / 1000);
+  const id = c.req.param("id");
+
+  const member = await db.select({ status: schema.members.status }).from(schema.members)
+    .where(eq(schema.members.id, id)).get();
+  if (!member) return c.json({ error: { code: "not_found", message: "メンバーが見つかりません" } }, 404);
+  if (member.status === "guest") return c.json({ ok: true });
+  if (!["pending", "active", "on_leave"].includes(member.status)) {
+    return c.json({ error: { code: "invalid_status", message: "この状態の方は、ゲストユーザーに変更できません" } }, 409);
+  }
 
   await db.update(schema.members)
     .set({ status: "guest", updatedAt: now })
-    .where(eq(schema.members.id, c.req.param("id")));
+    .where(eq(schema.members.id, id));
 
   return c.json({ ok: true });
 });
