@@ -87,8 +87,9 @@ export function AppLayout() {
   const collabAlerts = useCollabAlerts();
   const settings = useSettings();
   const approved = isApprovedMember(useAuthStore((s) => s.user));
-  // サポートチームの権限で管理ダッシュボードに入れる人には、マイページの下に「管理メニュー」を出す
-  const canOpenAdmin = useAuthStore((s) => s.user?.adminAccess?.available) === true;
+  // 管理者としてログインしている人と、サポートチームの権限で管理ダッシュボードに入れる人には、マイページの下に「管理メニュー」を出す
+  // （管理者としてログインした場合は、サポートチームの権限の情報が届かないため、ログインの種類でも判定する）
+  const canOpenAdmin = useAuthStore((s) => s.user?.userType === "admin" || s.user?.adminAccess?.available === true);
   const { unreadCount: broadcastUnreadCount } = useBroadcastNotifications();
   // 「通知」メニューのバッジ = 運営からの未読のお知らせ + 各メニューのバッジの元になっている「対応が必要なこと」すべて
   const { count: actionItemCount } = useActionItems();
