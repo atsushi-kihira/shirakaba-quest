@@ -21,7 +21,7 @@ type Tab = "table" | "focus" | "trend" | "advice" | "import";
 const TABS: { key: Tab; label: string }[] = [
   { key: "table", label: "📋 受講状況の表" },
   { key: "focus", label: "🎯 入会初期のフォーカス" },
-  { key: "trend", label: "📈 推移" },
+  { key: "trend", label: "📈 チャプター分析" },
   { key: "advice", label: "💡 アドバイス観点" },
   { key: "import", label: "📥 取り込み・管理" },
 ];

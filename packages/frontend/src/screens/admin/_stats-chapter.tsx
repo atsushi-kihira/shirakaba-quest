@@ -9,6 +9,7 @@ import {
   type MtlrCategoryKey, type MtlrColor,
 } from "@shared/mtlr";
 import { TrendChart, ChartCard } from "./_stats-charts";
+import { MtlrChapterTrends } from "./_stats-chapter-trends";
 import { MtlrTable } from "./_stats-table";
 import { COLOR_CLASS, COLOR_STRONG, ymShort, type MtlrReportData } from "./_stats-shared";
 
@@ -157,23 +158,18 @@ export function MtlrChapterAnalysis({ reports, ym, rowHref, rowHrefTitle, hideMo
       </div>
       {drill?.source === "summary" && <DrillList reports={reports} drill={drill} onClose={() => setDrill(null)} rowHref={rowHref} rowHrefTitle={rowHrefTitle} />}
 
-      {/* 推移 */}
-      <div className="grid gap-4 lg:grid-cols-2">
-        <ChartCard title="平均スコアの推移" hint="背景の色は、緑（70点〜）・黄（50点〜）・赤（30点〜）・グレー（〜29点）" current={s.averageScore.toFixed(1)} delta={delta} deltaUnit="点">
-          <TrendChart labels={labels} kind="line" yMin={0} yMax={100}
-            bands={[{ from: 70, to: 100, color: "var(--mtlr-green)" }, { from: 50, to: 70, color: "var(--mtlr-yellow)" }, { from: 30, to: 50, color: "var(--mtlr-red)" }, { from: 0, to: 30, color: "var(--mtlr-gray)" }]}
-            series={[{ name: "平均スコア", color: "var(--color-brand)", values: summaries.map((x) => Math.round(x.s.averageScore * 10) / 10) }]}
-            fmt={(n) => String(n)} />
-        </ChartCard>
-        <ChartCard title="信号の人数の推移" hint="その月に、緑・黄・赤・グレーだった人の数。棒の色や、下の色の名前を押すと、該当する人の一覧を表示します">
-          <TrendChart labels={labels} kind="stack"
-            series={COLORS.map((c) => ({ name: COLOR_NAME[c].replace(/（.*/, ""), color: COLOR_STRONG[c], values: summaries.map((x) => x.s.colorCounts[c]) }))}
-            fmt={(n) => String(n)}
-            onBarClick={(si, pi) => toggleDrill({ source: "trend", ym: summaries[pi].report.ym, color: COLORS[si] })}
-            onLegendClick={(si) => toggleDrill({ source: "trend", ym, color: COLORS[si] })}
-            selected={drill?.source === "trend" && !drill.category ? { seriesIndex: COLORS.indexOf(drill.color), pointIndex: summaries.findIndex((x) => x.report.ym === drill.ym) } : null} />
-        </ChartCard>
-      </div>
+      {/* 月ごとの推移（メンバーの平均・6か月。1年前・半年前との比較つき） */}
+      <MtlrChapterTrends reports={reports} ym={ym} />
+
+      {/* 信号の人数の推移 */}
+      <ChartCard title="信号の人数の推移" hint="その月に、緑・黄・赤・グレーだった人の数。棒の色や、下の色の名前を押すと、該当する人の一覧を表示します">
+        <TrendChart labels={labels} kind="stack"
+          series={COLORS.map((c) => ({ name: COLOR_NAME[c].replace(/（.*/, ""), color: COLOR_STRONG[c], values: summaries.map((x) => x.s.colorCounts[c]) }))}
+          fmt={(n) => String(n)}
+          onBarClick={(si, pi) => toggleDrill({ source: "trend", ym: summaries[pi].report.ym, color: COLORS[si] })}
+          onLegendClick={(si) => toggleDrill({ source: "trend", ym, color: COLORS[si] })}
+          selected={drill?.source === "trend" && !drill.category ? { seriesIndex: COLORS.indexOf(drill.color), pointIndex: summaries.findIndex((x) => x.report.ym === drill.ym) } : null} />
+      </ChartCard>
       {drill?.source === "trend" && <DrillList reports={reports} drill={drill} onClose={() => setDrill(null)} rowHref={rowHref} rowHrefTitle={rowHrefTitle} />}
 
       {/* 項目ごとの強みと弱み */}

@@ -1,11 +1,13 @@
 // =============================================================
-// 管理画面「トレーニングレポート」— 受講状況の推移（毎月取り込んだレポートを並べて、増えているかを見る）
+// 管理画面「トレーニングレポート」— チャプター分析（受講率・新しく受講された件数・講座ごとの受講率を、6か月の推移で見る。1年前・半年前との比較つき）
 // =============================================================
 import { useMemo, useState } from "react";
 import {
   COUNTED_KEYS, JOURNEY_KEYS, TRAINING_DEFS, cellDate, countTaken, isTaken, perTrainingRate, summarizeRate,
 } from "@shared/training";
 import { ChartCard, TrendChart } from "./_stats-charts";
+import { CompareToggles } from "./_compare-toggles";
+import { compareOverlays, lastAndDelta, trendMonths, useCompareState } from "./_trend-compare";
 import { TrainingNameButton } from "./_training-info";
 import { ymShort, type TrainingLookups, type TrainingReportData } from "./_training-shared";
 
@@ -15,34 +17,59 @@ export function TrainingTrend({ reports, lookups, selfOnly = false }: {
   /** メンバー向け：「メンバーごとの推移」は、自分（personKey が "me" の行）だけを出す（他の人は選べない） */
   selfOnly?: boolean;
 }) {
-  const labels = reports.map((r) => ymShort(r.ym));
   const latest = reports[reports.length - 1];
   const prev = reports.length >= 2 ? reports[reports.length - 2] : null;
 
-  const series = useMemo(() => reports.map((r, i) => {
-    const cells = r.rows.map((x) => x.cells);
-    const all = summarizeRate(cells, COUNTED_KEYS);
-    const journey = summarizeRate(cells, JOURNEY_KEYS);
-    // その月に新しく受講された件数 ＝ 前の月のレポートの期間の終わりより後の日付で、この月までに受講された件数
-    const prevTo = i > 0 ? reports[i - 1].periodTo : null;
-    const fresh = prevTo === null ? null : cells.reduce((s, c) => s + COUNTED_KEYS.filter((k) => {
-      const d = cellDate(c[k]);
-      return d !== null && d > prevTo && d <= r.periodTo;
-    }).length, 0);
-    return { all, journey, fresh };
-  }), [reports]);
+  // 月ごとの集計（取り込んだレポートごと）
+  const statsByYm = useMemo(() => {
+    const map = new Map<string, {
+      all: ReturnType<typeof summarizeRate>;
+      journey: ReturnType<typeof summarizeRate>;
+      fresh: number | null;
+      perKey: Map<string, number>;
+    }>();
+    reports.forEach((r, i) => {
+      const cells = r.rows.map((x) => x.cells);
+      const all = summarizeRate(cells, COUNTED_KEYS);
+      const journey = summarizeRate(cells, JOURNEY_KEYS);
+      // その月に新しく受講された件数 ＝ 前の月のレポートの期間の終わりより後の日付で、この月までに受講された件数
+      const prevTo = i > 0 ? reports[i - 1].periodTo : null;
+      const fresh = prevTo === null ? null : cells.reduce((s, c) => s + COUNTED_KEYS.filter((k) => {
+        const d = cellDate(c[k]);
+        return d !== null && d > prevTo && d <= r.periodTo;
+      }).length, 0);
+      const perKey = new Map<string, number>(TRAINING_DEFS.map((d) => [d.key, perTrainingRate(cells, d.key).rate]));
+      map.set(r.ym, { all, journey, fresh, perKey });
+    });
+    return map;
+  }, [reports]);
+
+  // グラフに並べる6か月と、1年前・半年前との比較
+  const [checked, setChecked] = useCompareState();
+  const months = useMemo(() => trendMonths(reports.map((r) => r.ym), latest.ym), [reports, latest.ym]);
+  const labels = months.map(ymShort);
+  const valuesOf = (at: (ym: string) => number | null): (number | null)[] => months.map(at);
+  const allRateAt = (m: string): number | null => statsByYm.get(m)?.all.rate ?? null;
+  const journeyRateAt = (m: string): number | null => statsByYm.get(m)?.journey.rate ?? null;
+  const freshAt = (m: string): number | null => statsByYm.get(m)?.fresh ?? null;
+  const allRate = lastAndDelta(valuesOf(allRateAt));
+  const freshNow = lastAndDelta(valuesOf(freshAt));
 
   const personOptions = useMemo(() => latest.rows.filter((r) => !selfOnly || r.personKey === "me").map((r) => ({ key: r.personKey, name: r.displayName })), [latest, selfOnly]);
   const [personKey, setPersonKey] = useState<string>("");
   const selected = (selfOnly ? personOptions[0] : personOptions.find((p) => p.key === personKey)) ?? null;
-  const personHist = useMemo(() => !selected ? [] : reports.map((r) => {
-    const row = r.rows.find((x) => x.personKey === selected.key);
-    return row ? { all: countTaken(row.cells), journey: JOURNEY_KEYS.filter((k) => isTaken(row.cells[k])).length } : null;
-  }), [reports, selected]);
-
-  const last = series[series.length - 1];
-  const before = series.length >= 2 ? series[series.length - 2] : null;
-  const diff = (a: number, b?: number) => (b === undefined ? null : Math.round((a - b) * 10) / 10);
+  // 選んだ人の、月ごとの受講済数（その月のレポートに載っていない月は、ない）
+  const personByYm = useMemo(() => {
+    const map = new Map<string, { all: number; journey: number }>();
+    if (!selected) return map;
+    for (const r of reports) {
+      const row = r.rows.find((x) => x.personKey === selected.key);
+      if (row) map.set(r.ym, { all: countTaken(row.cells), journey: JOURNEY_KEYS.filter((k) => isTaken(row.cells[k])).length });
+    }
+    return map;
+  }, [reports, selected]);
+  const personAllAt = (m: string): number | null => personByYm.get(m)?.all ?? null;
+  const personJourneyAt = (m: string): number | null => personByYm.get(m)?.journey ?? null;
 
   return (
     <div className="space-y-4">
@@ -52,20 +79,29 @@ export function TrainingTrend({ reports, lookups, selfOnly = false }: {
         </div>
       )}
 
+      <div>
+        <h2 className="font-semibold text-base mb-1" style={{ color: "var(--color-ink-800)" }}>📈 月ごとの推移</h2>
+        <p className="text-xs" style={{ color: "var(--color-ink-500)" }}>{labels[0]}〜{labels[labels.length - 1]}の{months.length}か月分です。</p>
+      </div>
+
+      <CompareToggles months={months} hasYm={(m) => statsByYm.has(m)} checked={checked} onChange={setChecked} />
+
       <div className="grid gap-4 lg:grid-cols-2">
-        <ChartCard title="チャプターの受講率" hint="受講した件数 ÷（人数 × 講座数）。メンバーズフォーラムは含めません"
-          current={`${last.all.rate}%`} delta={diff(last.all.rate, before?.all.rate)} deltaUnit="ポイント">
+        <ChartCard title="チャプターの受講率" hint="受講した件数 ÷（人数 × 講座数）。メンバーズフォーラムは含めません。比較の線は、全講座の受講率です"
+          current={allRate.current === null ? "－" : `${allRate.current}%`} delta={allRate.delta} deltaUnit="ポイント">
           <TrendChart labels={labels} kind="line" yMin={0} fmt={(n) => `${n}%`}
             series={[
-              { name: `全${COUNTED_KEYS.length}講座`, color: "var(--color-brand)", values: series.map((s) => s.all.rate) },
-              { name: `基本の${JOURNEY_KEYS.length}講座`, color: "var(--color-ink-600)", dashed: true, values: series.map((s) => s.journey.rate) },
-            ]} />
+              { name: `全${COUNTED_KEYS.length}講座`, color: "var(--color-brand)", values: valuesOf(allRateAt) },
+              { name: `基本の${JOURNEY_KEYS.length}講座`, color: "var(--color-ink-600)", dashed: true, values: valuesOf(journeyRateAt) },
+            ]}
+            overlays={compareOverlays(months, checked, allRateAt, "全講座・")} />
         </ChartCard>
 
         <ChartCard title="新しく受講された件数" hint="前の月のレポートのあと、その月までに受講された講座の件数"
-          current={last.fresh === null ? "－" : `${last.fresh}件`}>
+          current={freshNow.current === null ? "－" : `${freshNow.current}件`} delta={freshNow.delta} deltaUnit="件">
           <TrendChart labels={labels} kind="bar" yMin={0}
-            series={[{ name: "新しく受講された件数", color: "var(--color-brand)", values: series.map((s) => s.fresh) }]} />
+            series={[{ name: "新しく受講された件数", color: "var(--color-brand)", values: valuesOf(freshAt) }]}
+            overlays={compareOverlays(months, checked, freshAt)} />
         </ChartCard>
       </div>
 
@@ -115,6 +151,27 @@ export function TrainingTrend({ reports, lookups, selfOnly = false }: {
         </div>
       </div>
 
+      <div>
+        <h2 className="font-semibold text-base mb-1" style={{ color: "var(--color-ink-800)" }}>🎓 講座ごとの受講率の推移</h2>
+        <p className="text-xs mb-3" style={{ color: "var(--color-ink-500)" }}>
+          それぞれの講座を、受講した人の割合（%）で表しています。上の「過去と比べる」のチェックも、ここに反映されます。
+        </p>
+        <div className="grid gap-4 lg:grid-cols-2">
+          {TRAINING_DEFS.map((d) => {
+            const at = (m: string): number | null => statsByYm.get(m)?.perKey.get(d.key) ?? null;
+            const head = lastAndDelta(valuesOf(at));
+            return (
+              <ChartCard key={d.key} title={`${d.header}${d.group === "reference" ? "（参考）" : d.group === "journey" ? "" : "（任意）"}`}
+                current={head.current === null ? "－" : `${head.current}%`} delta={head.delta} deltaUnit="ポイント">
+                <TrendChart labels={labels} kind="line" yMin={0} yMax={100} height={200} fmt={(n) => `${n}%`}
+                  series={[{ name: `${d.header}の受講率`, color: d.group === "reference" ? "var(--color-ink-500)" : "var(--color-brand)", values: valuesOf(at) }]}
+                  overlays={compareOverlays(months, checked, at)} />
+              </ChartCard>
+            );
+          })}
+        </div>
+      </div>
+
       <div className="card-paper p-5">
         <h3 className="font-semibold text-sm mb-2" style={{ color: "var(--color-ink-800)" }}>{selfOnly ? "🙋 あなたの推移" : "🙋 メンバーごとの推移"}</h3>
         {!selfOnly && <select value={personKey} onChange={(e) => setPersonKey(e.target.value)} aria-label="推移を見たいメンバー"
@@ -123,12 +180,13 @@ export function TrainingTrend({ reports, lookups, selfOnly = false }: {
           {personOptions.map((p) => <option key={p.key} value={p.key}>{p.name}</option>)}
         </select>}
         {selected && (
-          <ChartCard title={`${selected.name}さんの受講済数`} hint="取り込んだレポートごとの、受講済みの講座の数（メンバーズフォーラムを除く）">
+          <ChartCard title={`${selected.name}さんの受講済数`} hint="月ごとの、受講済みの講座の数（メンバーズフォーラムを除く）。比較の線は、全講座の受講済数です。上の「過去と比べる」のチェックが反映されます">
             <TrendChart labels={labels} kind="line" yMin={0} yMax={COUNTED_KEYS.length}
               series={[
-                { name: `全${COUNTED_KEYS.length}講座`, color: "var(--color-brand)", values: personHist.map((h) => h?.all ?? null) },
-                { name: `基本の${JOURNEY_KEYS.length}講座`, color: "var(--color-ink-600)", dashed: true, values: personHist.map((h) => h?.journey ?? null) },
-              ]} />
+                { name: `全${COUNTED_KEYS.length}講座`, color: "var(--color-brand)", values: valuesOf(personAllAt) },
+                { name: `基本の${JOURNEY_KEYS.length}講座`, color: "var(--color-ink-600)", dashed: true, values: valuesOf(personJourneyAt) },
+              ]}
+              overlays={compareOverlays(months, checked, personAllAt, "全講座・")} />
           </ChartCard>
         )}
         {!selected && (

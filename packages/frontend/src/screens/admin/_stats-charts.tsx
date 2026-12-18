@@ -9,6 +9,10 @@ export type ChartSeries = {
   color: string;
   values: (number | null)[];
   dashed?: boolean;
+  /** 目安の破線（overlays）の破線の模様（例: "2 3" は点線）。省略すると "6 4" */
+  dash?: string;
+  /** 目安の破線（overlays）に、点（○）も描く。過去との比較など、値を読み取りたい線に使う */
+  markers?: boolean;
 };
 
 export type ChartBand = { from: number; to: number; color: string };
@@ -159,7 +163,14 @@ export function TrendChart({ labels, kind, series, overlays = [], yMin = 0, yMax
 
         {/* 目安の破線 */}
         {overlays.map((s) => (
-          <path key={s.name} d={linePath(s.values)} fill="none" strokeDasharray="6 4" style={{ stroke: s.color, strokeWidth: 2 }} />
+          <g key={s.name}>
+            <path d={linePath(s.values)} fill="none" strokeDasharray={s.dash ?? "6 4"} style={{ stroke: s.color, strokeWidth: 2 }} />
+            {s.markers && s.values.map((v, i) => v == null ? null : (
+              <circle key={i} cx={xOf(i)} cy={yOf(v)} r={4} style={{ fill: "var(--color-paper-50)", stroke: s.color, strokeWidth: 2 }}>
+                <title>{`${labels[i]}の位置：${s.name}　${fmt(v)}`}</title>
+              </circle>
+            ))}
+          </g>
         ))}
       </svg>
 
@@ -177,7 +188,7 @@ export function TrendChart({ labels, kind, series, overlays = [], yMin = 0, yMax
         ))}
         {overlays.map((s) => (
           <span key={s.name} className="inline-flex items-center gap-1.5">
-            <span className="inline-block w-4 border-t-2 border-dashed" style={{ borderColor: s.color }} />{s.name}
+            <span className="inline-block w-4 border-t-2" style={{ borderColor: s.color, borderTopStyle: s.dash && s.dash.startsWith("2") ? "dotted" : "dashed" }} />{s.name}
           </span>
         ))}
       </div>
