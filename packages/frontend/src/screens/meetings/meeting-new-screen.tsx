@@ -91,10 +91,10 @@ export function MeetingNewScreen() {
   // ホームのカレンダーで選んだ日時から開いたときは、それを候補日の1つとして、あらかじめ入れておく
   const prefill = readPrefill(searchParams);
   const [candidates, setCandidates] = useState<Candidate[]>(() =>
-    prefill ? [{ id: crypto.randomUUID(), date: prefill.date, time: prefill.time, endTime: addMinutesToTime(prefill.time, 60) }] : [emptyCandidate()]
+    prefill ? [{ id: crypto.randomUUID(), date: prefill.date, time: prefill.time, endTime: addMinutesToTime(prefill.time, prefill.durationMin ?? 60) }] : [emptyCandidate()]
   );
   // 所要時間はすべての候補日時で共通。候補日時は開始日時だけを指定する（終了は開始＋所要時間）
-  const [duration, setDuration] = useState(60);
+  const [duration, setDuration] = useState(prefill?.durationMin ?? 60);
   const [dateInputMode, setDateInputMode] = useState<"manual" | "calendar" | "ai">("manual");
   const [suggestedSlots, setSuggestedSlots] = useState<SuggestedSlot[]>([]);
   // 手入力・カレンダー由来の候補が既にある状態でAI検索結果を受け取った場合、

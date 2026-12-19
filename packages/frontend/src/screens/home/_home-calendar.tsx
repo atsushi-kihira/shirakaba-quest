@@ -19,7 +19,7 @@ import {
 } from "@/lib/calendar-grid";
 import type { CalendarEvent, CalendarEventKind, CalendarTypeInfo } from "@shared/types";
 import { KIND_INFO, WEEKDAY_LABELS, isMaybe, isMuted, isParticipating, isReference, statusBadge, type GoogleEvent } from "./_home-calendar-shared";
-import { WeekTimeGrid } from "./_home-calendar-week";
+import { WeekTimeGrid, type CalendarSlot } from "./_home-calendar-week";
 import { MonthGrid, WeekAgenda } from "./_home-calendar-month";
 import { CalendarSettingsModal } from "./_calendar-settings-modal";
 import { useCalendarDesign } from "./_calendar-design";
@@ -284,7 +284,7 @@ export function HomeCalendar({ tz }: { tz: string }) {
   // ---- 予定を追加する（「＋ 予定を追加」・空いている時間の枠・選んだ日の「＋」から） ----
   const { duration: defaultDuration } = useDefaultMeetingDuration();
   // 週表示で選んだ時間の枠（日付と、0時からの分）。「予定を追加」ボタンも、この時間を使う
-  const [slot, setSlot] = useState<{ key: DayKey; min: number } | null>(null);
+  const [slot, setSlot] = useState<CalendarSlot | null>(null);
   const [addAt, setAddAt] = useState<PrefillDateTime | null>(null);
   const [newGoogleAt, setNewGoogleAt] = useState<PrefillDateTime | null>(null);
   // 自分のGoogleカレンダーに入れるときの、カレンダーの一覧（重ねて表示していなくても、使えるように、追加の画面を開いたときに読み込む）
@@ -295,13 +295,13 @@ export function HomeCalendar({ tz }: { tz: string }) {
     staleTime: 5 * 60_000,
   });
   const addCalendars = googleCalendars.length > 0 ? googleCalendars : addCalData?.data.calendars ?? [];
-  function openAdd(date: DayKey, minutes?: number) {
-    // 時間を指定していないとき（上の「予定を追加」など）は、週表示で選んでいる時間の枠が、その日にあれば、その時間を使う
-    if (minutes === undefined && view === "week" && slot && slot.key === date) minutes = slot.min;
+  function openAdd(date: DayKey, minutes?: number, durationMin?: number) {
+    // 時間を指定していないとき（上の「予定を追加」など）は、週表示で選んでいる時間の枠が、その日にあれば、その時間と長さを使う
+    if (minutes === undefined && view === "week" && slot && slot.key === date) { minutes = slot.min; durationMin = slot.durationMin; }
     const time = minutes === undefined
       ? DEFAULT_START_TIME
       : `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
-    setAddAt({ date, time });
+    setAddAt({ date, time, ...(minutes !== undefined && durationMin ? { durationMin } : {}) });
   }
   const moveMutation = useMutation({
     mutationFn: ({ g, startUtc, endUtc }: { g: GoogleEvent; startUtc: string; endUtc: string }) =>
@@ -333,6 +333,11 @@ export function HomeCalendar({ tz }: { tz: string }) {
       startUtc: new Date(Date.parse(g.my.startUtc) + deltaSec * 1000).toISOString(),
       endUtc: new Date(Date.parse(g.my.endUtc) + deltaSec * 1000).toISOString(),
     });
+  }
+  /** 週表示で予定の下の端をドラッグして離したとき。開始はそのままで、終わりの時刻だけ変える */
+  function resizeGoogleEvent(g: GoogleEvent, newEndSec: number) {
+    if (g.allDay || newEndSec <= g.startsAt + 5 * 60) return;
+    moveMutation.mutate({ g, startUtc: g.my.startUtc, endUtc: new Date(newEndSec * 1000).toISOString() });
   }
   function afterGoogleEdit() {
     qc.invalidateQueries({ queryKey: ["calendar", "google"] });
@@ -576,7 +581,8 @@ export function HomeCalendar({ tz }: { tz: string }) {
             google={googleOn ? googleEvents : null}
             onGoogleClick={setDetailG}
             onGoogleMove={moveGoogleEvent}
-            onAddAt={(day, min) => openAdd(day, min)}
+            onAddAt={(day, min, dur) => openAdd(day, min, dur)}
+            onGoogleResize={resizeGoogleEvent}
             slot={slot}
             onSlotChange={setSlot}
             holidayOf={holidayOf}
@@ -721,7 +727,7 @@ export function HomeCalendar({ tz }: { tz: string }) {
           calendars={addCalendars}
           defaultStart={new Date(`${newGoogleAt.date}T${newGoogleAt.time}:00+09:00`)}
           exactStart
-          defaultDurationMin={defaultDuration}
+          defaultDurationMin={newGoogleAt.durationMin ?? defaultDuration}
           onClose={() => setNewGoogleAt(null)}
           onSaved={() => { setShowGoogle(true); qc.invalidateQueries({ queryKey: ["calendar", "google"] }); setNewGoogleAt(null); }}
         />

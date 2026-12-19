@@ -5,14 +5,20 @@
 // =============================================================
 import { parseKey, weekdayOf } from "@/lib/calendar-grid";
 
-export type PrefillDateTime = { date: string; time: string };
+export type PrefillDateTime = {
+  date: string;
+  time: string;
+  /** カレンダーで枠の長さを広げて選んだときの、所要時間（分）。選んでいなければ未指定 */
+  durationMin?: number;
+};
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 /** 画面のアドレスに足す、日時の部分（"prefillDate=…&prefillTime=…"） */
 export function prefillQuery(p: PrefillDateTime): string {
-  return `prefillDate=${encodeURIComponent(p.date)}&prefillTime=${encodeURIComponent(p.time)}`;
+  const base = `prefillDate=${encodeURIComponent(p.date)}&prefillTime=${encodeURIComponent(p.time)}`;
+  return p.durationMin ? `${base}&prefillDuration=${p.durationMin}` : base;
 }
 
 /** アドレスから、渡された日時を取り出す（形が正しくなければ null） */
@@ -20,7 +26,9 @@ export function readPrefill(params: URLSearchParams): PrefillDateTime | null {
   const date = params.get("prefillDate") ?? "";
   const time = params.get("prefillTime") ?? "";
   if (!DATE_RE.test(date) || !TIME_RE.test(time)) return null;
-  return { date, time };
+  const dur = Number(params.get("prefillDuration"));
+  const durationMin = Number.isInteger(dur) && dur >= 15 && dur <= 24 * 60 ? dur : undefined;
+  return { date, time, ...(durationMin ? { durationMin } : {}) };
 }
 
 const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];

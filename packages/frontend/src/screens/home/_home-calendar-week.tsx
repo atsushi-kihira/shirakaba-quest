@@ -5,8 +5,9 @@
 //   ・重ねたGoogleカレンダーの予定は、斜線の枠（終日の予定は、表の上に並べる）
 //   ・同じ時間に重なる予定は、横に並べて表示する
 // =============================================================
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { Link } from "react-router-dom";
+import { X } from "lucide-react";
 import { fmtTime } from "@/lib/date";
 import { useDefaultMeetingDuration } from "@/hooks/use-default-meeting-duration";
 import { addDays, dayStartSec, parseKey, weekdayOf, type DayKey } from "@/lib/calendar-grid";
@@ -24,6 +25,9 @@ type Item =
   | { type: "app"; key: string; startMin: number; endMin: number; ev: CalendarEvent }
   | { type: "google"; key: string; startMin: number; endMin: number; ev: GoogleEvent };
 
+/** 週表示で選んでいる時間の枠（日付・開始の分（0時から）・長さ（分）） */
+export type CalendarSlot = { key: DayKey; min: number; durationMin: number };
+
 type Props = {
   /** カレンダーの見た目（週表示の時間の表は、list 以外の5種類） */
   design: Exclude<CalendarDesign, "list">;
@@ -39,11 +43,13 @@ type Props = {
   onGoogleClick?: (g: GoogleEvent) => void;
   /** Googleカレンダーの予定をドラッグして離したとき。deltaSec ぶん（秒）、時間を動かす */
   onGoogleMove?: (g: GoogleEvent, deltaSec: number) => void;
-  /** 空いている時間の枠を選んで「＋追加」を押したとき（日付と、0時からの分） */
-  onAddAt?: (day: DayKey, minutes: number) => void;
-  /** いま選んでいる時間の枠（日付と、0時からの分）。画面の上の「予定を追加」ボタンも、この時間を使う */
-  slot: { key: DayKey; min: number } | null;
-  onSlotChange: (slot: { key: DayKey; min: number } | null) => void;
+  /** Googleカレンダーの予定の下の端をドラッグして、長さを変えたとき。新しい終わりの時刻（UNIX秒） */
+  onGoogleResize?: (g: GoogleEvent, newEndSec: number) => void;
+  /** 空いている時間の枠を選んで「＋追加」を押したとき（日付と、0時からの分、長さ（分）） */
+  onAddAt?: (day: DayKey, minutes: number, durationMin: number) => void;
+  /** いま選んでいる時間の枠。画面の上の「予定を追加」ボタンも、この時間を使う */
+  slot: CalendarSlot | null;
+  onSlotChange: (slot: CalendarSlot | null) => void;
   holidayOf: (key: DayKey) => string | null;
   dayColor: (key: DayKey) => string;
 };
@@ -136,12 +142,21 @@ function freeBands(items: { startMin: number; endMin: number }[]): [number, numb
 /** ドラッグで動かせる時間の単位（分） */
 const SNAP_MIN = 15;
 
+/** 枠の長さを変える・新しく作るドラッグの最中の、仮の範囲（分）。離したときに確定する */
+type LiveRange =
+  | { kind: "create"; key: DayKey; start: number; end: number; anchor: number; startY: number; moved: boolean }
+  | { kind: "slot-top" | "slot-bottom"; key: DayKey; start: number; end: number }
+  | { kind: "google-bottom"; key: DayKey; itemKey: string; g: GoogleEvent; start: number; end: number };
+
 /** いまドラッグしている予定の状態 */
 type DragState = { key: string; g: GoogleEvent; startX: number; startY: number; dx: number; dy: number; moved: boolean; colW: number };
 
-export function WeekTimeGrid({ design, days, tz, today, selected, onPick, appByDay, google, onGoogleClick, onGoogleMove, onAddAt, slot, onSlotChange: setSlot, holidayOf, dayColor }: Props) {
+export function WeekTimeGrid({ design, days, tz, today, selected, onPick, appByDay, google, onGoogleClick, onGoogleMove, onGoogleResize, onAddAt, slot, onSlotChange: setSlot, holidayOf, dayColor }: Props) {
   const colsRef = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<DragState | null>(null);
+  const [live, setLive] = useState<LiveRange | null>(null);
+  // 空きの枠をドラッグして作ったあとに続けて起きる「クリック」で、別の枠を作り直さないための目印
+  const suppressClick = useRef(false);
   // 枠の長さは、マイページの日程調整設定の「所要時間」（デフォルトの会議時間）
   const { duration: slotDuration } = useDefaultMeetingDuration();
   const hm = (m: number) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`;
@@ -161,6 +176,14 @@ export function WeekTimeGrid({ design, days, tz, today, selected, onPick, appByD
     const { dayDelta, minDelta } = snapOf(d);
     onGoogleMove?.(d.g, dayDelta * 86400 + minDelta * 60);
   }
+
+  // 枠が出ているときは、Escキーでも消せる
+  useEffect(() => {
+    if (!slot) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setSlot(null); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [slot, setSlot]);
 
   // 日ごとに、時間のある予定を「その日の分（0〜1440）」にして並べる
   const perDay = useMemo(() => {
@@ -201,6 +224,14 @@ export function WeekTimeGrid({ design, days, tz, today, selected, onPick, appByD
   const hours = Array.from({ length: lastHour - firstHour }, (_, i) => firstHour + i);
   const gridHeight = hours.length * CELL_HEIGHT_PX;
   const minToPx = (min: number) => ((min - firstHour * 60) / 60) * CELL_HEIGHT_PX;
+  /** マウスの縦の位置を、その日の分（15分きざみ。0〜1440）にする */
+  const minAt = (col: Element, clientY: number, mode: "floor" | "round" = "round"): number => {
+    const y = clientY - col.getBoundingClientRect().top;
+    const raw = ((y / CELL_HEIGHT_PX) * 60 + firstHour * 60) / SNAP_MIN;
+    return Math.min(24 * 60, Math.max(0, (mode === "floor" ? Math.floor(raw) : Math.round(raw)) * SNAP_MIN));
+  };
+  /** 枠の上下の端のドラッグを始める・続ける・終える（枠・Googleの予定で共通） */
+  const colOf = (el: Element) => el.closest("[data-daycol]") as HTMLElement;
 
   const hasAllDay = perDay.some((d) => d.allDay.length > 0);
 
@@ -324,14 +355,43 @@ export function WeekTimeGrid({ design, days, tz, today, selected, onPick, appByD
               return (
                 <div
                   key={d.key}
+                  data-daycol
                   className="flex-1 min-w-0 relative cursor-pointer"
+                  // 空いている時間を、マウスでドラッグして（上下に引っぱって）、好きな長さの枠を作れる
+                  onPointerDown={(e) => {
+                    if (!onAddAt || e.button !== 0 || e.pointerType !== "mouse") return;
+                    if ((e.target as HTMLElement).closest("a,button,[role=button],[data-handle]")) return;
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                    const a = minAt(e.currentTarget, e.clientY, "floor");
+                    setLive({ kind: "create", key: d.key, start: a, end: a + SNAP_MIN, anchor: a, startY: e.clientY, moved: false });
+                  }}
+                  onPointerMove={(e) => {
+                    if (live?.kind !== "create" || live.key !== d.key) return;
+                    const cur = minAt(e.currentTarget, e.clientY, "round");
+                    let start = cur >= live.anchor ? live.anchor : cur;
+                    let end = cur >= live.anchor ? Math.max(live.anchor + SNAP_MIN, cur) : live.anchor + SNAP_MIN;
+                    if (end > 24 * 60) { end = 24 * 60; start = Math.min(start, end - SNAP_MIN); }
+                    setLive({ ...live, start, end, moved: live.moved || Math.abs(e.clientY - live.startY) > 4 });
+                  }}
+                  onPointerUp={() => {
+                    if (live?.kind !== "create" || live.key !== d.key) return;
+                    const done = live;
+                    setLive(null);
+                    if (!done.moved) return; // ただのクリックは、下の onClick が扱う
+                    onPick(d.key);
+                    setSlot({ key: d.key, min: done.start, durationMin: done.end - done.start });
+                    suppressClick.current = true;
+                    setTimeout(() => { suppressClick.current = false; }, 0);
+                  }}
+                  onPointerCancel={() => setLive(null)}
                   onClick={(e) => {
+                    if (suppressClick.current) return;
                     onPick(d.key);
                     if (!onAddAt) return;
-                    // 押した位置を、30分きざみの時刻にして、「＋追加」の印を出す
+                    // 押した位置を、30分きざみの時刻にして、「＋追加」の印を出す（長さは、デフォルトの会議時間）
                     const y = e.clientY - e.currentTarget.getBoundingClientRect().top;
                     const min = Math.min(24 * 60 - 30, Math.max(0, Math.floor(((y / CELL_HEIGHT_PX) * 60 + firstHour * 60) / 30) * 30));
-                    setSlot({ key: d.key, min });
+                    setSlot({ key: d.key, min, durationMin: Math.max(SNAP_MIN, Math.min(slotDuration, 24 * 60 - min)) });
                   }}
                   style={{
                     borderLeft: design === "dots" ? "1px solid color-mix(in srgb, var(--color-paper-300) 45%, transparent)" : "1px solid var(--color-paper-300)",
@@ -351,21 +411,81 @@ export function WeekTimeGrid({ design, days, tz, today, selected, onPick, appByD
                     </div>
                   ))}
 
-                  {/* 選んだ時間の枠：「＋ 9:30」を押すと、その日時で予定を追加できる */}
-                  {onAddAt && slot && slot.key === d.key && (
-                    <button type="button"
-                      onClick={(e) => { e.stopPropagation(); onAddAt(d.key, slot.min); }}
-                      aria-label={`${parseKey(d.key).m}月${parseKey(d.key).d}日 ${Math.floor(slot.min / 60)}時${String(slot.min % 60).padStart(2, "0")}分に予定を追加`}
-                      title="この日時に予定を追加"
-                      className="absolute left-px right-px rounded text-[10px] font-medium leading-tight tabular-nums px-0.5 text-left overflow-hidden"
-                      style={{
-                        top: `${minToPx(slot.min)}px`, height: `${Math.max(16, (Math.min(slotDuration, 24 * 60 - slot.min) / 60) * CELL_HEIGHT_PX)}px`, zIndex: 7,
-                        background: "rgba(181,56,75,0.12)", border: "1.5px dashed var(--color-brand)", color: "var(--color-brand)",
-                      }}>
-                      <span className="block truncate">＋ {hm(slot.min)}</span>
-                      {slotDuration >= 45 && <span className="block truncate font-normal opacity-80">〜{hm(Math.min(slot.min + slotDuration, 24 * 60))}</span>}
-                    </button>
-                  )}
+                  {/* 選んだ時間の枠：「＋ 9:30」を押すと、その日時で予定を追加できる。右上の「×」で消す・上下の端をドラッグして長さを変える */}
+                  {onAddAt && (() => {
+                    const dragging = live && live.key === d.key && (live.kind !== "create" || live.moved) ? live : null;
+                    const range = dragging
+                      ? { start: dragging.start, end: dragging.end }
+                      : slot && slot.key === d.key ? { start: slot.min, end: slot.min + slot.durationMin } : null;
+                    if (!range) return null;
+                    const preview = dragging?.kind === "create"; // 作っている最中は、押せる部品は出さない
+                    const dur = range.end - range.start;
+                    const h = Math.max(20, (dur / 60) * CELL_HEIGHT_PX);
+                    const handleStyle = (edge: "top" | "bottom"): CSSProperties => ({ position: "absolute", left: 0, right: 0, [edge]: 0, height: "8px", cursor: "ns-resize", touchAction: "none", zIndex: 2 });
+                    const grip = (edge: "top" | "bottom"): CSSProperties => ({ position: "absolute", left: "50%", [edge]: "1px", width: "18px", height: "3px", marginLeft: "-9px", borderRadius: "2px", background: "var(--color-brand)", opacity: 0.7 });
+                    const startHandle = (kind: "slot-top" | "slot-bottom") => (e: ReactPointerEvent<HTMLDivElement>) => {
+                      if (e.button !== 0 || !slot) return;
+                      e.stopPropagation();
+                      e.currentTarget.setPointerCapture(e.pointerId);
+                      setLive({ kind, key: d.key, start: slot.min, end: slot.min + slot.durationMin });
+                    };
+                    const moveHandle = (e: ReactPointerEvent<HTMLDivElement>) => {
+                      if (live?.kind !== "slot-top" && live?.kind !== "slot-bottom") return;
+                      const cur = minAt(colOf(e.currentTarget), e.clientY, "round");
+                      setLive(live.kind === "slot-bottom" ? { ...live, end: Math.max(live.start + SNAP_MIN, cur) } : { ...live, start: Math.min(live.end - SNAP_MIN, cur) });
+                    };
+                    const endHandle = (e: ReactPointerEvent<HTMLDivElement>) => {
+                      e.stopPropagation();
+                      if (live?.kind !== "slot-top" && live?.kind !== "slot-bottom") return;
+                      const done = live;
+                      setLive(null);
+                      setSlot({ key: d.key, min: done.start, durationMin: done.end - done.start });
+                    };
+                    return (
+                      <div
+                        data-slot
+                        onClick={(e) => e.stopPropagation()}
+                        className="absolute left-px right-px rounded text-[10px] font-medium leading-tight tabular-nums text-left"
+                        style={{
+                          top: `${minToPx(range.start)}px`, height: `${h}px`, zIndex: 7,
+                          background: "rgba(181,56,75,0.12)", border: "1.5px dashed var(--color-brand)", color: "var(--color-brand)",
+                          boxShadow: dragging ? "0 2px 8px rgba(181,56,75,0.3)" : undefined,
+                        }}>
+                        <button type="button"
+                          disabled={preview}
+                          onClick={(e) => { e.stopPropagation(); onAddAt(d.key, range.start, dur); }}
+                          aria-label={`${parseKey(d.key).m}月${parseKey(d.key).d}日 ${hm(range.start)}から${hm(range.end)}までの枠に予定を追加`}
+                          title="この日時に予定を追加"
+                          className="absolute inset-0 px-0.5 pr-5 text-left overflow-hidden rounded"
+                          style={{ cursor: preview ? "ns-resize" : "pointer" }}>
+                          <span className="block truncate">＋ {hm(range.start)}</span>
+                          {h >= 34 && <span className="block truncate font-normal opacity-80">〜{hm(range.end)}</span>}
+                        </button>
+                        {!preview && (
+                          <>
+                            <button type="button"
+                              data-handle
+                              onPointerDown={(e) => e.stopPropagation()}
+                              onClick={(e) => { e.stopPropagation(); setSlot(null); }}
+                              aria-label="この時間の枠を消す"
+                              title="この枠を消す"
+                              className="absolute flex items-center justify-center rounded-full"
+                              style={{ top: "1px", right: "1px", width: "18px", height: "18px", zIndex: 3, background: "var(--color-brand)", color: "white" }}>
+                              <X size={12} strokeWidth={3} />
+                            </button>
+                            <div data-handle title="ドラッグして、始まりの時刻を変える" style={handleStyle("top")}
+                              onPointerDown={startHandle("slot-top")} onPointerMove={moveHandle} onPointerUp={endHandle} onPointerCancel={() => setLive(null)} onClick={(e) => e.stopPropagation()}>
+                              <span style={grip("top")} />
+                            </div>
+                            <div data-handle title="ドラッグして、終わりの時刻を変える" style={handleStyle("bottom")}
+                              onPointerDown={startHandle("slot-bottom")} onPointerMove={moveHandle} onPointerUp={endHandle} onPointerCancel={() => setLive(null)} onClick={(e) => e.stopPropagation()}>
+                              <span style={grip("bottom")} />
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    );
+                  })()}
 
                   {/* いまの時刻 */}
                   {d.key === today && nowMin >= firstHour * 60 && nowMin <= lastHour * 60 && (
@@ -374,7 +494,10 @@ export function WeekTimeGrid({ design, days, tz, today, selected, onPick, appByD
 
                   {d.items.map((it) => {
                     const top = minToPx(it.startMin);
-                    const height = Math.max(((it.endMin - it.startMin) / 60) * CELL_HEIGHT_PX, 16);
+                    // Googleの予定の下の端をドラッグしている間は、仮の終わりの時刻で表示する
+                    const resizing = live?.kind === "google-bottom" && live.itemKey === it.key ? live : null;
+                    const shownEnd = resizing ? resizing.end : it.endMin;
+                    const height = Math.max(((shownEnd - it.startMin) / 60) * CELL_HEIGHT_PX, 16);
                     const widthPct = 100 / it.lanes;
                     const pos = { top: `${top}px`, height: `${height}px`, left: `calc(${it.lane * widthPct}% + 1px)`, width: `calc(${widthPct}% - 2px)` };
                     if (it.type === "google") {
@@ -421,6 +544,36 @@ export function WeekTimeGrid({ design, days, tz, today, selected, onPick, appByD
                             } : {}),
                           }}>
                           <span className="block px-0.5 text-[9px] leading-tight truncate" style={{ color: "var(--color-ink-700)" }}>{g.title}</span>
+                          {resizing && (
+                            <span className="block px-0.5 text-[9px] leading-tight tabular-nums" style={{ color: "var(--color-ink-700)" }}>〜{hm(resizing.end)}</span>
+                          )}
+                          {/* 下の端をドラッグすると、終わりの時刻を変えられる（その日のうちに終わる予定だけ） */}
+                          {onGoogleResize && g.endsAt <= dayStartSec(addDays(d.key, 1), tz) && (
+                            <div data-handle title="ドラッグして、終わりの時刻を変える"
+                              onPointerDown={(e) => {
+                                if (e.button !== 0) return;
+                                e.stopPropagation();
+                                e.currentTarget.setPointerCapture(e.pointerId);
+                                setLive({ kind: "google-bottom", key: d.key, itemKey: it.key, g, start: it.startMin, end: it.endMin });
+                              }}
+                              onPointerMove={(e) => {
+                                if (live?.kind !== "google-bottom" || live.itemKey !== it.key) return;
+                                const cur = minAt(colOf(e.currentTarget), e.clientY, "round");
+                                setLive({ ...live, end: Math.max(live.start + SNAP_MIN, cur) });
+                              }}
+                              onPointerUp={(e) => {
+                                e.stopPropagation();
+                                if (live?.kind !== "google-bottom" || live.itemKey !== it.key) return;
+                                const done = live;
+                                setLive(null);
+                                if (done.end !== it.endMin) onGoogleResize(g, dayStartSec(d.key, tz) + done.end * 60);
+                              }}
+                              onPointerCancel={() => setLive(null)}
+                              onClick={(e) => e.stopPropagation()}
+                              style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: "7px", cursor: "ns-resize", touchAction: "none" }}>
+                              <span style={{ position: "absolute", left: "50%", bottom: "1px", width: "14px", height: "2px", marginLeft: "-7px", borderRadius: "1px", background: "var(--color-ink-500)", opacity: 0.6 }} />
+                            </div>
+                          )}
                           {snapped && (
                             <span className="block px-0.5 text-[9px] leading-tight tabular-nums" style={{ color: "var(--color-ink-700)" }}>
                               {fmtTime(g.startsAt + snapped.dayDelta * 86400 + snapped.minDelta * 60, tz)}〜

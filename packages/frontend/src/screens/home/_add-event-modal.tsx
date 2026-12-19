@@ -38,7 +38,7 @@ export function AddEventModal({ initial, googleConnected, googleState, onGoogle,
   const [date, setDate] = useState(initial.date);
   const [time, setTime] = useState(initial.time);
   const valid = /^\d{4}-\d{2}-\d{2}$/.test(date) && /^\d{2}:\d{2}$/.test(time);
-  const value: PrefillDateTime = { date, time };
+  const value: PrefillDateTime = { date, time, durationMin: initial.durationMin };
   const q = valid ? `?${prefillQuery(value)}` : "";
 
   const options: Option[] = [
@@ -90,7 +90,7 @@ export function AddEventModal({ initial, googleConnected, googleState, onGoogle,
               className="w-full px-3 py-2.5 rounded-xl text-sm outline-none border"
               style={{ background: "var(--color-paper-50)", borderColor: "var(--color-paper-300)", color: "var(--color-ink-900)" }} />
           </div>
-          {valid && <p className="text-[11px] mt-1" style={{ color: "var(--color-ink-500)" }}>{prefillLabel(value)} から</p>}
+          {valid && <p className="text-[11px] mt-1" style={{ color: "var(--color-ink-500)" }}>{prefillLabel(value)} から{initial.durationMin ? `（${initial.durationMin}分間）` : ""}</p>}
         </div>
 
         <p className="text-xs font-semibold mb-2" style={{ color: "var(--color-ink-700)" }}>何の予定ですか？</p>

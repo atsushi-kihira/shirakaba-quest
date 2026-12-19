@@ -112,7 +112,7 @@ export function MeetingSeriesNewScreen() {
   const [candidates, setCandidates] = useState<PatternCandidate[]>(() => {
     const base = emptyCandidate();
     if (!prefill) return [base];
-    return [{ ...base, recurrenceType: "weekly", dayOfWeek: weekdayOf(prefill.date), startTimeLocal: prefill.time, endTimeLocal: addMinutesToTime(prefill.time, 60) }];
+    return [{ ...base, recurrenceType: "weekly", dayOfWeek: weekdayOf(prefill.date), startTimeLocal: prefill.time, endTimeLocal: addMinutesToTime(prefill.time, prefill.durationMin ?? 60) }];
   });
   const [deadline, setDeadline] = useState("");
   const [endCondition, setEndCondition] = useState<"count" | "date">("count");
@@ -121,7 +121,7 @@ export function MeetingSeriesNewScreen() {
   const [conferenceMode, setConferenceMode] = useState<ConferenceMode>("none");
   const [conferenceUrl, setConferenceUrl] = useState("");
   // 所要時間はすべての候補日時で共通。候補日時は開始日時だけを指定する（終了は開始＋所要時間）
-  const [duration, setDuration] = useState(60);
+  const [duration, setDuration] = useState(prefill?.durationMin ?? 60);
   const [eventSelection, setEventSelection] = useState(""); // "type:<ID>"（ポイントなしの種別）または "event:<ID>"（イベント）
   const [seriesMode, setSeriesMode] = useState<"vote" | "confirmed">("vote");
   const [meetingOptions, setMeetingOptions] = useState<MeetingOptionsValue>(DEFAULT_MEETING_OPTIONS); // 出欠を確認しない・有料
@@ -131,7 +131,7 @@ export function MeetingSeriesNewScreen() {
   const [excludedDates, setExcludedDates] = useState<string[]>([]);
   const [numberedTitles, setNumberedTitles] = useState(true);
   const [fixedDates, setFixedDates] = useState<FixedDateRow[]>(() =>
-    prefill ? [{ id: crypto.randomUUID(), date: prefill.date, time: prefill.time, endTime: addMinutesToTime(prefill.time, 60) }] : [emptyFixedDateRow()]
+    prefill ? [{ id: crypto.randomUUID(), date: prefill.date, time: prefill.time, endTime: addMinutesToTime(prefill.time, prefill.durationMin ?? 60) }] : [emptyFixedDateRow()]
   );
   const [showCalendarPicker, setShowCalendarPicker] = useState(false);
   const [error, setError] = useState("");
