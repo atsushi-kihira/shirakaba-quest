@@ -16,6 +16,7 @@ import { saveCardImage, saveAvatarImage, getCardImageDataUrl } from "../services
 import { checkAndAwardBadges } from "../services/badge.ts";
 import { getActiveSeasonPoints } from "../services/season-points.ts";
 import { VALID_THEMES } from "../services/theme.ts";
+import { isCalendarDesign } from "@shared/calendar-design";
 import { buildProfilePatch, type ProfileBody } from "../services/member-profile.ts";
 import { prefecturePatch, sweepPendingPrefectures } from "../services/prefecture.ts";
 import type { Env, Variables } from "../types.ts";
@@ -300,6 +301,30 @@ memberRoutes.patch("/me/theme", async (c) => {
     .where(eq(schema.members.id, userId));
 
   return c.json({ ok: true, data: { personalTheme: body.theme ?? null } });
+});
+
+// ---- PATCH /api/members/me/calendar-design ----
+// ホームのカレンダーの見た目（6種類）を、自分の設定として保存する（null でスタンダードに戻す）
+memberRoutes.patch("/me/calendar-design", async (c) => {
+  const db = createDb(c.env.DB);
+  const userId = c.get("userId");
+  const userType = c.get("userType");
+
+  if (userType !== "member") {
+    return c.json({ error: { code: "forbidden", message: "メンバーのみ利用可能です" } }, 403);
+  }
+
+  const body = await c.req.json<{ design?: string | null }>().catch(() => ({ design: undefined }));
+  if (body.design !== null && !isCalendarDesign(body.design)) {
+    return c.json({ error: { code: "invalid_design", message: "カレンダーの見た目を選び直してください" } }, 400);
+  }
+
+  await db
+    .update(schema.members)
+    .set({ calendarDesign: body.design, updatedAt: Math.floor(Date.now() / 1000) })
+    .where(eq(schema.members.id, userId));
+
+  return c.json({ ok: true, data: { calendarDesign: body.design } });
 });
 
 // ---- POST /api/members/me/card-image ----

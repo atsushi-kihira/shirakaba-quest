@@ -5,14 +5,15 @@
 //   ・重ねたGoogleカレンダーの予定は、斜線の枠（終日の予定は、表の上に並べる）
 //   ・同じ時間に重なる予定は、横に並べて表示する
 // =============================================================
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import { fmtTime } from "@/lib/date";
 import { useDefaultMeetingDuration } from "@/hooks/use-default-meeting-duration";
 import { addDays, dayStartSec, parseKey, weekdayOf, type DayKey } from "@/lib/calendar-grid";
 import { layoutLanes, segmentInDay } from "@/lib/calendar-layout";
 import type { CalendarEvent } from "@shared/types";
-import { KIND_COLOR, KIND_INFO, WEEKDAY_LABELS, isMaybe, isMuted, isReference, type GoogleEvent } from "./_home-calendar-shared";
+import type { CalendarDesign } from "@shared/calendar-design";
+import { KIND_INFO, WEEKDAY_LABELS, eventColor, isMaybe, isMuted, isParticipating, isReference, type GoogleEvent } from "./_home-calendar-shared";
 
 const CELL_HEIGHT_PX = 44; // 1時間あたりの高さ
 const TIME_COL_PX = 36;
@@ -24,6 +25,8 @@ type Item =
   | { type: "google"; key: string; startMin: number; endMin: number; ev: GoogleEvent };
 
 type Props = {
+  /** カレンダーの見た目（週表示の時間の表は、list 以外の5種類） */
+  design: Exclude<CalendarDesign, "list">;
   days: DayKey[];
   tz: string;
   today: DayKey;
@@ -45,13 +48,98 @@ type Props = {
   dayColor: (key: DayKey) => string;
 };
 
+/** 見た目ごとの、予定の枠の飾り。色・線・角の丸みだけを変える（位置や大きさ、ドラッグの動きは、どの見た目でも同じ） */
+function appBlockStyle(design: Props["design"], ev: CalendarEvent): { style: CSSProperties; light: boolean } {
+  const color = eventColor(ev);
+  const maybe = isMaybe(ev);
+  const reference = isReference(ev);
+  const paper = "var(--color-paper-50, white)";
+  if (design === "dots") {
+    return {
+      light: true,
+      style: {
+        background: maybe ? `color-mix(in srgb, ${color} 16%, ${paper})` : paper,
+        color: "var(--color-ink-800)", borderLeft: `4px solid ${color}`, borderRadius: "8px",
+        boxShadow: reference ? undefined : "0 1px 3px rgba(58,46,38,0.18)",
+        ...(reference ? { outline: "1.5px dashed var(--color-ink-400)", outlineOffset: "-1.5px" } : {}),
+      },
+    };
+  }
+  if (design === "notebook") {
+    return {
+      light: true,
+      style: {
+        fontFamily: "var(--font-klee)", color: "var(--color-ink-800)",
+        background: reference ? "transparent" : `color-mix(in srgb, ${color} 24%, ${paper})`,
+        ...(maybe ? { backgroundImage: "repeating-linear-gradient(135deg, rgba(255,255,255,0.6) 0 3px, transparent 3px 6px)" } : {}),
+        border: reference ? "1.5px dashed var(--color-ink-400)" : undefined,
+        borderLeft: `5px solid ${color}`, borderRadius: "2px 6px 6px 2px",
+        boxShadow: reference ? undefined : "1px 2px 3px rgba(58,46,38,0.18)",
+      },
+    };
+  }
+  if (design === "sticker") {
+    const ring = isParticipating(ev) ? "var(--color-success)" : maybe ? "var(--color-accent)" : "var(--color-ink-400)";
+    return {
+      light: true,
+      style: {
+        background: paper, color: "var(--color-ink-800)", borderRadius: "12px",
+        border: `2px ${maybe || reference ? "dashed" : "solid"} ${ring}`, boxShadow: "0 1px 3px rgba(58,46,38,0.25)",
+      },
+    };
+  }
+  // standard / heat：○は塗りつぶし、△はうすい色＋実線の枠、無回答で日程が確定しているだけの参考の表示は、もっとうすい色＋点線の枠
+  return {
+    light: reference || maybe,
+    style: maybe
+      ? { background: `color-mix(in srgb, ${color} 32%, ${paper})`, border: `1.5px solid ${color}`, color: "var(--color-ink-800)" }
+      : reference
+      ? { background: `color-mix(in srgb, ${color} 12%, ${paper})`, border: `1.5px dashed ${color}`, color: "var(--color-ink-800)" }
+      : { background: color },
+  };
+}
+
+/** Googleカレンダーの予定の枠の見た目（斜線の枠が基本） */
+function googleBlockStyle(design: Props["design"]): CSSProperties {
+  const paper = "var(--color-paper-50, white)";
+  if (design === "dots") return { background: paper, border: "none", borderLeft: "4px solid var(--color-saturday)", borderRadius: "8px", boxShadow: "0 1px 3px rgba(58,46,38,0.18)" };
+  if (design === "notebook") return { background: googleTint(0.14), border: "none", borderLeft: "5px solid var(--color-saturday)", borderRadius: "2px 6px 6px 2px", fontFamily: "var(--font-klee)" };
+  if (design === "sticker") return { background: paper, border: "2px solid var(--color-saturday)", borderRadius: "12px" };
+  return {
+    background: `repeating-linear-gradient(45deg, ${googleTint(0.10)}, ${googleTint(0.10)} 4px, ${googleTint(0.18)} 4px, ${googleTint(0.18)} 8px)`,
+    border: `1px solid ${googleTint(0.4)}`,
+  };
+}
+
+/** その日の予定の数に応じた、ヒートマップの色（0〜3件以上） */
+const HEAT_BG = [
+  "var(--color-paper-50)",
+  "color-mix(in srgb, var(--color-brand) 14%, var(--color-paper-50))",
+  "color-mix(in srgb, var(--color-brand) 40%, var(--color-paper-50))",
+  "var(--color-brand)",
+];
+
+/** ヒートマップ：平日の9〜18時で、予定のない1時間以上の時間（空き時間） */
+function freeBands(items: { startMin: number; endMin: number }[]): [number, number][] {
+  const busy = items.map((i) => [i.startMin, i.endMin] as [number, number]).sort((a, b) => a[0] - b[0]);
+  const out: [number, number][] = [];
+  let cur = 9 * 60;
+  for (const [s, e] of busy) {
+    if (s > cur) out.push([cur, Math.min(s, 18 * 60)]);
+    cur = Math.max(cur, e);
+    if (cur >= 18 * 60) break;
+  }
+  if (cur < 18 * 60) out.push([cur, 18 * 60]);
+  return out.filter(([a, b]) => b - a >= 60);
+}
+
 /** ドラッグで動かせる時間の単位（分） */
 const SNAP_MIN = 15;
 
 /** いまドラッグしている予定の状態 */
 type DragState = { key: string; g: GoogleEvent; startX: number; startY: number; dx: number; dy: number; moved: boolean; colW: number };
 
-export function WeekTimeGrid({ days, tz, today, selected, onPick, appByDay, google, onGoogleClick, onGoogleMove, onAddAt, slot, onSlotChange: setSlot, holidayOf, dayColor }: Props) {
+export function WeekTimeGrid({ design, days, tz, today, selected, onPick, appByDay, google, onGoogleClick, onGoogleMove, onAddAt, slot, onSlotChange: setSlot, holidayOf, dayColor }: Props) {
   const colsRef = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<DragState | null>(null);
   // 枠の長さは、マイページの日程調整設定の「所要時間」（デフォルトの会議時間）
@@ -137,16 +225,39 @@ export function WeekTimeGrid({ days, tz, today, selected, onPick, appByDay, goog
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [weekKey]);
 
+  const tiled = design === "heat" || design === "sticker";
+  const hourLine = design === "notebook" ? "var(--color-paper-300)" : design === "dots" ? "color-mix(in srgb, var(--color-paper-300) 45%, transparent)" : "var(--color-paper-200)";
+
   return (
-    <div className="overflow-x-auto select-none">
+    <div className="overflow-x-auto select-none" style={design === "notebook" ? { fontFamily: "var(--font-klee)" } : undefined}>
       <div className="min-w-[480px]">
-        {/* ヘッダー行（曜日・日付・祝日名） */}
-        <div className="flex" style={{ marginLeft: `${TIME_COL_PX}px` }}>
-          {days.map((key) => {
+        {/* ヘッダー行（曜日・日付・祝日名）。ヒートマップ・シール帳は、日ごとの小さな札にする */}
+        <div className="flex" style={{ marginLeft: `${TIME_COL_PX}px`, gap: tiled ? "3px" : 0, marginBottom: tiled ? "4px" : 0 }}>
+          {days.map((key, i) => {
             const { d } = parseKey(key);
             const holiday = holidayOf(key);
             const isToday = key === today;
             const isSel = key === selected;
+            const count = perDay[i].items.length + perDay[i].allDay.length;
+            const level = Math.min(3, count);
+            const strong = design === "heat" && level === 3;
+            const dc = strong ? "white" : dayColor(key);
+            const btnStyle: CSSProperties = design === "heat"
+              ? { background: HEAT_BG[level], boxShadow: level === 0 ? "inset 0 0 0 1px var(--color-paper-300)" : undefined, outline: isSel ? "3px solid var(--color-ink-900)" : isToday ? "3px solid var(--color-accent)" : "none", outlineOffset: "1px" }
+              : design === "sticker"
+              ? {
+                  background: isToday ? "color-mix(in srgb, var(--color-accent) 18%, var(--color-paper-50))" : isSel ? "var(--color-paper-50)" : "color-mix(in srgb, var(--color-paper-50) 85%, transparent)",
+                  border: isSel ? "2px solid var(--color-brand)" : isToday ? "2px solid var(--color-accent)" : "1.5px dashed var(--color-paper-300)",
+                }
+              : { borderLeft: "1px solid var(--color-paper-300)", background: isSel ? (design === "notebook" ? "color-mix(in srgb, var(--color-accent) 18%, transparent)" : "rgba(181,56,75,0.10)") : "transparent" };
+            const numStyle: CSSProperties = design === "dots"
+              ? (isSel ? { background: "var(--color-brand)", color: "white", fontWeight: 700 } : isToday ? { boxShadow: "inset 0 0 0 2px var(--color-accent)", color: dc, fontWeight: 700 } : { color: dc, fontWeight: 500 })
+              : design === "notebook"
+              ? (isToday ? { color: "var(--color-brand)", border: "2px solid var(--color-brand)", borderRadius: "55% 45% 50% 50% / 50% 55% 45% 50%", transform: "rotate(-4deg)" } : { color: dc })
+              : design === "heat" || design === "sticker"
+              ? { color: dc }
+              : (isToday ? { background: "var(--color-accent)", color: "white" } : { color: dc });
+            const circle = design === "heat" || design === "sticker" ? "" : design === "dots" ? "w-8 h-8 rounded-full" : "w-7 h-7 rounded-full";
             return (
               <button
                 key={key}
@@ -154,19 +265,23 @@ export function WeekTimeGrid({ days, tz, today, selected, onPick, appByDay, goog
                 onClick={() => onPick(key)}
                 aria-pressed={isSel}
                 aria-label={`${parseKey(key).m}月${d}日${holiday ? `（${holiday}）` : ""}を選ぶ`}
-                className="flex-1 min-w-0 text-center py-1 rounded-t-xl"
-                style={{ borderLeft: "1px solid var(--color-paper-300)", background: isSel ? "rgba(181,56,75,0.10)" : "transparent" }}
+                className={`flex-1 min-w-0 text-center py-1 ${design === "heat" ? "rounded-xl" : design === "sticker" ? "rounded-2xl" : "rounded-t-xl"}`}
+                style={btnStyle}
               >
-                <div className="text-[11px]" style={{ color: dayColor(key) }}>{WEEKDAY_LABELS[weekdayOf(key)]}</div>
+                <div className="text-[11px]" style={{ color: dc }}>{WEEKDAY_LABELS[weekdayOf(key)]}</div>
                 <div
-                  className="text-sm font-semibold mt-0.5 w-7 h-7 rounded-full flex items-center justify-center mx-auto"
-                  style={isToday ? { background: "var(--color-accent)", color: "white" } : { color: dayColor(key) }}
+                  className={`text-sm font-semibold mt-0.5 flex items-center justify-center mx-auto ${circle}`}
+                  style={numStyle}
                 >
-                  {d}
+                  {d}{design === "sticker" && isToday && <span className="text-[10px]" style={{ color: "var(--color-accent)" }}>★</span>}
                 </div>
-                <div className="text-[9px] leading-tight truncate px-0.5 h-3" style={{ color: "var(--color-brand)" }} title={holiday ?? undefined}>
-                  {holiday ?? ""}
-                </div>
+                {design === "heat" ? (
+                  <div className="text-[10px] leading-tight h-3" style={{ color: strong ? "white" : "var(--color-ink-600)" }}>{count > 0 ? `${count}件` : ""}</div>
+                ) : (
+                  <div className="text-[9px] leading-tight truncate px-0.5 h-3" style={{ color: "var(--color-brand)" }} title={holiday ?? undefined}>
+                    {holiday ?? ""}
+                  </div>
+                )}
               </button>
             );
           })}
@@ -219,13 +334,21 @@ export function WeekTimeGrid({ days, tz, today, selected, onPick, appByDay, goog
                     setSlot({ key: d.key, min });
                   }}
                   style={{
-                    borderLeft: "1px solid var(--color-paper-300)",
-                    background: isSel ? "rgba(181,56,75,0.07)" : holiday || dow === 0 ? "rgba(181,56,75,0.03)" : dow === 6 ? "rgba(63,111,166,0.03)" : "transparent",
+                    borderLeft: design === "dots" ? "1px solid color-mix(in srgb, var(--color-paper-300) 45%, transparent)" : "1px solid var(--color-paper-300)",
+                    background: isSel ? (design === "notebook" ? "color-mix(in srgb, var(--color-accent) 12%, transparent)" : "rgba(181,56,75,0.07)") : holiday || dow === 0 ? "rgba(181,56,75,0.03)" : dow === 6 ? "rgba(63,111,166,0.03)" : "transparent",
                   }}
                 >
                   {hours.map((h) => (
                     <div key={h} className="absolute w-full pointer-events-none"
-                      style={{ top: `${(h - firstHour) * CELL_HEIGHT_PX}px`, height: `${CELL_HEIGHT_PX}px`, borderTop: "1px solid var(--color-paper-200)" }} />
+                      style={{ top: `${(h - firstHour) * CELL_HEIGHT_PX}px`, height: `${CELL_HEIGHT_PX}px`, borderTop: `1px ${design === "sticker" ? "dotted" : "solid"} ${hourLine}` }} />
+                  ))}
+
+                  {/* ヒートマップ：平日の9〜18時で、予定のない1時間以上の時間を、うすい緑で「空き」と示す */}
+                  {design === "heat" && dow >= 1 && dow <= 5 && !holiday && freeBands(d.items).map(([a, b]) => (
+                    <div key={`free-${a}`} className="absolute pointer-events-none rounded-md text-[9px] leading-tight px-1 overflow-hidden"
+                      style={{ left: "2px", right: "2px", top: `${minToPx(a) + 1}px`, height: `${minToPx(b) - minToPx(a) - 2}px`, zIndex: 0, background: "color-mix(in srgb, var(--color-success) 11%, transparent)", color: "var(--color-success-dk)" }}>
+                      空き
+                    </div>
                   ))}
 
                   {/* 選んだ時間の枠：「＋ 9:30」を押すと、その日時で予定を追加できる */}
@@ -288,8 +411,7 @@ export function WeekTimeGrid({ days, tz, today, selected, onPick, appByDay, goog
                           onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onGoogleClick?.(g); } }}
                           style={{
                             ...pos,
-                            background: `repeating-linear-gradient(45deg, ${googleTint(0.10)}, ${googleTint(0.10)} 4px, ${googleTint(0.18)} 4px, ${googleTint(0.18)} 8px)`,
-                            border: `1px solid ${googleTint(0.4)}`,
+                            ...googleBlockStyle(design),
                             cursor: onGoogleMove ? (dragging?.moved ? "grabbing" : "grab") : "pointer",
                             zIndex: dragging ? 20 : 4,
                             touchAction: "manipulation",
@@ -308,26 +430,19 @@ export function WeekTimeGrid({ days, tz, today, selected, onPick, appByDay, goog
                       );
                     }
                     const ev = it.ev;
-                    const evColor = ev.titleColor ?? KIND_COLOR[ev.kind];
-                    // ○は塗りつぶし、△はうすい色＋実線の枠、無回答で日程が確定しているだけの参考の表示は、もっとうすい色＋点線の枠
-                    const reference = isReference(ev);
-                    const maybe = isMaybe(ev);
+                    const { style: blockStyle, light } = appBlockStyle(design, ev);
                     return (
                       <Link
                         key={it.key}
                         to={ev.linkPath}
                         title={`${ev.title}（${fmtTime(ev.startsAt, tz)}〜${fmtTime(ev.endsAt, tz)}）`}
                         onClick={(e) => e.stopPropagation()}
-                        className={`absolute rounded overflow-hidden px-0.5 ${reference || maybe ? "" : "text-white"}`}
+                        className={`absolute overflow-hidden px-0.5 rounded ${light ? "" : "text-white"}`}
                         style={{
                           ...pos,
                           opacity: isMuted(ev) ? 0.45 : 1,
                           zIndex: 5,
-                          ...(maybe
-                            ? { background: `color-mix(in srgb, ${evColor} 32%, var(--color-paper-50, white))`, border: `1.5px solid ${evColor}`, color: "var(--color-ink-800)" }
-                            : reference
-                            ? { background: `color-mix(in srgb, ${evColor} 12%, var(--color-paper-50, white))`, border: `1.5px dashed ${evColor}`, color: "var(--color-ink-800)" }
-                            : { background: evColor }),
+                          ...blockStyle,
                         }}
                       >
                         {/* 幅がせまいとき（予定が重なっているとき）は、タイトルを折り返して、読める範囲を増やす */}

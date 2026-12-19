@@ -20,6 +20,7 @@ type MeResponse = {
     isPilot1?: boolean;
     isPilot2?: boolean;
     personalTheme?: string | null;
+    calendarDesign?: string | null;
     businessCommunityJoinedDate?: string | null;
     prefecture?: string | null;
     prefectureStatus?: string | null;
@@ -54,6 +55,7 @@ export function useMe() {
         isPilot1: u.isPilot1 ?? false,
         isPilot2: u.isPilot2 ?? false,
         personalTheme: u.personalTheme ?? null,
+        calendarDesign: u.calendarDesign ?? null,
         businessCommunityJoinedDate: u.businessCommunityJoinedDate ?? null,
         prefecture: u.prefecture ?? null,
         prefectureStatus: u.prefectureStatus ?? null,

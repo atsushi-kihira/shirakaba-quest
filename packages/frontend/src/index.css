@@ -647,3 +647,30 @@ nav > div > button {
     background-color: rgba(255, 255, 255, 0.1) !important;
   }
 }
+
+/* ======================================================
+   ホームのカレンダーの見た目（「⚙️ カレンダーの設定」で選ぶ6種類）の飾り
+   色は、テーマの色（--color-*）を使うので、どのデザインテーマでも合う。
+   ====================================================== */
+/* 手帳：上にリングの飾り、紙は罫線の入った無地 */
+.card-paper.cald-card-notebook {
+  --card-bg: var(--color-paper-50);
+  position: relative;
+  padding-top: 1.6rem;
+}
+.cald-card-notebook::before {
+  content: "";
+  position: absolute;
+  top: 0.45rem;
+  left: 1.1rem;
+  right: 1.1rem;
+  height: 0.6rem;
+  background: radial-gradient(circle at 5px 4px, var(--color-ink-500) 0 3px, transparent 3.5px) 0 0 / 22px 8px repeat-x;
+  pointer-events: none;
+}
+/* シール帳：台紙のような、ごく小さな点の模様 */
+.card-paper.cald-card-sticker {
+  --card-bg:
+    radial-gradient(color-mix(in srgb, var(--color-accent) 28%, transparent) 1px, transparent 1.4px) 0 0 / 12px 12px,
+    var(--color-paper-50);
+}

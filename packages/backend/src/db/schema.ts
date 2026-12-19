@@ -36,6 +36,8 @@ export const members = sqliteTable("members", {
 
   // 個人用カラーテーマ（null = アプリ全体のテーマに従う）
   personalTheme:       text("personal_theme"),
+  // ホームのカレンダーの見た目（null = スタンダード）。値は shared/calendar-design.ts
+  calendarDesign:      text("calendar_design"),
   // 会議ツールの選び方: 'choose'（相手に選んでもらう）| 'google_meet' | 'zoom'（相手には選ばせず、常にそのツールを使う）
   conferencePreference: text("conference_preference").notNull().default("choose"),
 

@@ -1,5 +1,5 @@
 // ホームのカレンダー（月表示・週表示）で共通して使うもの
-import type { CalendarEvent, CalendarEventKind } from "@shared/types";
+import type { CalendarEvent, CalendarEventKind, CalendarEventMyStatus } from "@shared/types";
 import type { MyEvent } from "@/components/unified-calendar-grid";
 
 export const WEEKDAY_LABELS = ["日", "月", "火", "水", "木", "金", "土"];
@@ -60,3 +60,26 @@ export type GoogleEvent = {
   /** 編集・削除の画面に渡す、もとのデータ（日時はGoogleから届いたまま） */
   my: MyEvent;
 };
+
+/** 自分の出欠を表すバッジ（参加する予定か、日程が確定しているだけの参考の表示かを、はっきり区別する） */
+export function statusBadge(ev: CalendarEvent): { text: string; bg: string; color: string } | null {
+  if (ev.kind === "oneonone") return null;
+  const map: Record<CalendarEventMyStatus, { text: string; bg: string; color: string } | null> = {
+    attending: { text: "✅ 参加予定", bg: "rgba(90,140,92,0.14)", color: "var(--color-success-dk)" },
+    maybe: ev.isHost ? null : { text: "△ たぶん参加", bg: "rgba(212,160,59,0.22)", color: "var(--color-accent-dk)" },
+    absent: { text: "欠席", bg: "var(--color-paper-200)", color: "var(--color-ink-600)" },
+    declined: { text: "辞退", bg: "var(--color-paper-200)", color: "var(--color-ink-600)" },
+    none: ev.isHost ? null : { text: "未回答（参考表示）", bg: "var(--color-paper-200)", color: "var(--color-ink-600)" },
+  };
+  return map[ev.myStatus];
+}
+
+/** 予定の色（種類ごとの色。種別に色が決まっているものは、その色） */
+export function eventColor(ev: CalendarEvent): string {
+  return ev.titleColor ?? KIND_COLOR[ev.kind];
+}
+
+/** Googleカレンダーの予定の色（土曜の青を、うすくして使う） */
+export function googleTint(percent: number): string {
+  return `color-mix(in srgb, var(--color-saturday) ${Math.round(percent)}%, transparent)`;
+}

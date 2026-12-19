@@ -17,9 +17,12 @@ import {
   addDays, addMonthsFirst, dayStartSec, monthDays, parseKey, todayKey, weekDays, weekdayOf,
   type DayKey,
 } from "@/lib/calendar-grid";
-import type { CalendarEvent, CalendarEventKind, CalendarEventMyStatus, CalendarTypeInfo } from "@shared/types";
-import { KIND_INFO, WEEKDAY_LABELS, isMaybe, isMuted, isParticipating, isReference, type GoogleEvent } from "./_home-calendar-shared";
+import type { CalendarEvent, CalendarEventKind, CalendarTypeInfo } from "@shared/types";
+import { KIND_INFO, WEEKDAY_LABELS, isMaybe, isMuted, isParticipating, isReference, statusBadge, type GoogleEvent } from "./_home-calendar-shared";
 import { WeekTimeGrid } from "./_home-calendar-week";
+import { MonthGrid, WeekAgenda } from "./_home-calendar-month";
+import { CalendarSettingsModal } from "./_calendar-settings-modal";
+import { useCalendarDesign } from "./_calendar-design";
 import { GoogleEventDetailModal } from "./_google-event-detail-modal";
 import { MyEventModal, type MyCalendarOption } from "../public-booking/_my-calendar-event-modal";
 import { AddEventModal } from "./_add-event-modal";
@@ -29,9 +32,14 @@ import type { PrefillDateTime } from "@/lib/calendar-prefill";
 
 type ViewMode = "month" | "week";
 
+/** Googleカレンダーを重ねていないときの、空の一覧 */
+const EMPTY_GOOGLE_BY_DAY = new Map<DayKey, GoogleEvent[]>();
+
 const VIEW_STORAGE_KEY = "home_calendar_view";
 
 const GOOGLE_STORAGE_KEY = "home_calendar_google";
+/** 「カレンダーの設定」ボタンの「NEW」の印を、もう見たか（1度開いたら、消す） */
+const SETTINGS_SEEN_KEY = "home_calendar_settings_seen";
 const HIDDEN_KINDS_STORAGE_KEY = "home_calendar_hidden_kinds";
 
 /** 表示をオフにしている予定の種類（記録のない種類は、新しく増えた種類も含めて、最初からオン） */
@@ -88,19 +96,6 @@ function dayColor(key: DayKey, dimmed = false): string {
   return dimmed ? `color-mix(in srgb, ${color} 45%, transparent)` : color;
 }
 
-/** 自分の出欠を表すバッジ（参加する予定か、日程が確定しているだけの参考の表示かを、はっきり区別する） */
-function statusBadge(ev: CalendarEvent): { text: string; bg: string; color: string } | null {
-  if (ev.kind === "oneonone") return null;
-  const map: Record<CalendarEventMyStatus, { text: string; bg: string; color: string } | null> = {
-    attending: { text: "✅ 参加予定", bg: "rgba(90,140,92,0.14)", color: "var(--color-success-dk)" },
-    maybe: ev.isHost ? null : { text: "△ たぶん参加", bg: "rgba(212,160,59,0.22)", color: "var(--color-accent-dk)" },
-    absent: { text: "欠席", bg: "var(--color-paper-200)", color: "var(--color-ink-600)" },
-    declined: { text: "辞退", bg: "var(--color-paper-200)", color: "var(--color-ink-600)" },
-    none: ev.isHost ? null : { text: "未回答（参考表示）", bg: "var(--color-paper-200)", color: "var(--color-ink-600)" },
-  };
-  return map[ev.myStatus];
-}
-
 /** 予定1件ぶんの行（選んだ日の一覧と、検索結果で共通）。showDate=true のときは、日付も出す */
 function EventRow({ ev, tz, showDate = false }: { ev: CalendarEvent; tz: string; showDate?: boolean }) {
   const badge = statusBadge(ev);
@@ -146,6 +141,20 @@ export function HomeCalendar({ tz }: { tz: string }) {
   const [view, setView] = useState<ViewMode>(loadView);
   const [anchor, setAnchor] = useState<DayKey>(today);
   const [selected, setSelected] = useState<DayKey>(today);
+
+  // ---- カレンダーの見た目（6種類）。「⚙️ カレンダーの設定」で選ぶ ----
+  const { design, choose: chooseDesign, error: designError, saved: designSaved } = useCalendarDesign();
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsSeen, setSettingsSeen] = useState(() => {
+    try { return localStorage.getItem(SETTINGS_SEEN_KEY) === "1"; } catch { return true; }
+  });
+  function openSettings() {
+    setSettingsOpen(true);
+    setSettingsSeen(true);
+    try { localStorage.setItem(SETTINGS_SEEN_KEY, "1"); } catch { /* 保存できなくても、そのまま使える */ }
+  }
+  // リストの見た目は、選んだ日の予定もカレンダーの中に出るので、右側の「選んだ日の予定」は出さない
+  const isList = design === "list";
 
   useEffect(() => {
     try { localStorage.setItem(VIEW_STORAGE_KEY, view); } catch { /* 保存できなくても、そのまま使える */ }
@@ -395,7 +404,7 @@ export function HomeCalendar({ tz }: { tz: string }) {
         <h2 className="text-sm lg:text-base font-semibold" style={{ fontFamily: "var(--font-klee)", color: "var(--color-ink-700)" }}>
           🗓️ ミーティング/イベントカレンダー
         </h2>
-        <div className="relative order-last sm:order-none w-full sm:w-auto sm:flex-1 sm:max-w-xs sm:ml-2">
+        <div className="relative order-last sm:order-none w-full sm:w-auto sm:flex-1 sm:min-w-[12rem] sm:max-w-xs sm:ml-2">
           <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: "var(--color-ink-400)" }} />
           <input
             type="search"
@@ -434,6 +443,17 @@ export function HomeCalendar({ tz }: { tz: string }) {
             </button>
           ))}
         </div>
+        <button type="button" onClick={openSettings} aria-haspopup="dialog"
+          className="relative shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-medium active:opacity-80"
+          style={{
+            background: settingsSeen ? "transparent" : "color-mix(in srgb, var(--color-accent) 14%, var(--color-paper-50))",
+            border: `1.5px solid ${settingsSeen ? "var(--color-paper-300)" : "var(--color-accent-dk)"}`,
+            color: "var(--color-ink-700)",
+            boxShadow: settingsSeen ? undefined : "0 0 0 3px color-mix(in srgb, var(--color-accent) 28%, transparent)",
+          }}>
+          ⚙️ カレンダーの設定
+          {!settingsSeen && <span className="absolute -top-2 -right-1 px-1.5 rounded-full text-[9px] leading-4 text-white" style={{ background: "var(--color-brand)" }}>NEW</span>}
+        </button>
       </div>
 
       {searching && (
@@ -466,8 +486,8 @@ export function HomeCalendar({ tz }: { tz: string }) {
       )}
 
       {/* PC（lg以上）: 左=カレンダー／右=選んだ日の予定（固定）。スマホは今まで通り上下に並べる */}
-      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-4 lg:items-start">
-      <div className="card-paper rounded-3xl p-3 sm:p-4">
+      <div className={isList ? "" : "lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-4 lg:items-start"}>
+      <div className={`card-paper cald-card cald-card-${design} rounded-3xl p-3 sm:p-4`}>
         {/* 月・週の移動 */}
         <div className="flex items-center justify-between mb-2">
           <button type="button" onClick={() => move(-1)} aria-label={view === "month" ? "前の月" : "前の週"}
@@ -511,102 +531,42 @@ export function HomeCalendar({ tz }: { tz: string }) {
         )}
 
         {!isError && !isLoading && view === "month" && (
-          <>
-            <div className="grid grid-cols-7 mb-1">
-              {WEEKDAY_LABELS.map((w, i) => (
-                <div key={w} className="text-center text-[11px] font-medium py-1"
-                  style={{ color: i === 0 ? "var(--color-brand)" : i === 6 ? "var(--color-saturday)" : "var(--color-ink-500)" }}>
-                  {w}
-                </div>
-              ))}
-            </div>
-            <div className="grid grid-cols-7 gap-px" role="grid">
-              {days.map((key) => {
-                const { d } = parseKey(key);
-                const inMonth = parseKey(key).m === anchorM;
-                const holiday = holidayOf(key);
-                const evs = eventsByDay.get(key) ?? [];
-                const isSel = key === selected;
-                const isTodayCell = key === today;
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => pick(key)}
-                    title={holiday ?? undefined}
-                    aria-label={`${parseKey(key).m}月${d}日${holiday ? `（${holiday}）` : ""}、予定${evs.length}件`}
-                    aria-pressed={isSel}
-                    className="flex flex-col items-center rounded-xl py-1 min-h-[4.4rem] sm:min-h-[5.6rem] transition"
-                    style={{
-                      background: isSel ? "rgba(181,56,75,0.10)" : holiday || weekdayOf(key) === 0 ? "rgba(181,56,75,0.03)" : "transparent",
-                      outline: isSel ? "2px solid var(--color-brand)" : "none",
-                      outlineOffset: "-2px",
-                    }}
-                  >
-                    <span
-                      className="text-xs font-medium w-6 h-6 flex items-center justify-center rounded-full"
-                      style={isTodayCell
-                        ? { background: "var(--color-accent)", color: "white" }
-                        : { color: dayColor(key, !inMonth) }}
-                    >
-                      {d}
-                    </span>
-                    {holiday && inMonth && (
-                      <span className="hidden sm:block text-[9px] leading-tight px-0.5 truncate max-w-full" style={{ color: "var(--color-brand)" }}>{holiday}</span>
-                    )}
-                    {/* 予定は、アイコンとタイトルの一部を、小さい文字で表示する（スマホは2件、広い画面は3件まで）。Googleカレンダーの予定は、そのあとに続ける */}
-                    {(() => {
-                      const gEvs = googleOn ? googleByDay.get(key) ?? [] : [];
-                      const total = evs.length + gEvs.length;
-                      return (
-                        <span className="flex flex-col gap-px mt-0.5 w-full min-w-0 px-0.5">
-                          {evs.slice(0, 3).map((ev, i) => (
-                            <span
-                              key={ev.key}
-                              className={`${i === 2 ? "hidden sm:flex" : "flex"} items-center gap-px min-w-0 text-[9px] leading-tight text-left rounded-sm`}
-                              style={{
-                                opacity: isMuted(ev) ? 0.4 : inMonth ? 1 : 0.55,
-                                color: ev.titleColor ?? "var(--color-ink-700)",
-                                fontWeight: ev.titleColor || isParticipating(ev) ? 700 : undefined,
-                                // ○（参加する予定）は緑の背景、△は金色の背景、無回答の参考の表示は点線の枠だけ
-                                ...(isParticipating(ev)
-                                  ? { background: "rgba(90,140,92,0.18)", boxShadow: "inset 2px 0 0 var(--color-success)", paddingLeft: "2px" }
-                                  : isMaybe(ev) ? { background: "rgba(212,160,59,0.22)", boxShadow: "inset 2px 0 0 var(--color-accent)", paddingLeft: "2px" }
-                                  : isReference(ev) ? { outline: "1px dashed var(--color-paper-300)", outlineOffset: "-1px", paddingLeft: "1px" } : {}),
-                              }}
-                            >
-                              <span className="shrink-0 text-[10px] leading-none">{ev.typeEmoji ?? KIND_INFO[ev.kind].icon}</span>
-                              <span className="truncate">{ev.title}</span>
-                            </span>
-                          ))}
-                          {gEvs.slice(0, Math.max(0, 3 - evs.length)).map((g, i) => (
-                            <span
-                              key={`g-${g.id}`}
-                              className={`${evs.length + i >= 2 ? "hidden sm:flex" : "flex"} items-center gap-0.5 min-w-0 text-[9px] leading-tight text-left`}
-                              style={{ opacity: inMonth ? 1 : 0.55, color: "var(--color-ink-500)" }}
-                            >
-                              <span className="shrink-0 inline-block w-1.5 h-1.5 rounded-sm" style={{ background: "var(--color-saturday)", opacity: 0.55 }} />
-                              <span className="truncate">{g.title}</span>
-                            </span>
-                          ))}
-                          {total > 2 && (
-                            <span className="text-[9px] leading-tight sm:hidden" style={{ color: "var(--color-ink-500)" }}>他{total - 2}件</span>
-                          )}
-                          {total > 3 && (
-                            <span className="text-[9px] leading-tight hidden sm:block" style={{ color: "var(--color-ink-500)" }}>他{total - 3}件</span>
-                          )}
-                        </span>
-                      );
-                    })()}
-                  </button>
-                );
-              })}
-            </div>
-          </>
+          <MonthGrid
+            design={design}
+            days={days}
+            anchorM={anchorM}
+            today={today}
+            selected={selected}
+            onPick={pick}
+            eventsByDay={eventsByDay}
+            googleByDay={googleOn ? googleByDay : EMPTY_GOOGLE_BY_DAY}
+            tz={tz}
+            holidayOf={holidayOf}
+            dayColor={dayColor}
+            onGoogleClick={setDetailG}
+            onAdd={(k) => openAdd(k)}
+          />
         )}
 
-        {!isError && !isLoading && view === "week" && (
+        {!isError && !isLoading && view === "week" && design === "list" && (
+          <WeekAgenda
+            days={days}
+            selected={selected}
+            today={today}
+            onPick={pick}
+            eventsByDay={eventsByDay}
+            googleByDay={googleOn ? googleByDay : EMPTY_GOOGLE_BY_DAY}
+            tz={tz}
+            holidayOf={holidayOf}
+            dayColor={dayColor}
+            onGoogleClick={setDetailG}
+            onAdd={(k) => openAdd(k)}
+          />
+        )}
+
+        {!isError && !isLoading && view === "week" && design !== "list" && (
           <WeekTimeGrid
+            design={design}
             days={days}
             tz={tz}
             today={today}
@@ -675,7 +635,8 @@ export function HomeCalendar({ tz }: { tz: string }) {
         </div>
       </div>
 
-      {/* 選んだ日の予定 */}
+      {/* 選んだ日の予定（リストの見た目では、カレンダーの中に出るので、ここには出さない） */}
+      {!isList && (
       <div className="mt-3 lg:mt-0 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto">
         <p className="text-xs font-semibold mb-2" style={{ color: "var(--color-ink-700)" }}>
           📌 {selectedParts.m}月{selectedParts.d}日（{WEEKDAY_LABELS[weekdayOf(selected)]}）の予定
@@ -728,11 +689,15 @@ export function HomeCalendar({ tz }: { tz: string }) {
           </div>
         )}
       </div>
+      )}
       </div>
       {moveError && (
         <p role="alert" className="mt-2 text-xs px-3 py-2 rounded-xl" style={{ background: "rgba(181,56,75,0.08)", color: "var(--color-brand)" }}>{moveError}</p>
       )}
 
+      {settingsOpen && (
+        <CalendarSettingsModal design={design} onChoose={chooseDesign} onClose={() => setSettingsOpen(false)} error={designError} saved={designSaved} />
+      )}
       {detailG && !editG && (
         <GoogleEventDetailModal
           event={detailG}
