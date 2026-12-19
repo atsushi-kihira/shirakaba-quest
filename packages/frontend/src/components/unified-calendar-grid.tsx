@@ -3,6 +3,7 @@
 // mode='member_to_member': 自分の予定 + 相手の busy + 双方空き（Phase 2）
 
 import { useMemo, useRef, useState } from "react";
+import type { EventAttendee, EventReminders, EventTransparency, EventVisibility } from "@shared/google-calendar-event";
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Loader2, AlertTriangle } from "lucide-react";
 
 export type Slot = { startUtc: string; endUtc: string };
@@ -13,6 +14,19 @@ export type MyEvent = {
   location: string | null; description: string | null;
   /** 予定が入っているGoogleアカウント（複数連携している場合の区別用） */
   accountId?: string; accountEmail?: string;
+  // ---- 編集画面で、今の設定を見せるための項目（サーバーが返す。ないときは、既定の設定として扱う） ----
+  meetUrl?: string | null;
+  colorId?: string | null;
+  visibility?: EventVisibility;
+  transparency?: EventTransparency;
+  reminders?: EventReminders;
+  attendees?: EventAttendee[];
+  guestsCanModify?: boolean;
+  guestsCanInviteOthers?: boolean;
+  guestsCanSeeOtherGuests?: boolean;
+  /** くり返しの予定の1回分のとき、もとの予定のID */
+  recurringEventId?: string | null;
+  isOrganizer?: boolean;
 };
 
 type Props = {

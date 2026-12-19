@@ -25,6 +25,7 @@ import { CalendarSettingsModal } from "./_calendar-settings-modal";
 import { useCalendarDesign } from "./_calendar-design";
 import { GoogleEventDetailModal } from "./_google-event-detail-modal";
 import { MyEventModal, type MyCalendarOption } from "../public-booking/_my-calendar-event-modal";
+import type { MyEvent } from "@/components/unified-calendar-grid";
 import { AddEventModal } from "./_add-event-modal";
 import { DEFAULT_START_TIME } from "@/lib/meeting-time";
 import { useDefaultMeetingDuration } from "@/hooks/use-default-meeting-duration";
@@ -61,11 +62,7 @@ function loadGoogle(): boolean {
 }
 
 /** Googleカレンダーから返ってくる予定（必要な項目だけ） */
-type RawGoogleEvent = {
-  id: string; calendarId: string; summary: string; startUtc: string; endUtc: string; allDay: boolean;
-  location: string | null; description: string | null; meetUrl: string | null; htmlLink: string | null;
-  accountId?: string; accountEmail?: string;
-};
+type RawGoogleEvent = MyEvent & { meetUrl: string | null; htmlLink: string | null };
 
 /** 2つの日付（含む・含まない）のあいだの日付の一覧（日数が極端に多い予定でも、14日までにする） */
 function dayKeysBetween(startKey: DayKey, endExclusive: DayKey): DayKey[] {

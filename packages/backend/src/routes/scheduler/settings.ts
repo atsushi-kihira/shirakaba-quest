@@ -16,6 +16,7 @@ import { getActiveShareLink, issueNewShareLink, ensureActiveShareLink } from "..
 import { getValidGoogleAccessToken, getAvailableConferenceTypes } from "../../services/conferenceService.ts";
 import { getBusySources, listEventsAcrossAccounts } from "../../services/googleBusySources.ts";
 import { listEvents, insertCalendarEvent, updateCalendarEvent, deleteCalendarEvent } from "../../services/googleClient.ts";
+import { parseEventExtras, type EventExtrasInput } from "../../services/calendar-event-input.ts";
 import { resolveEffectiveMemberId } from "../../services/resolve-member.ts";
 import type { Env, Variables } from "../../types.ts";
 
@@ -358,13 +359,35 @@ schedulerSettingsRoutes.post("/calendar-events", async (c) => {
   const memberId = await resolveEffectiveMemberId(db, c.get("userId"), c.get("userType"));
   if (!memberId) return c.json({ error: { code: "no_member", message: "メンバーとして登録されていないためご利用いただけません" } }, 403);
 
-  const body = await c.req.json<{ accountId?: string; calendarId?: string; summary?: string; startUtc?: string; endUtc?: string; location?: string; description?: string }>().catch(() => ({}) as { accountId?: string; calendarId?: string; summary?: string; startUtc?: string; endUtc?: string; location?: string; description?: string });
-  if (!body.calendarId || !body.summary?.trim() || !body.startUtc || !body.endUtc) {
-    return c.json({ error: { code: "invalid_input", message: "カレンダー・タイトル・開始日時・終了日時を指定してください" } }, 400);
+  type CreateBody = EventExtrasInput & {
+    accountId?: string; calendarId?: string; summary?: string; startUtc?: string; endUtc?: string; location?: string; description?: string;
+    allDay?: boolean; startDate?: string; endDate?: string; withMeet?: boolean;
+  };
+  const body = await c.req.json<CreateBody>().catch(() => ({}) as CreateBody);
+  const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+  if (!body.calendarId || !body.summary?.trim()) {
+    return c.json({ error: { code: "invalid_input", message: "カレンダー・タイトルを指定してください" } }, 400);
   }
-  if (new Date(body.endUtc).getTime() <= new Date(body.startUtc).getTime()) {
-    return c.json({ error: { code: "invalid_input", message: "終了日時は開始日時より後にしてください" } }, 400);
+  // 終日の予定は日付（終わりの日は含まない）、時間のある予定は開始・終了の日時で受け取る
+  if (body.allDay) {
+    if (!body.startDate || !body.endDate || !DATE_RE.test(body.startDate) || !DATE_RE.test(body.endDate)) {
+      return c.json({ error: { code: "invalid_input", message: "開始日・終了日を指定してください" } }, 400);
+    }
+    if (body.endDate <= body.startDate) {
+      return c.json({ error: { code: "invalid_input", message: "終了日は開始日以降にしてください" } }, 400);
+    }
+  } else {
+    if (!body.startUtc || !body.endUtc) {
+      return c.json({ error: { code: "invalid_input", message: "開始日時・終了日時を指定してください" } }, 400);
+    }
+    if (new Date(body.endUtc).getTime() <= new Date(body.startUtc).getTime()) {
+      return c.json({ error: { code: "invalid_input", message: "終了日時は開始日時より後にしてください" } }, 400);
+    }
   }
+  // 日本時間での開始日（くり返しの計算用）
+  const startDateJst = body.allDay ? body.startDate! : new Date(new Date(body.startUtc!).getTime() + 9 * 3600_000).toISOString().slice(0, 10);
+  const parsed = parseEventExtras(body, startDateJst, !!body.allDay);
+  if (!parsed.ok) return c.json({ error: { code: "invalid_input", message: parsed.message } }, 400);
 
   // 予定の追加・編集・削除は、予定が入っているアカウント（複数連携している場合は accountId で指定）で行う
   const busy = await getBusySources(db, c.env, memberId);
@@ -383,13 +406,16 @@ schedulerSettingsRoutes.post("/calendar-events", async (c) => {
       summary: body.summary.trim(),
       description: body.description?.trim() ?? "",
       location: body.location?.trim() ?? "",
-      startAtUtc: body.startUtc,
-      endAtUtc: body.endUtc,
+      startAtUtc: body.startUtc ?? `${body.startDate}T00:00:00.000Z`,
+      endAtUtc: body.endUtc ?? `${body.endDate}T00:00:00.000Z`,
       attendeeEmails: [],
       requestId: `manual-${Date.now()}`,
-      withMeet: false,
+      withMeet: !!body.withMeet,
+      ...(body.allDay ? { allDayDates: { startDate: body.startDate!, endDate: body.endDate! } } : {}),
+      // 通知は、画面で選ばなければ、カレンダーの標準の通知を使う
+      extras: { reminders: { useDefault: true, overrides: [] }, ...parsed.extras },
     });
-    return c.json({ data: { id: result.eventId } }, 201);
+    return c.json({ data: { id: result.eventId, meetUrl: result.meetUrl } }, 201);
   } catch (e) {
     console.error("[scheduler/me/calendar-events] insert failed:", e);
     return c.json({ error: { code: "calendar_unavailable", message: "予定の作成に失敗しました。時間をおいて再度お試しください。" } }, 503);
@@ -402,10 +428,12 @@ schedulerSettingsRoutes.patch("/calendar-events/:eventId", async (c) => {
   const memberId = await resolveEffectiveMemberId(db, c.get("userId"), c.get("userType"));
   if (!memberId) return c.json({ error: { code: "no_member", message: "メンバーとして登録されていないためご利用いただけません" } }, 403);
 
-  const body = await c.req.json<{
+  type PatchBody = EventExtrasInput & {
     accountId?: string; calendarId?: string; summary?: string; location?: string; description?: string;
     allDay?: boolean; startUtc?: string; endUtc?: string; startDate?: string; endDate?: string;
-  }>().catch(() => ({}) as { accountId?: string; calendarId?: string; summary?: string; location?: string; description?: string; allDay?: boolean; startUtc?: string; endUtc?: string; startDate?: string; endDate?: string });
+    convertAllDay?: boolean; addMeet?: boolean;
+  };
+  const body = await c.req.json<PatchBody>().catch(() => ({}) as PatchBody);
   if (!body.calendarId || !body.summary?.trim()) {
     return c.json({ error: { code: "invalid_input", message: "カレンダー・タイトルを指定してください" } }, 400);
   }
@@ -428,6 +456,11 @@ schedulerSettingsRoutes.patch("/calendar-events/:eventId", async (c) => {
     }
   }
 
+  // くり返しは、新しく作るときだけ（1回分の編集では変えない）
+  const startDateJst = body.allDay ? body.startDate! : new Date(new Date(body.startUtc!).getTime() + 9 * 3600_000).toISOString().slice(0, 10);
+  const parsed = parseEventExtras({ ...body, recurrence: undefined }, startDateJst, !!body.allDay);
+  if (!parsed.ok) return c.json({ error: { code: "invalid_input", message: parsed.message } }, 400);
+
   // 予定の追加・編集・削除は、予定が入っているアカウント（複数連携している場合は accountId で指定）で行う
   const busy = await getBusySources(db, c.env, memberId);
   if (busy.notConnected) return c.json({ error: { code: "not_connected", message: "Googleと連携されていません" } }, 400);
@@ -440,6 +473,9 @@ schedulerSettingsRoutes.patch("/calendar-events/:eventId", async (c) => {
 
   try {
     await updateCalendarEvent({
+      extras: parsed.extras,
+      convertAllDay: !!body.convertAllDay,
+      addMeet: !!body.addMeet,
       accessToken: googleCred.accessToken,
       calendarId: body.calendarId,
       eventId,
