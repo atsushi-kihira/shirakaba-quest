@@ -1,6 +1,7 @@
 // =============================================================
 // 「日程の決め方」選択カード（公開予約URL／候補日提示）
 // メンバー向け・外部ゲスト招待向けの両方から共通で使う。
+// 未連携のとき、ボタン自体は押せないが（disabled にはしない。中の「連携する →」を押せるようにするため）、リンクから連携できる。
 // 公開予約URLは常に上、候補日提示は常に下（既定選択）で統一する。
 // =============================================================
 import { IntegrationConnectLink } from "@/components/integration-connect-link";
@@ -38,7 +39,7 @@ export function SchedulingMethodSelector({
       <button
         type="button"
         onClick={() => googleConnected && onChange("public_url")}
-        disabled={!googleConnected}
+        aria-disabled={!googleConnected}
         className="w-full text-left rounded-2xl px-3.5 py-3 flex items-start gap-2.5 transition"
         style={{
           border: !googleConnected
@@ -65,7 +66,7 @@ export function SchedulingMethodSelector({
             {!googleConnected ? (
               <>
                 カレンダー連携をすると使えるようになります。
-                <IntegrationConnectLink need="google" reason="公開予約URLを使うには、あなたのGoogleカレンダーとの連携が必要です。連携すると、空いている時間だけを相手に選んでもらえます。" className="font-medium underline" style={{ color: "var(--color-ink-400)" }} />
+                <IntegrationConnectLink need="google" reason="公開予約URLを使うには、あなたのGoogleカレンダーとの連携が必要です。連携すると、空いている時間だけを相手に選んでもらえます。" className="font-medium underline" style={{ color: "var(--color-brand)" }} onConnected={() => onChange("public_url")} />
               </>
             ) : (
               "相手があなたのカレンダーから空いている日時を選びます"

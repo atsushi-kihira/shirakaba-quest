@@ -1,12 +1,13 @@
 // =============================================================
 // 「候補日提示」方式の候補日時入力（2〜20件）
 // カレンダー連携済みなら自分の予定を見ながら選べるトグルを提供し（定例会の確定日入力と同じパターン）、
-// 未連携の場合は手入力のみを表示する。メンバー向け・外部ゲスト招待向けの両方から共通で使う。
+// 未連携の場合は手入力のみで、「連携する →」からその場で連携できる。メンバー向け・外部ゲスト招待向けの両方から共通で使う。
 // =============================================================
 import { useState } from "react";
 import { Plus, Trash2, CalendarDays, Pencil, GripVertical } from "lucide-react";
 import { MeetingCandidatePicker } from "./_meeting-candidate-picker";
 import { useDragReorder } from "@/hooks/use-drag-reorder";
+import { IntegrationConnectLink } from "@/components/integration-connect-link";
 import { DropInsertionLine } from "@/components/drop-insertion-line";
 import { DEFAULT_START_TIME, addMinutesToTime } from "@/lib/meeting-time";
 
@@ -92,7 +93,7 @@ export function CandidateDateEntry({
         <span className="text-xs font-semibold" style={{ color: "var(--color-ink-700)" }}>
           候補の開始日時を入力する（{MIN_ONEONONE_CANDIDATES}〜{MAX_ONEONONE_CANDIDATES}件）
         </span>
-        {googleConnected && (
+        {googleConnected ? (
           <button
             type="button"
             onClick={() => setShowCalendarPicker((v) => !v)}
@@ -102,6 +103,16 @@ export function CandidateDateEntry({
             {showCalendarPicker ? <Pencil size={11} /> : <CalendarDays size={11} />}
             {showCalendarPicker ? "手入力に切り替え" : "カレンダーから選ぶ"}
           </button>
+        ) : (
+          <span className="text-[11px] shrink-0" style={{ color: "var(--color-ink-500)" }}>
+            <CalendarDays size={11} className="inline -mt-0.5 mr-0.5" />
+            カレンダーを見ながら選べます
+            <IntegrationConnectLink
+              need="google"
+              reason="Googleカレンダーと連携すると、自分の予定を見ながら、空いている時間をクリックして候補日を選べます。"
+              onConnected={() => setShowCalendarPicker(true)}
+            />
+          </span>
         )}
       </div>
 
