@@ -700,13 +700,19 @@ export function MypageScreen() {
             </div>
           )}
 
-          {/* 自分の略歴・GAINS・1to1シート（読み込み・公開の設定） */}
+          {/* 大カテゴリー（短いカードなので、列の中に置く） */}
           {!isAdminOnly && approved && <BigCategoryCard />}
-          {!isAdminOnly && approved && <SelfSheetCard myName={member?.name ?? user?.name ?? ""} />}
         </div>
         </div>
 
       </div>
+
+      {/* 自分の略歴・GAINS・1to1シート（読み込み・公開の設定）。表が縦に長いので、3列のあとに横いっぱいの幅で置く */}
+      {!isAdminOnly && approved && (
+        <div className="mt-4 lg:mt-6">
+          <SelfSheetCard myName={member?.name ?? user?.name ?? ""} />
+        </div>
+      )}
 
       {/* QRモーダル（PC ではセンタリング） */}
       {showQr && effectiveMemberId && (

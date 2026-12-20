@@ -17,7 +17,7 @@ import { useIntroRequestCount } from "@/hooks/use-collab-alerts";
 import { fmtDateShort } from "@/lib/date";
 import { matchesSearchQuery } from "@/lib/contact-search";
 import { JoinedRangeFilter, EMPTY_JOINED_RANGE, inJoinedRange, isJoinedRangeActive, type JoinedRange } from "@/components/joined-range-filter";
-import { MemberListOptions, MemberSectionHeader, groupMembers, sortMembers, useMemberListOptions, type MemberFieldAccessors } from "@/components/member-list-options";
+import { MemberListOptions, MemberSectionHeader, groupMembers, sortMembers, useMemberListOptions, type MemberFieldAccessors, type MemberListDefaults } from "@/components/member-list-options";
 import { ExternalContactsTab } from "./_external-contacts-tab";
 import { VisitorCandidatesList } from "@/components/visitor-candidates-list";
 import { ProfileSheetCsvImportModal } from "@/components/profile-sheet/profile-sheet-csv-import";
@@ -210,12 +210,15 @@ const MEMBER_FIELDS: MemberFieldAccessors<PublicMember> = {
   bigCategory: (m) => m.bigCategory,
 };
 
+const MEMBERS_LIST_DEFAULTS: MemberListDefaults = { sort: "joined_asc", group: "big_category" };
+
 // ---- メイン画面 ----
 export function MembersScreen() {
   const me = useAuthStore((s) => s.user);
   const [search, setSearch] = useState("");
   const [joinedRange, setJoinedRange] = useState<JoinedRange>(EMPTY_JOINED_RANGE);
-  const { sort, group, setSort, setGroup } = useMemberListOptions("members-screen:list-options");
+  // 標準は「大カテゴリーで分ける」「入会が古い順」。標準を変えたので、保存先の名前も新しくして、以前の端末の設定は引き継がない
+  const { sort, group, setSort, setGroup } = useMemberListOptions("members-screen:list-options:v2", MEMBERS_LIST_DEFAULTS);
   const [searchParams] = useSearchParams();
   const [activeTab, setActiveTab] = useState<Tab>(searchParams.get("tab") === "contacts" ? "contacts" : searchParams.get("tab") === "visitors" ? "visitors" : "all");
   const introRequestCount = useIntroRequestCount();
@@ -339,7 +342,7 @@ export function MembersScreen() {
       )}
 
       {isListTab && (
-        <MemberListOptions sort={sort} group={group} onSort={setSort} onGroup={setGroup} />
+        <MemberListOptions sort={sort} group={group} onSort={setSort} onGroup={setGroup} defaults={MEMBERS_LIST_DEFAULTS} />
       )}
 
       {/* もらった資料のメモ（略歴シート・GAINSシートなど）のCSV一括取り込み。登録した本人だけが見られる */}

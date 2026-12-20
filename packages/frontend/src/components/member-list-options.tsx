@@ -18,6 +18,10 @@ export type MemberGroupKey = "none" | "prefecture" | "joined_year" | "support_te
 export const DEFAULT_SORT: MemberSortKey = "registered_desc";
 export const DEFAULT_GROUP: MemberGroupKey = "none";
 
+/** 画面ごとの標準の並び順・分け方（「標準の並びに戻す」で戻る先） */
+export type MemberListDefaults = { sort: MemberSortKey; group: MemberGroupKey };
+export const STANDARD_LIST_DEFAULTS: MemberListDefaults = { sort: DEFAULT_SORT, group: DEFAULT_GROUP };
+
 const SORT_KEYS: MemberSortKey[] = ["registered_desc", "registered_asc", "joined_desc", "joined_asc"];
 const GROUP_KEYS: MemberGroupKey[] = ["none", "prefecture", "joined_year", "support_team", "big_category"];
 
@@ -122,8 +126,8 @@ function groupByBigCategory<T>(sorted: T[], f: MemberFieldAccessors<T>): MemberS
   return out;
 }
 
-function readSaved(storageKey: string): { sort: MemberSortKey; group: MemberGroupKey } {
-  const result = { sort: DEFAULT_SORT, group: DEFAULT_GROUP };
+function readSaved(storageKey: string, defaults: MemberListDefaults): { sort: MemberSortKey; group: MemberGroupKey } {
+  const result = { sort: defaults.sort, group: defaults.group };
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey) ?? "{}") as { sort?: string; group?: string };
     if (saved.sort && (SORT_KEYS as string[]).includes(saved.sort)) result.sort = saved.sort as MemberSortKey;
@@ -133,11 +137,11 @@ function readSaved(storageKey: string): { sort: MemberSortKey; group: MemberGrou
 }
 
 /** 並び順・分け方を、この端末に覚えておく（localStorage が使えない環境でも、標準の設定で動く） */
-export function useMemberListOptions(storageKey: string): {
+export function useMemberListOptions(storageKey: string, defaults: MemberListDefaults = STANDARD_LIST_DEFAULTS): {
   sort: MemberSortKey; group: MemberGroupKey; setSort: (s: MemberSortKey) => void; setGroup: (g: MemberGroupKey) => void;
 } {
-  const [sort, setSort] = useState<MemberSortKey>(() => readSaved(storageKey).sort);
-  const [group, setGroup] = useState<MemberGroupKey>(() => readSaved(storageKey).group);
+  const [sort, setSort] = useState<MemberSortKey>(() => readSaved(storageKey, defaults).sort);
+  const [group, setGroup] = useState<MemberGroupKey>(() => readSaved(storageKey, defaults).group);
   useEffect(() => {
     try { localStorage.setItem(storageKey, JSON.stringify({ sort, group })); } catch { /* 保存できなくても、表示には影響しない */ }
   }, [storageKey, sort, group]);
@@ -172,8 +176,8 @@ function ChoiceGroup<K extends string>({ icon, title, value, options, hint, onCh
   );
 }
 
-export function MemberListOptions({ sort, group, onSort, onGroup }: {
-  sort: MemberSortKey; group: MemberGroupKey; onSort: (s: MemberSortKey) => void; onGroup: (g: MemberGroupKey) => void;
+export function MemberListOptions({ sort, group, onSort, onGroup, defaults = STANDARD_LIST_DEFAULTS }: {
+  sort: MemberSortKey; group: MemberGroupKey; onSort: (s: MemberSortKey) => void; onGroup: (g: MemberGroupKey) => void; defaults?: MemberListDefaults;
 }) {
   const { appTitle, termBusinessCommunity } = useSettings();
   const sortOptions: { key: MemberSortKey; label: string }[] = useMemo(() => [
@@ -202,13 +206,13 @@ export function MemberListOptions({ sort, group, onSort, onGroup }: {
     support_team: "サポートチームごとに、見出しをつけて分けます（並び順は、サポートチーム管理と同じ。兼務している人は、それぞれのチームに出ます）",
     big_category: "大カテゴリーごとに、見出しをつけて分けます（並び順は、大カテゴリーの設定で決めた順）",
   };
-  const changed = sort !== DEFAULT_SORT || group !== DEFAULT_GROUP;
+  const changed = sort !== defaults.sort || group !== defaults.group;
   return (
     <div className="mb-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
       <ChoiceGroup icon="↕️" title="並び順" value={sort} options={sortOptions} hint={sortHints[sort]} onChange={onSort} />
       <ChoiceGroup icon="🗂️" title="分け方" value={group} options={groupOptions} hint={groupHints[group]} onChange={onGroup} />
       {changed && (
-        <button type="button" onClick={() => { onSort(DEFAULT_SORT); onGroup(DEFAULT_GROUP); }}
+        <button type="button" onClick={() => { onSort(defaults.sort); onGroup(defaults.group); }}
           className="justify-self-start text-xs font-medium px-2.5 py-1.5 rounded-full sm:col-span-2 lg:col-span-1"
           style={{ background: "var(--color-paper-200)", color: "var(--color-ink-600)" }}>
           標準の並びに戻す
