@@ -11,6 +11,10 @@ import { Search, X } from "lucide-react";
 import { matchesSearchQuery } from "@/lib/contact-search";
 import { JoinedRangeFilter, EMPTY_JOINED_RANGE, inJoinedRange, isJoinedRangeActive, type JoinedRange } from "@/components/joined-range-filter";
 import { MemberListOptions, MemberSectionHeader, groupMembers, sortMembers, useMemberListOptions, type MemberFieldAccessors } from "@/components/member-list-options";
+import type { MemberBigCategory, MemberSupportTeam } from "@shared/types";
+import { SupportTeamBadges } from "@/components/support-team-badges";
+import { BigCategoryBadge } from "@/components/big-category-badge";
+import { Link } from "react-router-dom";
 import { AdminMemberDetailModal, type AdminMemberDetailBase } from "./_admin-member-detail-modal";
 import { AdminChangeEmailModal } from "./_admin-change-email-modal";
 
@@ -18,6 +22,9 @@ type AdminMember = AdminMemberDetailBase & {
   status: "pending" | "active" | "guest" | "on_leave" | "rejected" | "deleted";
   isPilot1: boolean;
   isPilot2: boolean;
+  supportTeams: MemberSupportTeam[];
+  bigCategory: MemberBigCategory | null;
+  bigCategoryRequest: { categoryId: string; categoryName: string; note: string } | null;
 };
 
 type MemberRoleName = "pilot1" | "pilot2";
@@ -118,6 +125,8 @@ const ADMIN_MEMBER_FIELDS: MemberFieldAccessors<AdminMember> = {
   registeredAt: (m) => m.createdAt,
   joinedDate: (m) => m.businessCommunityJoinedDate,
   prefecture: (m) => m.prefecture,
+  supportTeams: (m) => m.supportTeams,
+  bigCategory: (m) => m.bigCategory,
 };
 
 export function AdminMembersScreen() {
@@ -196,7 +205,7 @@ export function AdminMembersScreen() {
   // キーワード（名前・ふりがな・メール・会社・役職・職種・事業内容・スキル名。スペース区切り=AND、OR・括弧にも対応）と入会日の範囲で絞り込む
   const filtered = byStatus.filter((m) =>
     matchesSearchQuery(
-      [m.name, m.furigana, m.romaji, m.email, m.company, m.role, m.category, m.businessDescription, m.phone, ...(m.skills ?? []).map((sk) => sk.name)],
+      [m.name, m.furigana, m.romaji, m.email, m.company, m.role, m.category, m.bigCategory?.name, ...(m.supportTeams ?? []).map((t) => t.name), m.businessDescription, m.phone, ...(m.skills ?? []).map((sk) => sk.name)],
       search
     ) && inJoinedRange(m.businessCommunityJoinedDate, joinedRange)
   );
@@ -228,6 +237,12 @@ export function AdminMembersScreen() {
       )}
 
       <PendingRegistrationsSection tz={tz} />
+
+      <Link to="/admin/members/categories"
+        className="mb-4 px-4 py-3 rounded-2xl text-sm flex items-center gap-3 flex-wrap hover:opacity-90 transition" style={{ background: "var(--color-paper-200)", color: "var(--color-ink-700)" }}>
+        <span className="flex-1 min-w-0">🗂️ <b>大カテゴリーの設定・メンバーへの割り当て</b>（なかま一覧を、大カテゴリーの順に並べるための設定です）</span>
+        <span className="px-3 py-1.5 rounded-full text-xs font-medium text-white" style={{ background: "var(--color-brand)" }}>設定する →</span>
+      </Link>
 
       {unsetPrefectureCount > 0 && (
         <div className="mb-4 px-4 py-3 rounded-2xl text-sm flex items-center gap-3 flex-wrap" style={{ background: "var(--color-paper-200)", color: "var(--color-ink-700)" }}>
@@ -331,6 +346,16 @@ export function AdminMembersScreen() {
                         {m.category}{m.company ? ` / ${m.company}` : ""}
                       </div>
                     )}
+                    {(m.bigCategory || m.bigCategoryRequest) && (
+                      <div className="mt-1 flex items-center gap-1.5 flex-wrap">
+                        <BigCategoryBadge category={m.bigCategory} />
+                        {m.bigCategoryRequest && (
+                          <Link to="/admin/members/categories" className="text-xs px-2 py-0.5 rounded-full font-semibold" style={{ background: "rgba(212,160,59,0.2)", color: "var(--color-ink-700)" }}
+                            title={`本人の希望：${m.bigCategoryRequest.categoryName}`}>✋ 変更希望あり</Link>
+                        )}
+                      </div>
+                    )}
+                    <SupportTeamBadges teams={m.supportTeams} className="mt-1" />
                     {m.prefecture && (
                       <div className="text-xs mt-0.5" style={{ color: "var(--color-ink-400)" }}>📍 {m.prefecture}</div>
                     )}

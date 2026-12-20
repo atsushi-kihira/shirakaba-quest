@@ -11,6 +11,7 @@ import {
   featuresFromPermissions,
   type AdminFeatureKey,
 } from "@shared/support-teams";
+import type { MemberSupportTeam } from "@shared/types";
 
 export type MemberAccess = {
   permissions: Set<string>;
@@ -177,4 +178,31 @@ export async function loadSupportTeamsMemberIds(
     .innerJoin(schema.members, eq(schema.members.id, schema.supportRoleMembers.memberId))
     .where(and(inArray(schema.supportRoleMembers.roleId, ids), eq(schema.members.status, "active"))).all();
   return { names: roles.map((r) => r.name), memberIds: [...new Set(rows.map((r) => r.memberId))] };
+}
+
+/**
+ * メンバーごとの、所属しているサポートチーム（なかま一覧・メンバー詳細に出す）。
+ * 役割の並び順どおりに返す。リーダーを務めている役割は isLeader: true。
+ * memberIds を渡すと、その人たちの分だけ返す（渡さなければ全員）。
+ */
+export async function loadSupportTeamsByMember(db: Db, memberIds?: string[]): Promise<Map<string, MemberSupportTeam[]>> {
+  const [roles, rows] = await Promise.all([
+    db.select().from(schema.supportRoles).all(),
+    memberIds && memberIds.length > 0 && memberIds.length <= 50
+      ? db.select().from(schema.supportRoleMembers).where(inArray(schema.supportRoleMembers.memberId, memberIds)).all()
+      : db.select().from(schema.supportRoleMembers).all(),
+  ]);
+  const roleOrder = new Map(roles.map((r, i) => [r.id, { r, i }]));
+  const sorted = [...roles].sort((a, b) => a.sortOrder - b.sortOrder || a.createdAt - b.createdAt);
+  const rank = new Map(sorted.map((r, i) => [r.id, i]));
+  const out = new Map<string, MemberSupportTeam[]>();
+  for (const row of rows) {
+    const role = roleOrder.get(row.roleId)?.r;
+    if (!role) continue;
+    const list = out.get(row.memberId) ?? [];
+    list.push({ id: role.id, name: role.name, isLeader: row.isLeader === 1, order: rank.get(role.id) ?? 0 });
+    out.set(row.memberId, list);
+  }
+  for (const list of out.values()) list.sort((a, b) => (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0));
+  return out;
 }

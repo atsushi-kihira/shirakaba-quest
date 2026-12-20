@@ -20,6 +20,8 @@ type Props = {
   extraRows?: SheetExtraRow[];
   /** 「タグ」の行の中身を差し替える（同じタグの人へのリンクなど）。省略時は、タグを並べるだけ */
   tagsNode?: ReactNode;
+  /** 出さない項目（自分自身のシートでは、「1to1した日」「自分から見た印象」を出さない） */
+  hideKeys?: FieldKey[];
 };
 
 const NONE = <span style={{ color: "var(--color-ink-300)" }}>記載なし</span>;
@@ -33,7 +35,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-export function ProfileSheetTable({ sheet, companyDescriptionNode, extraRows = [], tagsNode }: Props) {
+export function ProfileSheetTable({ sheet, companyDescriptionNode, extraRows = [], tagsNode, hideKeys = [] }: Props) {
   return (
     <div className="rounded-2xl overflow-hidden" style={{ border: "1px solid var(--color-paper-300)" }}>
       <table className="w-full text-sm border-collapse">
@@ -44,7 +46,7 @@ export function ProfileSheetTable({ sheet, companyDescriptionNode, extraRows = [
           </tr>
         </thead>
         <tbody>
-          {SHEET_FIELDS.flatMap((f) => {
+          {SHEET_FIELDS.filter((f) => !hideKeys.includes(f.key)).flatMap((f) => {
             const value = sheet[f.key];
             const out: ReactNode[] = [];
             if (f.key === "company") {

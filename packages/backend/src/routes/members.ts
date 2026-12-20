@@ -17,6 +17,8 @@ import { checkAndAwardBadges } from "../services/badge.ts";
 import { getActiveSeasonPoints } from "../services/season-points.ts";
 import { VALID_THEMES } from "../services/theme.ts";
 import { isCalendarDesign } from "@shared/calendar-design";
+import { loadBigCategoryMap } from "../services/big-categories.ts";
+import { loadSupportTeamsByMember } from "../services/support-teams.ts";
 import { buildProfilePatch, type ProfileBody } from "../services/member-profile.ts";
 import { prefecturePatch, sweepPendingPrefectures } from "../services/prefecture.ts";
 import type { Env, Variables } from "../types.ts";
@@ -125,6 +127,10 @@ memberRoutes.get("/", async (c) => {
     contactStatsMap.set(row.ownerMemberId, stat);
   }
 
+  // 所属しているサポートチーム（役割。リーダーかどうかも）
+  const supportTeamsMap = await loadSupportTeamsByMember(db);
+  const bigCategoryMap = await loadBigCategoryMap(db);
+
   const result = allMembers.map((member) => {
     const isSelf = member.id === viewerId;
     const conn = connectionMap.get(member.id);
@@ -167,6 +173,8 @@ memberRoutes.get("/", async (c) => {
       lastOneOnOneAt: oneOnOneStatsMap.get(member.id)?.lastAt ?? null,
       externalContactCount: contactStatsMap.get(member.id)?.total ?? 0,
       externalContactDetailCount: contactStatsMap.get(member.id)?.detail ?? 0,
+      supportTeams: supportTeamsMap.get(member.id) ?? [],
+      bigCategory: (member.bigCategoryId && bigCategoryMap.get(member.bigCategoryId)) || null,
     };
   });
 
@@ -250,6 +258,8 @@ memberRoutes.get("/:id", async (c) => {
       prefecture: member.prefecture ?? null,
       externalContactCount,
       externalContactDetailCount,
+      supportTeams: (await loadSupportTeamsByMember(db, [member.id])).get(member.id) ?? [],
+      bigCategory: (member.bigCategoryId && (await loadBigCategoryMap(db)).get(member.bigCategoryId)) || null,
     },
   });
 });

@@ -17,6 +17,9 @@ export const members = sqliteTable("members", {
   address:             text("address"),
   characterKey:        text("character_key"),
   category:            text("category").notNull().default(""),
+  bigCategoryId:       text("big_category_id"), // 大カテゴリー（member_big_categories.id。未設定は null）
+  bigCategoryRequestId:   text("big_category_request_id"),   // 本人が希望している大カテゴリー（管理者が見て割り当てを変える）
+  bigCategoryRequestNote: text("big_category_request_note"), // 希望の理由・ひとこと
   businessDescription: text("business_description").notNull().default(""),
   skills:              text("skills").notNull().default("[]"),  // JSON
   qrCodeUrl:           text("qr_code_url"),
@@ -75,6 +78,18 @@ export const memberRoles = sqliteTable(
     revokedAt: integer("revoked_at"),
   },
   (t) => [uniqueIndex("uniq_member_role").on(t.memberId, t.role)]
+);
+
+// ---- 大カテゴリー（メンバーの大きな分類。マイグレーション 0132） ----
+export const memberBigCategories = sqliteTable(
+  "member_big_categories",
+  {
+    id:        text("id").primaryKey(),
+    name:      text("name").notNull(),
+    sortOrder: integer("sort_order").notNull().default(0),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [uniqueIndex("uniq_member_big_categories_name").on(t.name)]
 );
 
 // ---- サポートチーム（運営を支える役割） ----
@@ -1635,6 +1650,27 @@ export const profileSheets = sqliteTable(
   },
   (t) => [uniqueIndex("uniq_profile_sheet_subject").on(t.ownerMemberId, t.subjectType, t.subjectId)]
 );
+
+// 自分自身の略歴シート・GAINSシート・1to1シート（マイページで読み込む。マイグレーション 0131）
+// visibility: 'private'（自分だけ）| 'members'（ほかのメンバーも見られる）
+export const memberSelfSheets = sqliteTable("member_self_sheets", {
+  memberId:           text("member_id").primaryKey(),
+  name:               text("name").notNull().default(""),
+  furigana:           text("furigana").notNull().default(""),
+  company:            text("company").notNull().default(""),
+  title:              text("title").notNull().default(""),
+  expertise:          text("expertise").notNull().default(""),
+  wantedReferrals:    text("wanted_referrals").notNull().default(""),
+  personality:        text("personality").notNull().default(""),
+  contactInfo:        text("contact_info").notNull().default(""),
+  tags:               text("tags").notNull().default("[]"),
+  supplement:         text("supplement").notNull().default(""),
+  companyUrl:         text("company_url").notNull().default(""),
+  companyDescription: text("company_description").notNull().default(""),
+  visibility:         text("visibility").notNull().default("private"),
+  createdAt:          integer("created_at").notNull(),
+  updatedAt:          integer("updated_at").notNull(),
+});
 
 // 紹介できそうな人（「もらった資料のメモ」の相手ごと。登録した本人だけが見られる）
 export const profileSheetLinks = sqliteTable(

@@ -37,6 +37,7 @@ import { OneOnOneRespondScreen } from "@/screens/oneonone/oneonone-respond-scree
 import { AdminLayout } from "@/screens/admin/admin-layout";
 import { AdminDashboardScreen } from "@/screens/admin/admin-dashboard-screen";
 import { AdminMembersScreen } from "@/screens/admin/admin-members-screen";
+import { AdminBigCategoriesScreen } from "@/screens/admin/admin-big-categories-screen";
 import { AdminQuestsScreen } from "@/screens/admin/admin-quests-screen";
 import { AdminPointsScreen } from "@/screens/admin/admin-points-screen";
 import { AdminOneOnOneHistoryScreen } from "@/screens/admin/admin-oneonone-history-screen";
@@ -214,6 +215,7 @@ export default function App() {
               <Route element={<AdminLayout />}>
                 <Route index element={<AdminDashboardScreen />} />
                 <Route path="members" element={<AdminMembersScreen />} />
+                <Route path="members/categories" element={<AdminBigCategoriesScreen />} />
                 <Route path="usps" element={<AdminUspsScreen />} />
                 <Route path="quests" element={<AdminQuestsScreen />} />
                 <Route path="seasons" element={<AdminSeasonsScreen />} />

@@ -8,6 +8,8 @@ import { useQuery } from "@tanstack/react-query";
 import { Search, Loader2, Star, ChevronRight, Handshake, X, Globe } from "lucide-react";
 import { api } from "@/lib/api";
 import { MemberAvatar } from "@/components/member-avatar";
+import { SupportTeamBadges } from "@/components/support-team-badges";
+import { BigCategoryBadge } from "@/components/big-category-badge";
 import { useAuthStore } from "@/stores/auth-store";
 import { useSettings } from "@/hooks/use-settings";
 import { useTimezone } from "@/hooks/use-timezone";
@@ -105,6 +107,8 @@ export function MemberCard({ member, collabTeams, backTo }: { member: PublicMemb
         <p className="text-xs mt-0.5" style={{ color: "var(--color-ink-500)" }}>
           {member.category}{member.company && ` · ${member.company}`}
         </p>
+        {member.bigCategory && <div className="mt-1.5"><BigCategoryBadge category={member.bigCategory} /></div>}
+        <SupportTeamBadges teams={member.supportTeams} className="mt-1.5" />
         {member.oneOnOneCount > 0 && member.lastOneOnOneAt && (
           <p className="text-xs mt-1 flex items-center gap-1" style={{ color: "var(--color-success)" }}>
             <Handshake size={11} />
@@ -202,6 +206,8 @@ const MEMBER_FIELDS: MemberFieldAccessors<PublicMember> = {
   registeredAt: (m) => m.registeredAt ?? 0,
   joinedDate: (m) => m.businessCommunityJoinedDate,
   prefecture: (m) => m.prefecture,
+  supportTeams: (m) => m.supportTeams,
+  bigCategory: (m) => m.bigCategory,
 };
 
 // ---- メイン画面 ----
@@ -243,7 +249,7 @@ export function MembersScreen() {
   const filteredMembers = members.filter((m) => {
     // キーワード：名前・ふりがな・職種・事業内容・スキル名・会社名（1to1後に見えるもの）。スペース区切り=AND、OR・括弧にも対応
     const matchSearch = matchesSearchQuery(
-      [m.name, m.furigana, m.category, m.businessDescription, m.company, m.role, ...m.skills.map((sk) => sk.name), sheetTexts?.[m.id]],
+      [m.name, m.furigana, m.category, m.bigCategory?.name, ...(m.supportTeams ?? []).map((t) => t.name), m.businessDescription, m.company, m.role, ...m.skills.map((sk) => sk.name), sheetTexts?.[m.id]],
       search
     );
     if (!matchSearch) return false;

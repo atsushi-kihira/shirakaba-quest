@@ -4,6 +4,9 @@
 // 金の卵/ガチョウ・バッジ・ポイント/活動履歴）を、1to1の有無にかかわらずすべて表示する。
 // ポイントの見せ方（シーズン／累計）は、一般ユーザーのプロフィールと同じ PointsSummary を使う。
 // =============================================================
+import { BigCategoryBadge } from "@/components/big-category-badge";
+import { SupportTeamBadges } from "@/components/support-team-badges";
+import { PublicSelfSheetCard } from "@/components/profile-sheet/public-self-sheet-card";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Building2, Calendar, Mail, MapPin, Pencil, Phone, X } from "lucide-react";
@@ -14,7 +17,7 @@ import { MemberProfileEditModal } from "@/components/member-profile-edit-modal";
 import { useSettings } from "@/hooks/use-settings";
 import { fmtDateISO, fmtDateTimeFull } from "@/lib/date";
 import { buildSkillDescription } from "@shared/types";
-import type { MemberBadge, Skill } from "@shared/types";
+import type { MemberBadge, MemberBigCategory, MemberSupportTeam, Skill } from "@shared/types";
 
 export type AdminMemberDetailBase = {
   id: string;
@@ -38,6 +41,8 @@ export type AdminMemberDetailBase = {
   customFields?: Record<string, unknown> | null;
   businessCommunityJoinedDate?: string | null;
   prefecture?: string | null;
+  supportTeams?: MemberSupportTeam[];
+  bigCategory?: MemberBigCategory | null;
   characterKey?: string | null;
   timezone?: string | null;
   skills: Skill[];
@@ -142,6 +147,8 @@ export function AdminMemberDetailModal({ member, onClose }: { member: AdminMembe
               </div>
               <p className="text-sm" style={{ color: "var(--color-ink-500)" }}>{member.furigana}{member.romaji ? `（${member.romaji}）` : ""}</p>
               {member.category && <p className="text-sm font-medium mt-0.5" style={{ color: "var(--color-ink-600)" }}>{member.category}</p>}
+              {member.bigCategory && <div className="mt-1"><BigCategoryBadge category={member.bigCategory} /></div>}
+              <SupportTeamBadges teams={member.supportTeams ?? []} className="mt-1" />
             </div>
           </div>
           {member.businessDescription && (
@@ -192,6 +199,9 @@ export function AdminMemberDetailModal({ member, onClose }: { member: AdminMembe
             <p className="text-xs" style={{ color: "var(--color-ink-400)" }}>{isLoading || detail?.hasCardImage ? "読み込み中..." : "カード画像はまだ登録されていません"}</p>
           )}
         </div>
+
+        {/* 本人が「メンバーに公開」にしている自己紹介シート（公開していない人は出ない） */}
+        <div className="empty:hidden"><PublicSelfSheetCard memberId={id} memberName={member.name} admin /></div>
 
         {/* USP */}
         <div className={SECTION}>

@@ -20,6 +20,8 @@ import type { PublicMember, Skill } from "@shared/types";
 import { ChangeEmailModal } from "./change-email-modal";
 import { MemberProfileEditModal } from "@/components/member-profile-edit-modal";
 import { ReminderDefaultsRow } from "@/components/reminder-settings";
+import { BigCategoryCard } from "@/components/big-category-card";
+import { SelfSheetCard } from "@/components/profile-sheet/self-sheet-card";
 
 import type { MemberBadge } from "@shared/types";
 
@@ -697,6 +699,10 @@ export function MypageScreen() {
               </Link>
             </div>
           )}
+
+          {/* 自分の略歴・GAINS・1to1シート（読み込み・公開の設定） */}
+          {!isAdminOnly && approved && <BigCategoryCard />}
+          {!isAdminOnly && approved && <SelfSheetCard myName={member?.name ?? user?.name ?? ""} />}
         </div>
         </div>
 

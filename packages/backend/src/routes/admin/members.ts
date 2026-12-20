@@ -1,6 +1,14 @@
 // =============================================================
 // 管理者向けメンバー管理ルート
 // GET    /api/admin/members
+// GET    /api/admin/members/:id/self-sheet          — 本人が公開している自己紹介シート
+// GET    /api/admin/members/big-categories          — 大カテゴリーの一覧（表示順・人数つき）
+// POST   /api/admin/members/big-categories          — 大カテゴリーを追加
+// PATCH  /api/admin/members/big-categories/:id      — 名前を変える
+// DELETE /api/admin/members/big-categories/:id      — 削除（使っている人がいないものだけ）
+// PUT    /api/admin/members/big-categories/reorder  — 表示順を一括で変える
+// PUT    /api/admin/members/big-categories/assign   — メンバーへの割り当てを、まとめて変える（本人の変更希望は、この時点で片づく）
+// PUT    /api/admin/members/big-categories/dismiss-request — 本人の変更希望を、そのままにして見送る
 // PATCH  /api/admin/members/:id/approve      — 承認（active化。ゲストからの昇格にも使う）
 // PATCH  /api/admin/members/:id/mark-guest   — ゲストユーザーに振り分ける（承認待ち・アクティブ・休会中から。承認待ちからは除外される）
 // PATCH  /api/admin/members/:id/reject       — 利用却下（記録は残す。承認待ち・ゲストどちらからも可）
@@ -25,6 +33,9 @@ import { getFrontendUrl } from "../../services/frontendUrl.ts";
 import {
   createPendingMember, deleteDraft, isEmailAlreadyRegistered, listDrafts, loadDraft, normalizeEmail, sendVerificationMail, validateRegistrationBody,
 } from "../../services/registration.ts";
+import { listBigCategories, loadBigCategoryMap } from "../../services/big-categories.ts";
+import { loadSupportTeamsByMember } from "../../services/support-teams.ts";
+import { getPublicSelfSheet } from "../../services/self-sheet.ts";
 import { hardDeleteMember } from "../../services/memberDeletion.ts";
 import { applyEmailChange, findLinkedAdmin, isEmailInUse, isValidEmailFormat } from "../../services/email-change.ts";
 import { getCardImageDataUrl, saveAvatarImage } from "../../services/card-image.ts";
@@ -56,15 +67,129 @@ adminMemberRoutes.get("/", async (c) => {
     c.executionCtx.waitUntil(sweepPendingPrefectures(db, c.env, new URL(c.req.url).origin, 0));
   }
 
+  const [supportTeamsMap, bigCategoryMap] = await Promise.all([loadSupportTeamsByMember(db), loadBigCategoryMap(db)]);
+
   return c.json({
     data: members.map((m) => ({
       ...m,
+      supportTeams: supportTeamsMap.get(m.id) ?? [],
+      bigCategory: (m.bigCategoryId && bigCategoryMap.get(m.bigCategoryId)) || null,
+      bigCategoryRequest: m.bigCategoryRequestId && bigCategoryMap.get(m.bigCategoryRequestId)
+        ? { categoryId: m.bigCategoryRequestId, categoryName: bigCategoryMap.get(m.bigCategoryRequestId)!.name, note: m.bigCategoryRequestNote ?? "" }
+        : null,
       skills: parseJson<Skill[]>(m.skills, []),
       customFields: parseJson(m.customFields, {}),
       isPilot1: pilot1Ids.has(m.id),
       isPilot2: pilot2Ids.has(m.id),
     })),
   });
+});
+
+// ---- 大カテゴリー ----
+const bcErr = (code: string, message: string) => ({ error: { code, message } });
+const MAX_BIG_CATEGORIES = 50;
+const MAX_ASSIGNMENTS = 500;
+const cleanName = (v: unknown): string => (typeof v === "string" ? v.replace(/[\s　]+/g, " ").trim().slice(0, 30) : "");
+
+/** 大カテゴリーごとの、使っている人数（削除済み・却下のメンバーは数えない） */
+async function bigCategoryCounts(db: ReturnType<typeof createDb>): Promise<Map<string, number>> {
+  const rows = await db.select({ id: schema.members.bigCategoryId, status: schema.members.status }).from(schema.members).all();
+  const counts = new Map<string, number>();
+  for (const r of rows) {
+    if (!r.id || r.status === "deleted" || r.status === "rejected") continue;
+    counts.set(r.id, (counts.get(r.id) ?? 0) + 1);
+  }
+  return counts;
+}
+
+adminMemberRoutes.get("/big-categories", async (c) => {
+  const db = createDb(c.env.DB);
+  const [list, counts] = await Promise.all([listBigCategories(db), bigCategoryCounts(db)]);
+  return c.json({ data: list.map((cat) => ({ ...cat, memberCount: counts.get(cat.id) ?? 0 })) });
+});
+
+adminMemberRoutes.post("/big-categories", async (c) => {
+  const db = createDb(c.env.DB);
+  const body = await c.req.json<{ name?: unknown }>().catch(() => ({} as { name?: unknown }));
+  const name = cleanName(body.name);
+  if (!name) return c.json(bcErr("invalid_input", "大カテゴリーの名前を入力してください"), 400);
+  const rows = await db.select().from(schema.memberBigCategories).all();
+  if (rows.length >= MAX_BIG_CATEGORIES) return c.json(bcErr("too_many", `大カテゴリーは${MAX_BIG_CATEGORIES}個までです`), 400);
+  if (rows.some((r) => r.name === name)) return c.json(bcErr("duplicate", "同じ名前の大カテゴリーが、すでにあります"), 409);
+  const id = crypto.randomUUID();
+  await db.insert(schema.memberBigCategories).values({ id, name, sortOrder: rows.reduce((m, r) => Math.max(m, r.sortOrder), 0) + 1, createdAt: Math.floor(Date.now() / 1000) });
+  return c.json({ data: { id } });
+});
+
+// 並び順は /:id より先に登録する（"reorder" を ID と取り違えないため）
+adminMemberRoutes.put("/big-categories/reorder", async (c) => {
+  const db = createDb(c.env.DB);
+  const body = await c.req.json<{ order?: unknown }>().catch(() => ({} as { order?: unknown }));
+  const order = Array.isArray(body.order) ? body.order.filter((x): x is string => typeof x === "string") : [];
+  const existing = new Set((await db.select({ id: schema.memberBigCategories.id }).from(schema.memberBigCategories).all()).map((r) => r.id));
+  if (order.length === 0 || new Set(order).size !== order.length || order.some((id) => !existing.has(id))) {
+    return c.json(bcErr("invalid_input", "並び順が正しくありません。画面を開き直してください"), 400);
+  }
+  await Promise.all(order.map((id, idx) => db.update(schema.memberBigCategories).set({ sortOrder: idx + 1 }).where(eq(schema.memberBigCategories.id, id))));
+  return c.json({ ok: true });
+});
+
+// body: { assignments: [{ memberId, bigCategoryId: string | null }] }  — null は「未設定」に戻す
+adminMemberRoutes.put("/big-categories/assign", async (c) => {
+  const db = createDb(c.env.DB);
+  const body = await c.req.json<{ assignments?: unknown }>().catch(() => ({} as { assignments?: unknown }));
+  const raw = Array.isArray(body.assignments) ? body.assignments : [];
+  if (raw.length === 0 || raw.length > MAX_ASSIGNMENTS) return c.json(bcErr("invalid_input", "割り当てが正しくありません。画面を開き直してください"), 400);
+  const cats = new Set((await db.select({ id: schema.memberBigCategories.id }).from(schema.memberBigCategories).all()).map((r) => r.id));
+  const memberIds = new Set((await db.select({ id: schema.members.id }).from(schema.members).all()).map((r) => r.id));
+  const items: { memberId: string; bigCategoryId: string | null }[] = [];
+  for (const a of raw as Array<{ memberId?: unknown; bigCategoryId?: unknown }>) {
+    const memberId = typeof a?.memberId === "string" ? a.memberId : "";
+    const cat = a?.bigCategoryId === null ? null : typeof a?.bigCategoryId === "string" ? a.bigCategoryId : undefined;
+    if (!memberIds.has(memberId) || cat === undefined || (cat !== null && !cats.has(cat))) {
+      return c.json(bcErr("invalid_input", "割り当てが正しくありません。画面を開き直してください"), 400);
+    }
+    items.push({ memberId, bigCategoryId: cat });
+  }
+  await Promise.all(items.map((i) => db.update(schema.members)
+    .set({ bigCategoryId: i.bigCategoryId, bigCategoryRequestId: null, bigCategoryRequestNote: null }).where(eq(schema.members.id, i.memberId))));
+  return c.json({ ok: true, updated: items.length });
+});
+
+// body: { memberId } — 本人の変更希望を取り下げる（割り当てはそのまま）
+adminMemberRoutes.put("/big-categories/dismiss-request", async (c) => {
+  const db = createDb(c.env.DB);
+  const body = await c.req.json<{ memberId?: unknown }>().catch(() => ({} as { memberId?: unknown }));
+  if (typeof body.memberId !== "string" || !body.memberId) return c.json(bcErr("invalid_input", "メンバーが正しくありません。画面を開き直してください"), 400);
+  await db.update(schema.members).set({ bigCategoryRequestId: null, bigCategoryRequestNote: null }).where(eq(schema.members.id, body.memberId));
+  return c.json({ ok: true });
+});
+
+adminMemberRoutes.patch("/big-categories/:id", async (c) => {
+  const db = createDb(c.env.DB);
+  const id = c.req.param("id");
+  const body = await c.req.json<{ name?: unknown }>().catch(() => ({} as { name?: unknown }));
+  const name = cleanName(body.name);
+  if (!name) return c.json(bcErr("invalid_input", "大カテゴリーの名前を入力してください"), 400);
+  const rows = await db.select().from(schema.memberBigCategories).all();
+  if (!rows.some((r) => r.id === id)) return c.json(bcErr("not_found", "大カテゴリーが見つかりません。画面を開き直してください"), 404);
+  if (rows.some((r) => r.id !== id && r.name === name)) return c.json(bcErr("duplicate", "同じ名前の大カテゴリーが、すでにあります"), 409);
+  await db.update(schema.memberBigCategories).set({ name }).where(eq(schema.memberBigCategories.id, id));
+  return c.json({ ok: true });
+});
+
+adminMemberRoutes.delete("/big-categories/:id", async (c) => {
+  const db = createDb(c.env.DB);
+  const id = c.req.param("id");
+  const counts = await bigCategoryCounts(db);
+  if ((counts.get(id) ?? 0) > 0) {
+    return c.json(bcErr("in_use", "この大カテゴリーを使っているメンバーがいるため、削除できません。先に、メンバーの割り当てを変えてください"), 400);
+  }
+  // 削除済み・却下のメンバーに残っている割り当ては、外しておく
+  await db.update(schema.members).set({ bigCategoryId: null }).where(eq(schema.members.bigCategoryId, id));
+  await db.update(schema.members).set({ bigCategoryRequestId: null, bigCategoryRequestNote: null }).where(eq(schema.members.bigCategoryRequestId, id));
+  await db.delete(schema.memberBigCategories).where(eq(schema.memberBigCategories.id, id));
+  return c.json({ ok: true });
 });
 
 // ---- POST /api/admin/members/prefecture-recheck ----
@@ -243,6 +368,12 @@ adminMemberRoutes.get("/:id/detail", async (c) => {
 });
 
 // ---- GET /api/admin/members/:id/card-image ---- 名刺（リアルカード）の撮影画像
+// 本人が「メンバーに公開」にしている自己紹介シート。本人が公開していない場合は、管理者にも見せない（連絡手段は見せる）
+adminMemberRoutes.get("/:id/self-sheet", async (c) => {
+  const db = createDb(c.env.DB);
+  return c.json({ data: await getPublicSelfSheet(db, c.req.param("id"), true) });
+});
+
 adminMemberRoutes.get("/:id/card-image", async (c) => {
   const db = createDb(c.env.DB);
   const member = await db.select({ cardImageKey: schema.members.cardImageKey }).from(schema.members)

@@ -114,7 +114,15 @@ export type PublicMember = Omit<
   registeredAt?: number; // アカウント登録日時（Unix秒）
   externalContactCount: number; // 登録している外部人脈の件数（非公開を除く）
   externalContactDetailCount: number; // うち「詳細まで公開」の件数
+  supportTeams: MemberSupportTeam[]; // 所属しているサポートチーム（運営を支える役割）。リーダーなら isLeader
+  bigCategory: MemberBigCategory | null; // 大カテゴリー（未設定は null）
 };
+
+/** メンバーが所属しているサポートチーム（役割）。リーダーを務めているときは isLeader */
+export type MemberSupportTeam = { id: string; name: string; isLeader: boolean; order: number }; // order: サポートチーム管理画面の表示順（小さいほど上）
+
+/** メンバーの大カテゴリー（チャプターで分けている大きな分類）。order: 大カテゴリー設定画面の表示順（小さいほど上） */
+export type MemberBigCategory = { id: string; name: string; order: number };
 
 // -------------------------------------------------------
 // Connection（メンバー間の関係）
@@ -554,6 +562,22 @@ export type ProfileSheet = ProfileSheetFields & {
   createdAt: number;
   updatedAt: number;
 };
+
+// ---- 自分自身の略歴シート・GAINSシート・1to1シート（マイページで読み込む）----
+/** 公開範囲。private = 自分だけ / members = ほかのメンバーも、自分の詳細画面で見られる */
+export type SelfSheetVisibility = "private" | "members";
+
+/** 自分のシートの項目（相手のメモ用の「1to1した日」「自分から見た印象」は、自分自身には意味がないので含めない） */
+export type SelfSheetFields = Omit<ProfileSheetFields, "oneononeDate" | "impression">;
+
+export type SelfSheet = SelfSheetFields & {
+  visibility: SelfSheetVisibility;
+  createdAt: number;
+  updatedAt: number;
+};
+
+/** ほかのメンバーに見せるときの形。連絡手段は、1to1をしていない相手には空にして返す */
+export type PublicSelfSheet = SelfSheetFields & { updatedAt: number; contactLocked: boolean };
 
 /** 紹介できそうな人（相手がメンバーなら自分の外部人脈、相手が外部人脈ならメンバー）。登録した本人だけが見られる */
 export type ProfileSheetLink = {

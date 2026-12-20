@@ -18,6 +18,9 @@ import { api, ApiError } from "@/lib/api";
 import { MemberAvatar } from "@/components/member-avatar";
 import { PointsSummary } from "@/components/points-summary";
 import { ProfileSheetCard } from "@/components/profile-sheet/profile-sheet-card";
+import { PublicSelfSheetCard } from "@/components/profile-sheet/public-self-sheet-card";
+import { SupportTeamBadges } from "@/components/support-team-badges";
+import { BigCategoryBadge } from "@/components/big-category-badge";
 import { useAuthStore } from "@/stores/auth-store";
 import { useSettings } from "@/hooks/use-settings";
 import { useTimezone } from "@/hooks/use-timezone";
@@ -284,6 +287,8 @@ export function MemberDetailScreen() {
             <p className="text-sm font-medium mt-1" style={{ color: "var(--color-ink-600)" }}>
               {member.category}
             </p>
+            {member.bigCategory && <div className="mt-1.5"><BigCategoryBadge category={member.bigCategory} /></div>}
+            <SupportTeamBadges teams={member.supportTeams} className="mt-1.5" />
             {member.businessCommunityJoinedDate && (
               <p className="text-xs mt-1 flex items-center gap-1" style={{ color: "var(--color-ink-400)" }}>
                 <Calendar size={12} />
@@ -321,6 +326,9 @@ export function MemberDetailScreen() {
 
       </div>
       <div className="min-w-0 lg:col-start-2 lg:row-start-1 lg:row-span-3">
+      {/* 本人が公開している、自分の略歴・GAINS・1to1シート（本人が「メンバーに公開」にしているときだけ出る） */}
+      {!isSelf && <div className="mb-4 empty:hidden"><PublicSelfSheetCard memberId={member.id} memberName={member.name} /></div>}
+
       {/* もらった資料（略歴シート・GAINSシートなど）のメモ。登録した本人だけが見られる */}
       {!isSelf && <div className="mb-4"><ProfileSheetCard type="member" subjectId={member.id} subjectName={member.name} /></div>}
 

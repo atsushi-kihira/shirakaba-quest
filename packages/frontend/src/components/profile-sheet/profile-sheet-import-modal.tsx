@@ -15,6 +15,7 @@ import type { ProfileSheet, ProfileSheetFields } from "@shared/types";
 import {
   type ContactBasics, SHEET_FIELDS, SHEET_FILE_ACCEPT, SHEET_FILE_MAX_MB, combineFields, extractSheet, hasSheetContent, sheetToFields, tagsToText, textToTags, useSaveSheet,
 } from "./profile-sheet-shared";
+import { useSaveSelfSheet } from "./self-sheet-shared";
 
 type Step = "choose" | "reading" | "edit";
 /** 読み込み方：いまの内容に足す / いまの内容を消して読み込み直す */
@@ -37,14 +38,17 @@ type Props = {
   deferSave?: boolean;
   /** 新しい外部人脈の登録用：人脈の基本情報の初期値と、その入力欄の描き方（呼び出し側が持つ入力部品を使うため） */
   basics?: { initial: ContactBasics; render: (b: ContactBasics, set: (patch: Partial<ContactBasics>) => void) => ReactNode };
+  /** 自分自身のシートを読み込む（マイページ）。「1to1した日」「自分から見た印象」は出さず、保存は自分のシートに行う */
+  selfMode?: boolean;
   onClose: () => void;
   onDone: (fields: ProfileSheetFields, saved: ProfileSheet | null, basics?: ContactBasics) => void;
 };
 
 const inputStyle = { background: "var(--color-paper-100)", border: "1px solid var(--color-paper-300)", color: "var(--color-ink-800)" } as const;
 
-export function ProfileSheetImportModal({ subject, existing, defaultDate, startAtEdit, deferSave, initialFields, basics, onClose, onDone }: Props) {
+export function ProfileSheetImportModal({ subject, existing, defaultDate, startAtEdit, deferSave, initialFields, basics, selfMode, onClose, onDone }: Props) {
   const save = useSaveSheet();
+  const saveSelf = useSaveSelfSheet();
   const { termSheetMemo } = useSettings();
   const contactMode = !!basics;
   const [basicsState, setBasicsState] = useState<ContactBasics | null>(basics?.initial ?? null);
@@ -66,7 +70,7 @@ export function ProfileSheetImportModal({ subject, existing, defaultDate, startA
   const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const [memoText, setMemoText] = useState("");
-  const busy = step === "reading" || save.isPending;
+  const busy = step === "reading" || save.isPending || saveSelf.isPending;
   // 新しい人脈のときは、名前・会社は、基本情報の入力欄のものを使う
   const current: ProfileSheetFields = {
     ...fields, tags: textToTags(tagText),
@@ -162,6 +166,13 @@ export function ProfileSheetImportModal({ subject, existing, defaultDate, startA
     }
     const hasContent = SHEET_FIELDS.some((f) => f.key !== "oneononeDate" && finalFields[f.key].trim()) || finalFields.tags.length > 0;
     if (!hasContent) { setError("どれか1つ以上の項目を入力してください"); return; }
+    if (selfMode) {
+      saveSelf.mutate(finalFields, {
+        onSuccess: () => onDone(finalFields, null),
+        onError: (e) => setError(e instanceof ApiError ? e.message : "保存に失敗しました。もう一度お試しください"),
+      });
+      return;
+    }
     if (deferSave || !subject.id) { onDone(finalFields, null); return; }
     save.mutate({ type: subject.type, id: subject.id, fields: finalFields }, {
       onSuccess: (r) => onDone(finalFields, r.data),
@@ -176,12 +187,14 @@ export function ProfileSheetImportModal({ subject, existing, defaultDate, startA
       <div className="card-paper w-full max-w-lg rounded-3xl p-5 max-h-[92vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-2 mb-1">
           <h2 className="text-base font-semibold" style={{ fontFamily: "var(--font-klee)", color: "var(--color-ink-900)" }}>
-            {contactMode ? "📎 新しい人脈の登録（資料の取り込み・手動入力）" : `📎 ${subjectName || "相手"}さんの資料を取り込む`}
+            {selfMode ? "📎 自分のシートを読み込む" : contactMode ? "📎 新しい人脈の登録（資料の取り込み・手動入力）" : `📎 ${subjectName || "相手"}さんの資料を取り込む`}
           </h2>
           <DialogCloseButton onClick={close} disabled={busy} />
         </div>
         <p className="text-xs mb-4" style={{ color: "var(--color-ink-500)" }}>
-          {contactMode
+          {selfMode
+            ? <>あなた自身の略歴シート・GAINSシート・1to1シートを、決まった項目に整理して残せます。読み込んだだけでは、<b>あなただけが見られます</b>。ほかのメンバーにも見せるかどうかは、保存したあとで選べます。</>
+            : contactMode
             ? "もらった資料（略歴シート・GAINSシート・1to1シートなど）やメモを読み取るか、手動で入力して、人脈を登録します。この画面で決めたあと、内容を確認してから登録します。"
             : <>もらった略歴シート・GAINSシート・1to1シートを、決まった項目に整理して残せます。<b>登録したあなただけが見られ</b>、ほかのメンバーには見えません。</>}
         </p>
@@ -227,7 +240,7 @@ export function ProfileSheetImportModal({ subject, existing, defaultDate, startA
                 </span>
               </span>
             </button>
-            <div className="rounded-2xl p-3 space-y-2" style={{ background: "rgba(181,56,75,0.05)", border: "1px solid var(--color-paper-300)" }}>
+            {!selfMode && <div className="rounded-2xl p-3 space-y-2" style={{ background: "rgba(181,56,75,0.05)", border: "1px solid var(--color-paper-300)" }}>
               <label className="block text-sm font-semibold" htmlFor="sheet-memo-text" style={{ color: "var(--color-ink-900)" }}>
                 📝 議事メモ・自由なメモを貼り付ける
               </label>
@@ -240,14 +253,14 @@ export function ProfileSheetImportModal({ subject, existing, defaultDate, startA
                 className="px-4 py-2 rounded-xl text-sm font-medium text-white disabled:opacity-40" style={{ background: "var(--color-brand)" }}>
                 このメモを読み取る
               </button>
-            </div>
+            </div>}
             {!hasCurrent && <button onClick={() => { setError(null); setStep("edit"); }}
               className="w-full flex items-center gap-3 p-4 rounded-2xl text-left transition active:opacity-80"
               style={{ background: "var(--color-paper-200)" }}>
               <PenLine size={22} style={{ color: "var(--color-ink-500)" }} />
               <span>
                 <span className="block text-sm font-semibold" style={{ color: "var(--color-ink-800)" }}>手動で入力する</span>
-                <span className="block text-[11px] mt-0.5" style={{ color: "var(--color-ink-500)" }}>{contactMode ? "資料がなくても、名前や会社などを入力して登録できます" : "資料がなくても、聞いた内容を残せます"}</span>
+                <span className="block text-[11px] mt-0.5" style={{ color: "var(--color-ink-500)" }}>{selfMode ? "資料がなくても、直接入力して残せます" : contactMode ? "資料がなくても、名前や会社などを入力して登録できます" : "資料がなくても、聞いた内容を残せます"}</span>
               </span>
             </button>}
             {error && <p className="text-xs whitespace-pre-line" style={{ color: "var(--color-brand)" }}>{error}</p>}
@@ -294,7 +307,7 @@ export function ProfileSheetImportModal({ subject, existing, defaultDate, startA
             {contactMode && (
               <p className="text-xs font-semibold pt-1" style={{ color: "var(--color-ink-700)" }}>📎 {termSheetMemo}（任意）</p>
             )}
-            {SHEET_FIELDS.filter((f) => !(contactMode && (f.key === "name" || f.key === "company"))).map((f) => (
+            {SHEET_FIELDS.filter((f) => !(contactMode && (f.key === "name" || f.key === "company")) && !(selfMode && (f.key === "oneononeDate" || f.key === "impression"))).map((f) => (
               <Fragment key={f.key}>
               <label className="block">
                 <span className="block text-xs font-semibold mb-1" style={{ color: "var(--color-ink-700)" }}>{f.label}</span>
@@ -321,9 +334,9 @@ export function ProfileSheetImportModal({ subject, existing, defaultDate, startA
                     <textarea value={fields.companyDescription} rows={2} onChange={(e) => setField("companyDescription", e.target.value)}
                       className="w-full rounded-xl px-3 py-2 text-sm" style={inputStyle} />
                   </label>
-                  <p className="text-[11px]" style={{ color: "var(--color-ink-400)" }}>
+                  {!selfMode && <p className="text-[11px]" style={{ color: "var(--color-ink-400)" }}>
                     この2つは、空のままにしておくと、保存したあとに会社・屋号から自動で調べて入ります。
-                  </p>
+                  </p>}
                 </div>
               )}
               </Fragment>
@@ -332,7 +345,7 @@ export function ProfileSheetImportModal({ subject, existing, defaultDate, startA
               <span className="block text-xs font-semibold mb-1" style={{ color: "var(--color-ink-700)" }}>タグ</span>
               <input type="text" value={tagText} onChange={(e) => setTagText(e.target.value)} placeholder="#CTO代行 #ITコンサル #ゴルフ"
                 className="w-full rounded-xl px-3 py-2 text-sm" style={inputStyle} />
-              <span className="block text-[11px] mt-1" style={{ color: "var(--color-ink-400)" }}>空白かカンマで区切ります。リファーラルさがしや、人脈の検索で使われます</span>
+              <span className="block text-[11px] mt-1" style={{ color: "var(--color-ink-400)" }}>空白かカンマで区切ります。{selfMode ? "ほかのメンバーが、あなたを探すときの手がかりになります" : "リファーラルさがしや、人脈の検索で使われます"}</span>
             </label>
             {error && <p className="text-xs" style={{ color: "var(--color-brand)" }}>{error}</p>}
             <div className="flex gap-2 pt-1">
@@ -341,7 +354,7 @@ export function ProfileSheetImportModal({ subject, existing, defaultDate, startA
               <button onClick={submit} disabled={busy}
                 className="flex-1 py-3 rounded-2xl text-sm font-medium text-white flex items-center justify-center gap-2 disabled:opacity-50"
                 style={{ background: "var(--color-brand)" }}>
-                {save.isPending && <Loader2 size={14} className="animate-spin" />}
+                {(save.isPending || saveSelf.isPending) && <Loader2 size={14} className="animate-spin" />}
                 {deferSave || contactMode ? "この内容で決める" : "保存する"}
               </button>
             </div>
