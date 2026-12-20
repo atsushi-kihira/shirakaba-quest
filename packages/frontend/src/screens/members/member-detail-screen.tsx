@@ -330,7 +330,7 @@ export function MemberDetailScreen() {
       </div>
       {/* 本人が公開している、自分の略歴・GAINS・1to1シート（本人が「メンバーに公開」にしているときだけ出る）。
           表が縦に長いので、PCでは2列のあとに横いっぱいの幅で置く（スマホはプロフィールのすぐ下） */}
-      {!isSelf && <div className="min-w-0 mb-4 lg:mb-0 lg:mt-4 lg:col-span-2 lg:row-start-4 empty:hidden"><PublicSelfSheetCard memberId={member.id} memberName={member.name} /></div>}
+      <div className="min-w-0 mb-4 lg:mb-0 lg:mt-4 lg:col-span-2 lg:row-start-4 empty:hidden"><PublicSelfSheetCard memberId={member.id} memberName={member.name} /></div>
       <div className="min-w-0 lg:col-start-2 lg:row-start-1 lg:row-span-3">
       {/* もらった資料（略歴シート・GAINSシートなど）のメモ。登録した本人だけが見られる */}
       {!isSelf && <div className="mb-4"><ProfileSheetCard type="member" subjectId={member.id} subjectName={member.name} /></div>}

@@ -8,7 +8,8 @@ import { LOCATION_VALUES } from "@shared/prefectures";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { FileUp, Pencil, Trash2, Upload, X } from "lucide-react";
+import { ChevronDown, FileUp, Pencil, Trash2, Upload, X } from "lucide-react";
+import { CollapsibleChips } from "@/components/collapsible-chips";
 import { api } from "@/lib/api";
 import { ShareButton } from "@/components/share-dialog";
 import { VisitorCandidateButton } from "@/components/visitor-candidate-button";
@@ -759,6 +760,7 @@ function ManualAddSection() {
 function ImportSection() {
   const qc = useQueryClient();
   const [format, setFormat] = useState<"generic" | "eight">("generic");
+  const [formatHelpOpen, setFormatHelpOpen] = useState(false);
   const [defaultVisibility, setDefaultVisibility] = useState<Visibility>("existence");
   const [mode, setMode] = useState<ContactImportMode>("add_skip");
   const [headers, setHeaders] = useState<string[]>([]);
@@ -903,8 +905,17 @@ function ImportSection() {
       {format === "generic" ? (
         <div className="text-xs mb-3 p-3 rounded-xl" style={{ background: "var(--color-paper-200)", color: "var(--color-ink-600)" }}>
           <p className="font-medium mb-1.5" style={{ color: "var(--color-ink-700)" }}>📋 汎用フォーマットについて</p>
+          <p>
+            1行目に見出し（列名）が入ったCSV・Excelファイルを取り込めます。名前の列だけが必須で、ほかはすべて任意です。
+          </p>
+          <button type="button" onClick={() => setFormatHelpOpen((v) => !v)} aria-expanded={formatHelpOpen} aria-controls="generic-format-help"
+            className="mt-1.5 inline-flex items-center gap-1 font-medium active:opacity-70" style={{ color: "var(--color-brand)" }}>
+            {formatHelpOpen ? "閉じる" : "くわしく見る（用意する列・文字コードなど）"}
+            <ChevronDown size={14} className={`transition-transform ${formatHelpOpen ? "rotate-180" : ""}`} />
+          </button>
+          <div id="generic-format-help" hidden={!formatHelpOpen} className="mt-2">
           <p className="mb-1.5">
-            1行目に見出し（列名）が入ったCSV・Excelファイルに対応しています。次の項目の列を用意してください（順番は自由、見出し名が多少違っても自動で認識します）。名前以外はすべて任意なので、以前の5項目だけの表（SNSの列がないファイル）も、そのまま取り込めます。
+            次の項目の列を用意してください（順番は自由、見出し名が多少違っても自動で認識します）。以前の5項目だけの表（SNSの列がないファイル）も、そのまま取り込めます。
           </p>
           <ul className="list-disc pl-4 mb-1.5 space-y-0.5">
             <li><span className="font-medium">名前</span>（必須）：例）名前 / 氏名 / お名前</li>
@@ -917,6 +928,7 @@ function ImportSection() {
           <p>
             文字コードはUTF-8・Shift_JISのどちらでも自動判定します。区切り文字はカンマ（,）またはタブに対応しています。Excelで作成した表は、「.xlsx」のまま（最初のシートを読み取ります）でも、「CSV UTF-8」または「CSV」形式で保存したものでも、アップロードできます。列名が完全に一致しない場合も、アップロード後に下の「列の対応づけ」欄で手動で選び直せます。
           </p>
+          </div>
         </div>
       ) : (
         <div className="text-xs mb-3 p-3 rounded-xl" style={{ background: "rgba(212,160,59,0.12)", color: "var(--color-ink-600)" }}>
@@ -1399,7 +1411,7 @@ function MyContactsSection() {
           {specialtyTags.length > 0 && (
             <div className="mb-2">
               <p className="text-[11px] mb-1" style={{ color: "var(--color-ink-400)" }}>専門分野で絞り込み（複数選択可）</p>
-              <div className="flex flex-wrap gap-1.5">
+              <CollapsibleChips>
                 {specialtyTags.map(([tag, count]) => {
                   const active = selectedSpecialties.has(tag);
                   return (
@@ -1410,7 +1422,7 @@ function MyContactsSection() {
                     </button>
                   );
                 })}
-              </div>
+              </CollapsibleChips>
             </div>
           )}
 

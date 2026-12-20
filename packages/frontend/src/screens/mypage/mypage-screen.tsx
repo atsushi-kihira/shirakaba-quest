@@ -3,7 +3,7 @@
 // =============================================================
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Loader2, LogOut, QrCode, X, ChevronRight, Pencil, Camera, RefreshCw, CreditCard, Lock } from "lucide-react";
+import { Loader2, LogOut, QrCode, X, ChevronRight, Pencil, Camera, RefreshCw, CreditCard, Lock, ChevronDown } from "lucide-react";
 import { useNavigate, Link } from "react-router-dom";
 import QRCode from "qrcode";
 import { api } from "@/lib/api";
@@ -51,6 +51,7 @@ export function MypageScreen() {
   const { unreadCount: unreadNotificationCount } = useBroadcastNotifications();
   const [tab, setTab] = useState<"profile" | "history">("profile");
   const [showQr, setShowQr] = useState(false);
+  const [cardOpen, setCardOpen] = useState(false);
   const [showEdit, setShowEdit] = useState(false);
   const [showChangeEmail, setShowChangeEmail] = useState(false);
 
@@ -221,7 +222,7 @@ export function MypageScreen() {
       {/* PC: 2カラムレイアウト / モバイル: 1カラム */}
       <div className="lg:grid lg:grid-cols-2 xl:grid-cols-3 lg:gap-6 lg:items-start">
 
-        {/* ===== 左カラム: プロフィール + マイカード + カード発注 ===== */}
+        {/* ===== 左カラム: プロフィール ===== */}
         <div className="space-y-4 mb-4 lg:mb-0">
           {/* プロフィールカード */}
           <div className="card-paper rounded-3xl p-5">
@@ -347,11 +348,84 @@ export function MypageScreen() {
             {!isAdminOnly && approved && <ReminderDefaultsRow />}
           </div>
 
+        </div>
+
+        {/* ===== 右カラム: ポイント + バッジ + 1to1 + USP/履歴タブ ===== */}
+        {/* 幅1280px以上では3列目まで使う（右カラムを「ポイント・レポート」と「USP・外部人脈」の2列に分ける） */}
+        <div className="space-y-4 xl:contents">
+        <div className="space-y-4">
+          {/* ポイント */}
+          {!isAdminOnly && !approved && (
+            <div className="card-paper rounded-3xl p-5 opacity-50">
+              <div className="flex items-center gap-2 mb-1">
+                <h2 className="text-base font-semibold" style={{ fontFamily: "var(--font-klee)" }}>⭐ ポイント</h2>
+                <Lock size={14} style={{ color: "var(--color-ink-400)" }} />
+              </div>
+              <p className="text-xs" style={{ color: "var(--color-ink-500)" }}>承認されると表示されます</p>
+            </div>
+          )}
+          {!isAdminOnly && approved && rank && (
+            <div className="card-paper rounded-3xl p-5">
+              <div className="flex items-center justify-between mb-1">
+                <h2 className="text-base font-semibold" style={{ fontFamily: "var(--font-klee)" }}>⭐ ポイント</h2>
+                <button onClick={() => setTab("history")}
+                  className="text-xs hover:underline" style={{ color: "var(--color-brand)" }}>
+                  履歴を見る →
+                </button>
+              </div>
+              {seasonRankData ? (
+                <PointsSummary
+                  size="xl"
+                  seasonPoints={seasonRankData.data.points}
+                  seasonName={seasonRankData.data.seasonName}
+                  rank={seasonRankData.data.rank}
+                  totalPoints={rank.points}
+                />
+              ) : (
+                <p className="text-sm" style={{ color: "var(--color-ink-400)" }}>読み込み中...</p>
+              )}
+            </div>
+          )}
+
+          {/* バッジ */}
+          {!isAdminOnly && approved && badgesData && badgesData.data.length > 0 && (
+            <div className="card-paper rounded-3xl p-5">
+              <h2 className="text-base font-semibold mb-3" style={{ fontFamily: "var(--font-klee)" }}>🏅 獲得バッジ</h2>
+              <div className="flex flex-wrap gap-2">
+                {badgesData.data.map((mb) => (
+                  <div key={mb.id} className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm" style={{ background: "var(--color-paper-200)" }}
+                    title={mb.badge.description}>
+                    <span>{mb.badge.emoji}</span>
+                    <span style={{ color: "var(--color-ink-700)" }}>{mb.badge.name}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* マイカード（撮影画像） */}
           {hasMemberProfile && (
             <div className="card-paper rounded-3xl p-5">
-              <h2 className="text-base font-semibold mb-3" style={{ fontFamily: "var(--font-klee)" }}>🃏 マイカード</h2>
+              {/* 標準では畳んでおき、画像が登録されているかどうかだけ見せる */}
+              <button type="button" onClick={() => setCardOpen((v) => !v)}
+                aria-expanded={cardOpen} aria-controls="mypage-card-body"
+                className="w-full flex items-center gap-2 text-left active:opacity-80">
+                <h2 className="text-base font-semibold shrink-0" style={{ fontFamily: "var(--font-klee)" }}>🃏 マイカード</h2>
+                <span className="text-xs px-2 py-0.5 rounded-full whitespace-nowrap"
+                  style={cardImageLoading
+                    ? { background: "var(--color-paper-200)", color: "var(--color-ink-500)" }
+                    : cardImageData?.data?.imageDataUrl
+                      ? { background: "rgba(90,140,92,0.15)", color: "var(--color-success)" }
+                      : { background: "var(--color-paper-200)", color: "var(--color-ink-500)" }}>
+                  {cardImageLoading ? "確認中…" : cardImageData?.data?.imageDataUrl ? "✓ 画像あり" : "画像なし"}
+                </span>
+                <span className="ml-auto flex items-center gap-1 text-xs shrink-0" style={{ color: "var(--color-ink-500)" }}>
+                  {cardOpen ? "たたむ" : "ひらく"}
+                  <ChevronDown size={16} className={`transition-transform ${cardOpen ? "rotate-180" : ""}`} />
+                </span>
+              </button>
 
+              <div id="mypage-card-body" hidden={!cardOpen} className="mt-3">
               {cardImageLoading ? (
                 <div className="flex justify-center py-8">
                   <Loader2 size={24} className="animate-spin" style={{ color: "var(--color-brand)" }} />
@@ -408,66 +482,13 @@ export function MypageScreen() {
                   <input ref={galleryRef} type="file" accept="image/*" className="sr-only" onChange={handleCardImageChange} aria-hidden />
                 </>
               )}
+              </div>
             </div>
           )}
 
           {/* カード発注 */}
           {!isAdminOnly && hasMemberProfile && (
             <CardOrderSection hasCardImage={!!cardImageData?.data?.imageDataUrl} />
-          )}
-        </div>
-
-        {/* ===== 右カラム: ポイント + バッジ + 1to1 + USP/履歴タブ ===== */}
-        {/* 幅1280px以上では3列目まで使う（右カラムを「ポイント・レポート」と「USP・外部人脈」の2列に分ける） */}
-        <div className="space-y-4 xl:contents">
-        <div className="space-y-4">
-          {/* ポイント */}
-          {!isAdminOnly && !approved && (
-            <div className="card-paper rounded-3xl p-5 opacity-50">
-              <div className="flex items-center gap-2 mb-1">
-                <h2 className="text-base font-semibold" style={{ fontFamily: "var(--font-klee)" }}>⭐ ポイント</h2>
-                <Lock size={14} style={{ color: "var(--color-ink-400)" }} />
-              </div>
-              <p className="text-xs" style={{ color: "var(--color-ink-500)" }}>承認されると表示されます</p>
-            </div>
-          )}
-          {!isAdminOnly && approved && rank && (
-            <div className="card-paper rounded-3xl p-5">
-              <div className="flex items-center justify-between mb-1">
-                <h2 className="text-base font-semibold" style={{ fontFamily: "var(--font-klee)" }}>⭐ ポイント</h2>
-                <button onClick={() => setTab("history")}
-                  className="text-xs hover:underline" style={{ color: "var(--color-brand)" }}>
-                  履歴を見る →
-                </button>
-              </div>
-              {seasonRankData ? (
-                <PointsSummary
-                  size="xl"
-                  seasonPoints={seasonRankData.data.points}
-                  seasonName={seasonRankData.data.seasonName}
-                  rank={seasonRankData.data.rank}
-                  totalPoints={rank.points}
-                />
-              ) : (
-                <p className="text-sm" style={{ color: "var(--color-ink-400)" }}>読み込み中...</p>
-              )}
-            </div>
-          )}
-
-          {/* バッジ */}
-          {!isAdminOnly && approved && badgesData && badgesData.data.length > 0 && (
-            <div className="card-paper rounded-3xl p-5">
-              <h2 className="text-base font-semibold mb-3" style={{ fontFamily: "var(--font-klee)" }}>🏅 獲得バッジ</h2>
-              <div className="flex flex-wrap gap-2">
-                {badgesData.data.map((mb) => (
-                  <div key={mb.id} className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm" style={{ background: "var(--color-paper-200)" }}
-                    title={mb.badge.description}>
-                    <span>{mb.badge.emoji}</span>
-                    <span style={{ color: "var(--color-ink-700)" }}>{mb.badge.name}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
           )}
 
           {/* 1to1リンク */}
