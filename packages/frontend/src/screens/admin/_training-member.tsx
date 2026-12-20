@@ -13,6 +13,8 @@ import { mtlrYmLabel } from "@shared/mtlr";
 import { trainingViewpointItems } from "@shared/advice-viewpoints";
 import { useAdviceViewpoints } from "@/hooks/use-advice-viewpoints";
 import { ChartCard, TrendChart } from "./_stats-charts";
+import { CompareToggles } from "./_compare-toggles";
+import { compareOverlays, useCompareState } from "./_trend-compare";
 import { TrainingNameButton } from "./_training-info";
 import { LinkifiedText } from "@/components/linkified-text";
 import {
@@ -39,6 +41,8 @@ export function TrainingMemberPanel({ reports, reportIndex, personKey, lookups, 
   const report = reports[reportIndex];
   const row = report.rows.find((r) => r.personKey === personKey);
   const topRef = useRef<HTMLDivElement>(null);
+  // 「1年前との比較」「半年前との比較」（受講済数の推移のグラフに重ねる）
+  const [compareChecked, setCompareChecked] = useCompareState();
   // アドバイス観点（運営が育てているアドバイス）。管理画面では運営だけの観点も、本人の画面では本人に見せるものだけ
   const viewpoints = useAdviceViewpoints("training", !self);
   // 管理画面で表の名前を押したとき、開いたレポートの先頭まで画面を動かす（表を見たままで気づかないため）。マイページ（閉じるボタンなし）では動かさない
@@ -192,13 +196,17 @@ export function TrainingMemberPanel({ reports, reportIndex, personKey, lookups, 
       )}
 
       {hist.length >= 2 && (
-        <ChartCard title="受講済数の推移" hint="毎月の取り込みごとの、受講済みの講座の数（メンバーズフォーラムを除く）"
+        <CompareToggles months={hist.map((h) => h.ym)} hasYm={(m) => hist.some((h) => h.ym === m)} checked={compareChecked} onChange={setCompareChecked} />
+      )}
+      {hist.length >= 2 && (
+        <ChartCard title="受講済数の推移" hint="毎月の取り込みごとの、受講済みの講座の数（メンバーズフォーラムを除く）。比較の線は、全講座の数です"
           current={`${taken}講座`} delta={hist[hist.length - 1].all - hist[hist.length - 2].all} deltaUnit="講座">
           <TrendChart labels={hist.map((h) => ymShort(h.ym))} kind="line" yMin={0} yMax={COUNTED_KEYS.length}
             series={[
               { name: `全${COUNTED_KEYS.length}講座`, color: "var(--color-brand)", values: hist.map((h) => h.all) },
               { name: `基本の${JOURNEY_KEYS.length}講座`, color: "var(--color-ink-600)", dashed: true, values: hist.map((h) => h.journey) },
-            ]} />
+            ]}
+            overlays={compareOverlays(hist.map((h) => h.ym), compareChecked, (m) => hist.find((h) => h.ym === m)?.all ?? null, "全講座・")} />
         </ChartCard>
       )}
       {hist.length < 2 && (

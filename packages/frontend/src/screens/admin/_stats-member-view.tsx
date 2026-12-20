@@ -10,6 +10,8 @@ import {
 import { ChartCard, TrendChart } from "./_stats-charts";
 import { COLOR_CLASS, cellColor, fmtJpDate, ymShort } from "./_stats-shared";
 import { LinkifiedText } from "@/components/linkified-text";
+import { CompareToggles } from "./_compare-toggles";
+import { compareOverlays, useCompareState } from "./_trend-compare";
 
 const COLOR_WORD: Record<MtlrColor, string> = { green: "緑", yellow: "黄", red: "赤", gray: "グレー" };
 const CAT_COLOR = (k: MtlrCategoryKey) => `var(--mtlr-cat-${k})`;
@@ -58,6 +60,16 @@ export function MtlrMemberAnalysis({ name, points, chapterAvg, advice, monthHref
   const oneToOne = lastTwo(raws.map((r) => r.oneToOne));
   const attendance = lastTwo(breakdowns.map((x) => x.attendanceRate));
   const ceu = lastTwo(raws.map((r) => r.ceu));
+
+  // 「1年前との比較」「半年前との比較」：グラフの月と同じ位置に、1年前（半年前）の同じ月の値を重ねる（その月の記録がなければ線は途切れる）
+  const [checked, setChecked] = useCompareState();
+  const months = points.map((h) => h.ym);
+  const rawByYm = new Map(points.map((h) => [h.ym, h.raw]));
+  const compare = (pick: (r: MtlrRaw) => number, label = "") =>
+    compareOverlays(months, checked, (m) => { const r = rawByYm.get(m); return r ? pick(r) : null; }, label);
+  const attendanceOf = (r: MtlrRaw): number => computeMtlr(r).attendanceRate;
+  // 出席率の縦軸の下の端：ふつうは50%から。それより低い月があるときは0%から出す
+  const attendanceMin = [...raws.map(attendanceOf), ...compare(attendanceOf).flatMap((o) => o.values)].some((v) => v !== null && v < 50) ? 0 : 50;
 
   return (
     <>
@@ -155,6 +167,9 @@ export function MtlrMemberAnalysis({ name, points, chapterAvg, advice, monthHref
         <p className="text-xs mb-3" style={{ color: "var(--color-ink-500)" }}>
           数字は、毎月ずらしながらの「直近6か月」の合計です。破線は、点数が上がる目安（その月までの定例会の回数にあわせた線）です。
         </p>
+        <div className="mb-4">
+          <CompareToggles months={months} hasYm={(m) => rawByYm.has(m)} checked={checked} onChange={setChecked} />
+        </div>
         <div className="grid gap-4 lg:grid-cols-2">
           <ChartCard title="スコアの推移" hint="背景の色は 緑（70〜）・黄（50〜）・赤（30〜）・グレー。破線はチャプターの平均" current={`${score.current}点`} delta={score.delta} deltaUnit="点">
             <TrendChart labels={labels} kind="line" yMin={0} yMax={100}
@@ -162,16 +177,19 @@ export function MtlrMemberAnalysis({ name, points, chapterAvg, advice, monthHref
               series={[
                 { name: name, color: "var(--color-brand)", values: raws.map((r) => r.score) },
                 { name: "チャプター平均", color: "var(--color-ink-600)", dashed: true, values: chapterAvg },
-              ]} />
+              ]}
+              overlays={compare((r) => r.score)} />
           </ChartCard>
 
           <ChartCard title="点数の内訳" hint="項目ごとに、何点取れているか（合計＝スコア）" current={`${b.total}点`}>
             <TrendChart labels={labels} kind="stack"
-              series={MTLR_CATEGORY_ORDER.map((k) => ({ name: MTLR_CATEGORY_LABEL[k], color: CAT_COLOR(k), values: breakdowns.map((x) => x.categories[k].points) }))} />
+              series={MTLR_CATEGORY_ORDER.map((k) => ({ name: MTLR_CATEGORY_LABEL[k], color: CAT_COLOR(k), values: breakdowns.map((x) => x.categories[k].points) }))}
+              overlays={compareOverlays(months, checked, (m) => { const r = rawByYm.get(m); return r ? computeMtlr(r).total : null; }, "合計・")} />
           </ChartCard>
 
           <ChartCard title="サンキュー金額（TYFCB）の推移" hint="直近6か月のサンキュー金額（万円）。緑の目安は285万円〜" current={`${fmtMan(tyfcb.current)}万円`} delta={tyfcb.delta} deltaUnit="万円">
-            <TrendChart labels={labels} kind="bar" series={[{ name: "サンキュー金額（万円）", color: CAT_COLOR("tyfcb"), values: raws.map((r) => man(r.tyfcb)) }]} fmt={fmtMan} />
+            <TrendChart labels={labels} kind="bar" series={[{ name: "サンキュー金額（万円）", color: CAT_COLOR("tyfcb"), values: raws.map((r) => man(r.tyfcb)) }]} fmt={fmtMan}
+              overlays={compare((r) => man(r.tyfcb))} />
           </ChartCard>
 
           <ChartCard title="リファーラルを渡した数（内／外）" hint="内与＝自分がメンバーのお客様になること、外与＝チャプター外の知人や企業をメンバーに紹介すること。破線は週1.25件ペース（25点）" current={`${given.current}件`} delta={given.delta} deltaUnit="件">
@@ -180,7 +198,7 @@ export function MtlrMemberAnalysis({ name, points, chapterAvg, advice, monthHref
                 { name: "内与（メンバーのお客様になった）", color: "var(--mtlr-cat-attendance)", values: raws.map((r) => r.refInGiven) },
                 { name: "外与（チャプター外の方を紹介）", color: CAT_COLOR("referrals"), values: raws.map((r) => r.refOutGiven) },
               ]}
-              overlays={[{ name: "週1.25件ペース（25点）", color: "var(--color-ink-600)", values: breakdowns.map((x) => x.meetings * 1.25) }]} />
+              overlays={[{ name: "週1.25件ペース（25点）", color: "var(--color-ink-600)", values: breakdowns.map((x) => x.meetings * 1.25) }, ...compare((r) => r.refInGiven + r.refOutGiven, "合計・")]} />
           </ChartCard>
 
           <ChartCard title="リファーラルをもらった数（内／外）" hint="チャプター内（内受）とチャプター外（外受）から、もらった件数" current={`${received.current}件`} delta={received.delta} deltaUnit="件">
@@ -188,39 +206,42 @@ export function MtlrMemberAnalysis({ name, points, chapterAvg, advice, monthHref
               series={[
                 { name: "内受（チャプター内から）", color: "var(--mtlr-cat-attendance)", values: raws.map((r) => r.refInReceived) },
                 { name: "外受（チャプター外から）", color: CAT_COLOR("ceu"), values: raws.map((r) => r.refOutReceived) },
-              ]} />
+              ]}
+              overlays={compare((r) => r.refInReceived + r.refOutReceived, "合計・")} />
           </ChartCard>
 
           <ChartCard title="ビジターの数" hint="直近6か月に招待した人数。破線は5名（満点25点）" current={`${visitors.current}名`} delta={visitors.delta} deltaUnit="名">
             <TrendChart labels={labels} kind="bar" series={[{ name: "ビジター", color: CAT_COLOR("visitors"), values: raws.map((r) => r.visitors) }]}
-              overlays={[{ name: "5名（25点）", color: "var(--color-ink-600)", values: raws.map(() => 5) }]} />
+              overlays={[{ name: "5名（25点）", color: "var(--color-ink-600)", values: raws.map(() => 5) }, ...compare((r) => r.visitors)]} />
           </ChartCard>
 
           <ChartCard title="1to1の回数" hint="破線は、週1回のペース（20点）" current={`${oneToOne.current}回`} delta={oneToOne.delta} deltaUnit="回">
             <TrendChart labels={labels} kind="bar" series={[{ name: "1to1", color: CAT_COLOR("oneToOne"), values: raws.map((r) => r.oneToOne) }]}
-              overlays={[{ name: "週1回のペース（20点）", color: "var(--color-ink-600)", values: breakdowns.map((x) => x.meetings) }]} />
+              overlays={[{ name: "週1回のペース（20点）", color: "var(--color-ink-600)", values: breakdowns.map((x) => x.meetings) }, ...compare((r) => r.oneToOne)]} />
           </ChartCard>
 
           <ChartCard title="出席率" hint="破線は 96%（緑・10点）と 88%（黄・5点）" current={`${attendance.current}%`} delta={attendance.delta} deltaUnit="%">
-            <TrendChart labels={labels} kind="line" yMin={50} yMax={100}
+            <TrendChart labels={labels} kind="line" yMin={attendanceMin} yMax={100}
               series={[{ name: "出席率（%）", color: CAT_COLOR("attendance"), values: breakdowns.map((x) => x.attendanceRate) }]}
               overlays={[
                 { name: "96%（緑）", color: "var(--mtlr-green-strong)", values: raws.map(() => 96) },
                 { name: "88%（黄）", color: "var(--mtlr-yellow-strong)", values: raws.map(() => 88) },
+                ...compare(attendanceOf),
               ]} fmt={(n) => `${n}`} />
           </ChartCard>
 
           <ChartCard title="CEU（学びの単位）" hint="破線は、週0.5を超えるペース（10点）" current={`${ceu.current}`} delta={ceu.delta}>
             <TrendChart labels={labels} kind="bar" series={[{ name: "CEU", color: CAT_COLOR("ceu"), values: raws.map((r) => r.ceu) }]}
-              overlays={[{ name: "週0.5のペース（10点）", color: "var(--color-ink-600)", values: breakdowns.map((x) => x.meetings * 0.5) }]} />
+              overlays={[{ name: "週0.5のペース（10点）", color: "var(--color-ink-600)", values: breakdowns.map((x) => x.meetings * 0.5) }, ...compare((r) => r.ceu)]} />
           </ChartCard>
 
-          <ChartCard title="推薦・後援" hint="後援は1名以上で5点。推薦は点数には入りません" current={`後援 ${raws[raws.length - 1].sponsor}名`}>
+          <ChartCard title="推薦・後援" hint="後援は1名以上で5点。推薦は点数には入りません。比較の線は、後援の人数です" current={`後援 ${raws[raws.length - 1].sponsor}名`}>
             <TrendChart labels={labels} kind="line"
               series={[
                 { name: "後援", color: CAT_COLOR("sponsors"), values: raws.map((r) => r.sponsor) },
                 { name: "推薦", color: "var(--color-ink-500)", dashed: true, values: raws.map((r) => r.recommend) },
-              ]} />
+              ]}
+              overlays={compare((r) => r.sponsor, "後援・")} />
           </ChartCard>
         </div>
       </div>
