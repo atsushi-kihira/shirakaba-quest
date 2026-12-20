@@ -16,10 +16,12 @@ export const schedulerRoutes = new Hono<{ Bindings: Env; Variables: Variables }>
 // ---- 認証必須パスのミドルウェア設定 ----
 schedulerRoutes.use("/oauth/google/start", authMiddleware);
 schedulerRoutes.use("/oauth/google/status", authMiddleware);
+schedulerRoutes.use("/oauth/google/skip", authMiddleware);
 schedulerRoutes.use("/oauth/google/accounts/*", authMiddleware);
 schedulerRoutes.use("/oauth/zoom/start", authMiddleware);
 schedulerRoutes.use("/oauth/zoom/disconnect", authMiddleware);
 schedulerRoutes.use("/oauth/zoom/status", authMiddleware);
+schedulerRoutes.use("/oauth/zoom/skip", authMiddleware);
 schedulerRoutes.use("/me/*", authMiddleware);
 schedulerRoutes.use("/bookings/*", authMiddleware);
 

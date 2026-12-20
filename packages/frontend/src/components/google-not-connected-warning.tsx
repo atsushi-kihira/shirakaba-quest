@@ -3,7 +3,7 @@
 // メンバーに向けた注意喚起。放置すると、実際の予定に関わらず「すべて空いている」
 // カレンダーとして表示されてしまうため、共有前にマイページの連携設定へ誘導する。
 // =============================================================
-import { Link } from "react-router-dom";
+import { IntegrationConnectLink } from "@/components/integration-connect-link";
 import { AlertTriangle } from "lucide-react";
 
 export function GoogleNotConnectedWarning() {
@@ -14,9 +14,7 @@ export function GoogleNotConnectedWarning() {
       <p style={{ color: "var(--color-ink-700)" }}>
         <span className="font-medium">Googleカレンダーが連携されていません。</span>
         {" "}このまま共有すると、実際の予定に関わらず「すべて空いている」状態で表示されてしまいます。
-        先に<Link to="/scheduler/integrations" className="underline font-medium" style={{ color: "var(--color-brand)" }}>
-          マイページ →日程調整の連携設定
-        </Link>からGoogle連携をしてから共有してください。
+        先に<IntegrationConnectLink need="google" reason="予約ページを共有する前に、Googleカレンダーとの連携が必要です。連携すると、実際の予定が空いている時間だけが相手に表示されます。" label="Google連携をして" className="underline font-medium" />から共有してください。
       </p>
     </div>
   );

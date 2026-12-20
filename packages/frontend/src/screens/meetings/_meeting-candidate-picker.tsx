@@ -6,9 +6,9 @@
 // =============================================================
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
 import { ChevronLeft, ChevronRight, Loader2, X } from "lucide-react";
 import { api } from "@/lib/api";
+import { IntegrationConnectLink } from "@/components/integration-connect-link";
 
 type MyEvent = { id: string; calendarId: string; summary: string; startUtc: string; endUtc: string; allDay: boolean };
 type CalendarEventsResponse = { data: { connected: boolean; events: MyEvent[]; calendars: { id: string; summary: string }[] } };
@@ -143,7 +143,7 @@ export function MeetingCandidatePicker({
     return (
       <div className="p-3 rounded-2xl text-xs" style={{ background: "var(--color-paper-200)", color: "var(--color-ink-500)" }}>
         Googleカレンダーと連携すると、自分の予定を見ながら候補日を選べます。
-        <Link to="/scheduler/settings" className="ml-1 font-medium underline" style={{ color: "var(--color-brand)" }}>連携する →</Link>
+        <IntegrationConnectLink need="google" reason="自分の予定を見ながら候補日を選ぶには、Googleカレンダーとの連携が必要です。" />
       </div>
     );
   }

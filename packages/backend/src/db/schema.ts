@@ -38,6 +38,9 @@ export const members = sqliteTable("members", {
   personalTheme:       text("personal_theme"),
   // ホームのカレンダーの見た目（null = スタンダード）。値は shared/calendar-design.ts
   calendarDesign:      text("calendar_design"),
+  // Google連携・Zoom連携を「使わない」と選んだ日時（ISO文字列）。記録があるあいだは、自動で連携の案内を出さない
+  googleSetupSkippedAt: text("google_setup_skipped_at"),
+  zoomSetupSkippedAt:   text("zoom_setup_skipped_at"),
   // 会議ツールの選び方: 'choose'（相手に選んでもらう）| 'google_meet' | 'zoom'（相手には選ばせず、常にそのツールを使う）
   conferencePreference: text("conference_preference").notNull().default("choose"),
 

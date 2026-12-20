@@ -15,6 +15,7 @@ import { useDragReorder } from "@/hooks/use-drag-reorder";
 import { DropInsertionLine } from "@/components/drop-insertion-line";
 import { MeetingCandidatePicker } from "./_meeting-candidate-picker";
 import { ConferenceModeSelector, type ConferenceMode } from "./_conference-mode-selector";
+import { useIntegrationGuide } from "@/hooks/use-integration-guide";
 import { DEFAULT_START_TIME, addMinutesToTime } from "@/lib/meeting-time";
 import { weekdayOf } from "@/lib/calendar-grid";
 import { prefillLabel, readPrefill } from "@/lib/calendar-prefill";
@@ -165,6 +166,16 @@ export function MeetingSeriesNewScreen() {
   const availableConferenceTypes = confTypesData?.data ?? [];
   const zoomConnected = availableConferenceTypes.includes("zoom");
   const googleConnected = availableConferenceTypes.includes("google_meet");
+  const guide = useIntegrationGuide();
+  /** 未連携の会議ツールのボタンを押したとき、その場で連携をご案内する（連携できたら、そのツールを選んだ状態にする） */
+  function requestConferenceConnect(tool: "google" | "zoom") {
+    void guide.require({ need: tool, reason: `${tool === "google" ? "Google Meet" : "Zoom"}の会議URLを自動で作るには、${tool === "google" ? "Googleカレンダー" : "Zoom"}との連携が必要です。` })
+      .then((ok) => {
+        if (!ok) return;
+        qc.invalidateQueries({ queryKey: ["meeting-series", "conference-types"] });
+        setConferenceMode(tool === "google" ? "google_meet" : "zoom");
+      });
+  }
 
   const createMutation = useMutation({
     mutationFn: (body: object) => api.post<{ data: { id: string; guests?: CreatedGuest[] } }>("/meeting-series", body),
@@ -249,7 +260,7 @@ export function MeetingSeriesNewScreen() {
     }
   }
 
-  function handleSubmit() {
+  async function handleSubmit() {
     setError("");
     if (!eventSelection) { setError("イベント種別を選んでください"); return; }
     if (!title.trim()) { setError("タイトルを入力してください"); return; }
@@ -337,6 +348,8 @@ export function MeetingSeriesNewScreen() {
       }));
     }
 
+    // 連携が1つもないと、会議URLの自動発行などが使えない。うっかり連携し忘れていないか、作成の前にご案内する（「使わない」と記録している人には出さない）
+    if (!(await guide.require({ need: "any", reason: "ミーティングの日時が決まったときに、Zoom・Google Meetの会議URLや、カレンダーへの予定を自動で作るには、GoogleかZoomとの連携が必要です。会議URLを自分で入力する場合や、対面で行う場合は、連携しなくても進められます。", allowContinue: true, respectSkip: true }))) return;
     createMutation.mutate(body);
   }
 
@@ -787,6 +800,7 @@ export function MeetingSeriesNewScreen() {
             onConferenceUrlChange={setConferenceUrl}
             zoomConnected={zoomConnected}
             googleConnected={googleConnected}
+            onRequestConnect={requestConferenceConnect}
           />
           {(conferenceMode === "zoom" || conferenceMode === "google_meet") && (
             <p className="text-xs mt-1.5" style={{ color: "var(--color-ink-500)" }}>
@@ -819,6 +833,7 @@ export function MeetingSeriesNewScreen() {
           {createMutation.isPending ? <Loader2 size={16} className="animate-spin" /> : seriesMode === "confirmed" ? "✅ 確定して案内する" : "🔁 定例会を主催する"}
         </button>
       </div>
+      {guide.dialog}
     </div>
   );
 }

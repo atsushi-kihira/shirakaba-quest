@@ -9,6 +9,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronLeft, Circle, Copy, Loader2 } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { useAuthStore } from "@/stores/auth-store";
+import { useIntegrationGuide } from "@/hooks/use-integration-guide";
 import { GoogleNotConnectedWarning } from "@/components/google-not-connected-warning";
 import { DurationSelect } from "@/components/duration-select";
 import { CalendarPreviewLink } from "@/components/calendar-preview-link";
@@ -87,9 +88,22 @@ function PrepareForm({ detail }: { detail: OtsunagiDetail }) {
     onError: (e) => setError(e instanceof ApiError ? e.message : "うまく進められませんでした。少し待ってから、もう一度お試しください。"),
   });
 
-  function submit() {
+  const guide = useIntegrationGuide();
+  const [checking, setChecking] = useState(false);
+
+  async function submit() {
     setError("");
     if (method === "candidates" && !isValidCandidateSet(rows)) { setError("候補の日時を、2〜20件、正しく入力してください"); return; }
+    // お繋ぎ先の1to1は、あなたが連携している会議ツール（Zoom・Google Meet）から使うものを、相手が選ぶ。
+    // どちらも連携していないと選べないので、先に連携をご案内する（予約ページを使うときは、Googleカレンダーの連携が必須）
+    setChecking(true);
+    const ok = await guide.require(
+      method === "public_url"
+        ? { need: "google", reason: "予約ページを使うには、あなたのGoogleカレンダーとの連携が必要です。連携すると、空いている時間だけを相手に選んでもらえます。" }
+        : { need: "any", reason: `${detail.guestName}さんは、1to1の日時が決まったときに、あなたが連携している会議ツール（Zoom・Google Meet）から使うものを選びます。どちらとも連携していないと選べないため、先にどちらかと連携してください。` }
+    ).finally(() => setChecking(false));
+    if (!ok) return;
+    qc.invalidateQueries({ queryKey: ["otsunagi"] });
     prepare.mutate();
   }
 
@@ -109,13 +123,14 @@ function PrepareForm({ detail }: { detail: OtsunagiDetail }) {
         </div>
       )}
       {error && <p className="text-xs mt-3 px-3 py-2 rounded-xl" style={{ background: "rgba(181,56,75,0.08)", color: "var(--color-brand)" }}>{error}</p>}
-      <button onClick={submit} disabled={prepare.isPending} className="mt-4 w-full py-3 rounded-2xl text-sm font-bold text-white flex items-center justify-center gap-2 disabled:opacity-50" style={{ background: "var(--color-brand)" }}>
-        {prepare.isPending && <Loader2 size={15} className="animate-spin" />}
+      <button onClick={submit} disabled={prepare.isPending || checking} className="mt-4 w-full py-3 rounded-2xl text-sm font-bold text-white flex items-center justify-center gap-2 disabled:opacity-50" style={{ background: "var(--color-brand)" }}>
+        {(prepare.isPending || checking) && <Loader2 size={15} className="animate-spin" />}
         {method === "public_url" ? "予約ページを用意する" : "この候補日で用意する"}
       </button>
       <p className="text-[11px] text-center mt-2" style={{ color: "var(--color-ink-400)" }}>
         用意ができると、{detail.guestName}さんに、日時を選べるようになったことが伝わります。
       </p>
+      {guide.dialog}
     </section>
   );
 }

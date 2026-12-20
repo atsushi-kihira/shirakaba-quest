@@ -18,6 +18,11 @@ const ZOOM_AUTH_URL = "https://zoom.us/oauth/authorize";
 const ZOOM_TOKEN_URL = "https://zoom.us/oauth/token";
 const STATE_PREFIX = "zoom_oauth_state:";
 
+/** 許可のあとに戻る、アプリ内の画面のパス（"/" で始まるアプリ内のパスだけ。ほかのサイトへは飛ばさない） */
+function safeReturnPath(v: string | undefined): string | null {
+  return v && /^\/[A-Za-z0-9_\-/]*$/.test(v) && !v.startsWith("//") ? v : null;
+}
+
 function basicAuth(clientId: string, clientSecret: string): string {
   return btoa(`${clientId}:${clientSecret}`);
 }
@@ -40,7 +45,7 @@ oauthZoomRoutes.get("/start", async (c) => {
 
   await c.env.KV.put(
     `${STATE_PREFIX}${state}`,
-    JSON.stringify({ memberId }),
+    JSON.stringify({ memberId, returnPath: safeReturnPath(c.req.query("return")) }),
     { expirationTtl: 600 }
   );
 
@@ -65,7 +70,7 @@ oauthZoomRoutes.get("/start", async (c) => {
 oauthZoomRoutes.get("/callback", async (c) => {
   const { code, state, error } = c.req.query();
   const frontendUrl = getFrontendUrl(c.env);
-  const redirectBase = `${frontendUrl}/scheduler/integrations`;
+  let redirectBase = `${frontendUrl}/scheduler/integrations`;
 
   if (error || !code || !state) {
     return c.redirect(`${redirectBase}?zoom_error=${encodeURIComponent(error ?? "unknown")}`);
@@ -75,7 +80,8 @@ oauthZoomRoutes.get("/callback", async (c) => {
   if (!stateData) {
     return c.redirect(`${redirectBase}?zoom_error=state_mismatch`);
   }
-  const { memberId } = JSON.parse(stateData) as { memberId: string };
+  const { memberId, returnPath } = JSON.parse(stateData) as { memberId: string; returnPath?: string | null };
+  if (returnPath) redirectBase = `${frontendUrl}${returnPath}`;
   await c.env.KV.delete(`${STATE_PREFIX}${state}`);
 
   const redirectUri = `${new URL(c.req.url).origin}/api/scheduler/oauth/zoom/callback`;
@@ -160,6 +166,22 @@ oauthZoomRoutes.get("/callback", async (c) => {
   return c.redirect(`${redirectBase}?zoom_connected=1`);
 });
 
+/** 「Zoom連携は使わない」と選んだ記録を付ける／外す（自動の案内を出さないようにするためのもの） */
+oauthZoomRoutes.post("/skip", async (c) => {
+  const userId = c.get("userId");
+  const userType = c.get("userType");
+  if (!userId) return c.json({ error: { code: "unauthorized", message: "ログインが必要です" } }, 401);
+  const db = createDb(c.env.DB);
+  const memberId = await resolveEffectiveMemberId(db, userId, userType);
+  if (!memberId) return c.json({ error: { code: "no_member", message: "メンバーとして登録されていません" } }, 403);
+  const body = await c.req.json<{ skipped?: boolean }>().catch(() => ({} as { skipped?: boolean }));
+  await db
+    .update(schema.members)
+    .set({ zoomSetupSkippedAt: body.skipped === false ? null : new Date().toISOString() })
+    .where(eq(schema.members.id, memberId));
+  return c.json({ ok: true });
+});
+
 /** 連携解除 */
 oauthZoomRoutes.post("/disconnect", async (c) => {
   const userId = c.get("userId");
@@ -209,8 +231,13 @@ oauthZoomRoutes.get("/status", async (c) => {
   const db = createDb(c.env.DB);
   const memberId = await resolveEffectiveMemberId(db, userId, userType);
   if (!memberId) {
-    return c.json({ data: { connected: false, zoomAccountEmail: null, connectedAt: null } });
+    return c.json({ data: { connected: false, zoomAccountEmail: null, connectedAt: null, setupSkipped: false } });
   }
+  const skipRow = await db
+    .select({ at: schema.members.zoomSetupSkippedAt })
+    .from(schema.members)
+    .where(eq(schema.members.id, memberId))
+    .get();
   const cred = await db
     .select({
       zoomAccountEmail: schema.zoomCredentials.zoomAccountEmail,
@@ -223,6 +250,8 @@ oauthZoomRoutes.get("/status", async (c) => {
   return c.json({
     data: {
       connected: !!cred,
+      // 「Zoom連携は使わない」と選んだ記録があるか（あるあいだは、自動で連携の案内を出さない）
+      setupSkipped: !!skipRow?.at,
       zoomAccountEmail: cred?.zoomAccountEmail ?? null,
       connectedAt: cred?.connectedAt ?? null,
     },

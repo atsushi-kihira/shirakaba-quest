@@ -8,6 +8,7 @@
 // =============================================================
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { useIntegrationGuide } from "@/hooks/use-integration-guide";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, ChevronLeft, ChevronRight, Plus, Search, X } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
@@ -241,6 +242,12 @@ export function HomeCalendar({ tz }: { tz: string }) {
   });
   const googleConnected = googleStatus?.data.connected ?? false;
   const googleOn = showGoogle && googleConnected;
+  // 「自分のGoogleカレンダー」を見ようとしたとき、未連携ならその場で連携をご案内する。連携できたら、重ねて表示する
+  const guide = useIntegrationGuide();
+  function openGoogleGuide() {
+    void guide.require({ need: "google", reason: "自分のGoogleカレンダーの予定をここに重ねて表示するには、Googleカレンダーとの連携が必要です。" })
+      .then((ok) => { if (ok) setShowGoogle(true); });
+  }
   // 日本時間の日の境目に合わせて、前後1日ぶん多めに取る
   const googleFrom = addDays(days[0], -1);
   const googleTo = addDays(days[days.length - 1], 1);
@@ -611,9 +618,11 @@ export function HomeCalendar({ tz }: { tz: string }) {
               </label>
             ) : googleStatus ? (
               <span className="inline-flex items-center gap-1" style={{ color: "var(--color-ink-500)" }}>
-                <input type="checkbox" disabled />
+                {/* 見ようとしてチェックを入れたら、その場でGoogle連携をご案内する */}
+                <input type="checkbox" checked={false} onChange={openGoogleGuide} />
                 自分のGoogleカレンダー
-                <Link to="/scheduler/settings" className="font-medium underline" style={{ color: "var(--color-brand)" }}>連携する →</Link>
+                <span role="button" tabIndex={0} className="font-medium underline cursor-pointer" style={{ color: "var(--color-brand)" }}
+                  onClick={openGoogleGuide} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openGoogleGuide(); } }}>連携する →</span>
               </span>
             ) : null}
           </div>
@@ -737,6 +746,7 @@ export function HomeCalendar({ tz }: { tz: string }) {
           onSaved={afterGoogleEdit}
         />
       )}
+      {guide.dialog}
     </section>
   );
 }

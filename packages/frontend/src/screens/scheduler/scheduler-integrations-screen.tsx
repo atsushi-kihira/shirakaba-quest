@@ -32,10 +32,11 @@ type GoogleAccount = {
   busyCalendars: BusyCalendar[];
 };
 
-type GoogleStatus = { accounts: GoogleAccount[] };
+type GoogleStatus = { accounts: GoogleAccount[]; setupSkipped?: boolean };
 
 type ZoomStatus = {
   connected: boolean;
+  setupSkipped?: boolean;
   zoomAccountEmail: string | null;
   connectedAt: string | null;
 };
@@ -164,6 +165,7 @@ export function SchedulerIntegrationsScreen() {
       {/* Google カレンダー連携カード（複数アカウント対応） */}
       <GoogleAccountsCard
         accounts={googleAccounts}
+        skipped={!!googleData?.data.setupSkipped}
         connectPending={startGoogleOAuth.isPending}
         onConnect={() => startGoogleOAuth.mutate()}
         onSetDefault={(id) => setDefaultGoogleAccount.mutate(id)}
@@ -199,7 +201,9 @@ export function SchedulerIntegrationsScreen() {
           if (confirm("Zoomの連携を解除しますか？")) disconnectZoom.mutate();
         }}
         disconnectPending={disconnectZoom.isPending}
-      />
+      >
+        {!zoomStatus?.connected && <SetupSkipToggle tool="zoom" skipped={!!zoomStatus?.setupSkipped} />}
+      </IntegrationCard>
 
       {/* 会議ツールの選び方（GoogleとZoomの両方を連携しているときだけ） */}
       {googleAccounts.length > 0 && zoomStatus?.connected && <ConferencePreferenceCard />}
@@ -228,6 +232,24 @@ const CONFERENCE_PREFERENCE_OPTIONS: { value: ConferencePreference; label: strin
   { value: "google_meet", label: "Google Meetだけ使う", note: "相手にはZoomの選択肢を出さず、常にGoogle Meetで会議URLを作ります" },
   { value: "zoom", label: "Zoomだけ使う", note: "相手にはGoogle Meetの選択肢を出さず、常にZoomで会議URLを作ります" },
 ];
+
+/** 「この連携は使わない」のチェック。入れておくと、アプリが自動で出す連携のご案内（ホームの案内など）が出なくなる */
+function SetupSkipToggle({ tool, skipped }: { tool: "google" | "zoom"; skipped: boolean }) {
+  const qc = useQueryClient();
+  const save = useMutation({
+    mutationFn: (next: boolean) => request(`/scheduler/oauth/${tool}/skip`, { method: "POST", body: { skipped: next } }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["scheduler", tool === "google" ? "google-status" : "zoom-status"] }),
+  });
+  return (
+    <label className="flex items-start gap-2 mt-3 text-xs cursor-pointer" style={{ color: "var(--color-ink-500)" }}>
+      <input type="checkbox" className="mt-0.5" checked={skipped} disabled={save.isPending} onChange={(e) => save.mutate(e.target.checked)} />
+      <span>
+        {tool === "google" ? "Google" : "Zoom"}は使わない（自動の連携のご案内を出さない）
+        <span className="block" style={{ color: "var(--color-ink-400)" }}>必要になったときは、いつでもここから連携できます。</span>
+      </span>
+    </label>
+  );
+}
 
 function ConferencePreferenceCard() {
   const queryClient = useQueryClient();
@@ -287,10 +309,11 @@ function ConferencePreferenceCard() {
 
 // ---- Google カレンダー連携カード（複数アカウント対応） ----
 function GoogleAccountsCard({
-  accounts, connectPending, onConnect, onSetDefault, setDefaultPending,
+  accounts, skipped: googleSkipped, connectPending, onConnect, onSetDefault, setDefaultPending,
   onDisconnect, disconnectPending, onEditCalendars,
 }: {
   accounts: GoogleAccount[];
+  skipped: boolean;
   connectPending: boolean;
   onConnect: () => void;
   onSetDefault: (accountId: string) => void;
@@ -333,6 +356,7 @@ function GoogleAccountsCard({
               {connectPending ? <Loader2 size={14} className="animate-spin" /> : <Link2 size={14} />}
               連携する
             </button>
+            <SetupSkipToggle tool="google" skipped={googleSkipped} />
           </>
         ) : (
           <>

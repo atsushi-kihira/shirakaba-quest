@@ -9,6 +9,8 @@ import { api } from "@/lib/api";
 import { useBroadcastNotifications, type BroadcastNotification } from "@/hooks/use-broadcast-notifications";
 import { useReminderNotices } from "@/hooks/use-reminder-notices";
 import { PushPromptCard } from "@/components/push-prompt-card";
+import { IntegrationSetupPrompt } from "@/components/integration-setup-prompt";
+import { useIntegrationStatus } from "@/hooks/use-integration-status";
 import { PrefecturePromptCard } from "@/components/prefecture-prompt-card";
 import { useGuestContactProposals } from "@/hooks/use-guest-contact-proposals";
 import { LinkifiedText } from "@/components/linkified-text";
@@ -451,6 +453,7 @@ export function HomeScreen() {
   // プロフィール補完の入力促し（後から必須にした項目・登録が推奨される項目）。
   // 各項目は「未入力・未登録」の場合のみ表示し、ホーム画面の一番先頭に並べる。
   type ProfilePromptItem = { key: string; message: string; linkTo: string; restricted?: boolean; actionLabel?: string; onDismiss?: () => void };
+  const integrationStatus = useIntegrationStatus({ enabled: approved && !isGuest });
   const profilePromptItems: ProfilePromptItem[] = [];
   if (user && !user.businessCommunityJoinedDate) {
     profilePromptItems.push({
@@ -473,6 +476,16 @@ export function HomeScreen() {
       message: "📇 外部人脈を登録しましょう",
       linkTo: "/members?tab=contacts",
       restricted: true,
+    });
+  }
+
+  if (approved && !isGuest && integrationStatus.loaded
+    && ((!integrationStatus.googleConnected && !integrationStatus.googleSkipped) || (!integrationStatus.zoomConnected && !integrationStatus.zoomSkipped))) {
+    profilePromptItems.push({
+      key: "integrations",
+      message: "🔗 Google・Zoomとの連携を設定しましょう（日程調整や会議URLの発行が、自動でらくになります。使わないほうは「使わない」を選べます）",
+      linkTo: "/scheduler/integrations",
+      actionLabel: "設定する",
     });
   }
 
@@ -500,6 +513,8 @@ export function HomeScreen() {
   return (
     <div className="px-4 py-6 space-y-5 max-w-xl mx-auto lg:max-w-none pb-24">
       <EnishiFirstLoginDialog userId={user?.id} enabled={approved && needsEnishiPrompt} />
+      {/* 金の卵・金のガチョウの案内より手前に出す。閉じると、その下の案内が見える */}
+      <IntegrationSetupPrompt userId={user?.id} enabled={approved && !isGuest} />
 
       {/* 承認待ち（ゲスト）向けのご案内 */}
       {!approved && (

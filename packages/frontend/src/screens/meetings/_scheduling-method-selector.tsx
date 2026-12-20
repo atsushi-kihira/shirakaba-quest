@@ -3,6 +3,8 @@
 // メンバー向け・外部ゲスト招待向けの両方から共通で使う。
 // 公開予約URLは常に上、候補日提示は常に下（既定選択）で統一する。
 // =============================================================
+import { IntegrationConnectLink } from "@/components/integration-connect-link";
+
 export type SchedulingMethod = "public_url" | "candidates";
 
 const COPY: Record<"member" | "guest", { publicUrlLabel: string; candidatesLabel: string; candidatesDesc: string }> = {
@@ -63,9 +65,7 @@ export function SchedulingMethodSelector({
             {!googleConnected ? (
               <>
                 カレンダー連携をすると使えるようになります。
-                <a href="/scheduler/settings" className="font-medium underline" style={{ color: "var(--color-ink-400)" }} onClick={(e) => e.stopPropagation()}>
-                  連携する →
-                </a>
+                <IntegrationConnectLink need="google" reason="公開予約URLを使うには、あなたのGoogleカレンダーとの連携が必要です。連携すると、空いている時間だけを相手に選んでもらえます。" className="font-medium underline" style={{ color: "var(--color-ink-400)" }} />
               </>
             ) : (
               "相手があなたのカレンダーから空いている日時を選びます"

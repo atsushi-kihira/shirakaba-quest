@@ -11,6 +11,7 @@ import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, UserPlus, Copy, Check, ExternalLink, Mail } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
+import { useIntegrationGuide } from "@/hooks/use-integration-guide";
 import { useTimezone } from "@/hooks/use-timezone";
 import { useSettings } from "@/hooks/use-settings";
 import { fmtDateTime } from "@/lib/date";
@@ -135,7 +136,10 @@ export function GuestInvitePanel({ initialCandidate }: { initialCandidate?: Pref
     ? nameValid && emailValid
     : isValidCandidateSet(candidateRows) && nameValid && emailValid;
 
-  function handleSubmit() {
+  const guide = useIntegrationGuide();
+  const [checking, setChecking] = useState(false);
+
+  async function handleSubmit() {
     setError("");
     if (schedulingMethod === "candidates" && !isValidCandidateSet(candidateRows)) {
       setError("候補日時を2〜20件、正しく入力してください（終了時刻は開始時刻より後にしてください）");
@@ -149,6 +153,15 @@ export function GuestInvitePanel({ initialCandidate }: { initialCandidate?: Pref
       setError("メールで案内する場合は、相手のメールアドレスを正しく入力してください");
       return;
     }
+    // 招待された相手は、あなたが連携している会議ツール（Zoom・Google Meet）から使うものを選ぶ。
+    // どちらも連携していないと選べないので、先に連携をご案内する（公開予約URLを使うときは、Googleカレンダーの連携が必須）
+    setChecking(true);
+    const ok = await guide.require(
+      schedulingMethod === "public_url"
+        ? { need: "google", reason: "公開予約URLを使うには、あなたのGoogleカレンダーとの連携が必要です。連携すると、空いている時間だけを相手に選んでもらえます。" }
+        : { need: "any", reason: "招待した相手は、1to1の日時が決まったときに、あなたが連携している会議ツール（Zoom・Google Meet）から使うものを選びます。どちらとも連携していないと選べないため、先にどちらかと連携してください。" }
+    ).finally(() => setChecking(false));
+    if (!ok) return;
     submitMutation.mutate();
   }
 
@@ -334,11 +347,11 @@ export function GuestInvitePanel({ initialCandidate }: { initialCandidate?: Pref
 
         <button
           onClick={handleSubmit}
-          disabled={submitMutation.isPending || !canSubmit}
+          disabled={submitMutation.isPending || checking || !canSubmit}
           className="w-full py-3.5 rounded-2xl text-sm font-medium text-white flex items-center justify-center gap-2 disabled:opacity-50"
           style={{ background: "var(--color-brand)" }}
         >
-          {submitMutation.isPending ? <Loader2 size={16} className="animate-spin" /> : <UserPlus size={16} />}
+          {submitMutation.isPending || checking ? <Loader2 size={16} className="animate-spin" /> : <UserPlus size={16} />}
           {schedulingMethod === "candidates"
             ? `この${candidatesFilledCount}件の候補で申し込む`
             : "この内容で申し込む"}
@@ -369,6 +382,7 @@ export function GuestInvitePanel({ initialCandidate }: { initialCandidate?: Pref
           onClose={() => setShowPrearranged(false)}
         />
       )}
+      {guide.dialog}
     </div>
   );
 }

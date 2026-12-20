@@ -5,7 +5,8 @@
 //   ・1to1・ミーティング・定例会・お繋ぎ … 日程はまだ決まっていないので、この日時は「候補の1つ」として、作成画面に入れておく
 // =============================================================
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
+import { useIntegrationGuide } from "@/hooks/use-integration-guide";
 import { X } from "lucide-react";
 import { useSettings } from "@/hooks/use-settings";
 import { useAuthStore, isApprovedMember } from "@/stores/auth-store";
@@ -33,6 +34,7 @@ type Option = {
 
 export function AddEventModal({ initial, googleConnected, googleState, onGoogle, onClose }: Props) {
   const navigate = useNavigate();
+  const guide = useIntegrationGuide();
   const { termExternalGuest } = useSettings();
   const approved = isApprovedMember(useAuthStore((s) => s.user));
   const [date, setDate] = useState(initial.date);
@@ -111,16 +113,17 @@ export function AddEventModal({ initial, googleConnected, googleState, onGoogle,
               </span>
             </button>
           ) : (
-            <div className="rounded-2xl px-3.5 py-3 flex items-start gap-3" style={{ background: "var(--color-paper-100)", border: "1px dashed var(--color-paper-300)", opacity: 0.85 }}>
+            <button type="button" onClick={() => void guide.require({ need: "google", reason: "自分のGoogleカレンダーに予定を入れるには、Googleカレンダーとの連携が必要です。" })}
+              className="w-full text-left rounded-2xl px-3.5 py-3 flex items-start gap-3" style={{ background: "var(--color-paper-100)", border: "1px dashed var(--color-paper-300)", opacity: 0.85 }}>
               <span className="text-xl leading-none mt-0.5">🗓️</span>
               <span className="min-w-0">
                 <span className="block text-sm font-medium" style={{ color: "var(--color-ink-600)" }}>自分のGoogleカレンダーに予定を入れる</span>
                 <span className="block text-[11px] mt-0.5" style={{ color: "var(--color-ink-500)" }}>
-                  Googleカレンダーとつなぐと使えます。{" "}
-                  <Link to="/scheduler/settings" className="font-medium underline" style={{ color: "var(--color-brand)" }}>つなぐ →</Link>
+                  Googleカレンダーとつなぐと使えます。
+                  <span className="font-medium underline ml-1" style={{ color: "var(--color-brand)" }}>つなぐ →</span>
                 </span>
               </span>
-            </div>
+            </button>
           )}
 
           <p className="text-[11px] pt-1" style={{ color: "var(--color-ink-500)" }}>
@@ -145,6 +148,7 @@ export function AddEventModal({ initial, googleConnected, googleState, onGoogle,
           })}
         </div>
       </div>
+      {guide.dialog}
     </div>
   );
 }

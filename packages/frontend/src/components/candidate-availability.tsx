@@ -8,6 +8,7 @@ import { Link } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 import { useAuthStore } from "@/stores/auth-store";
 import { useCandidateAvailability, type CandidateSlotLike, type SlotAvailability } from "@/hooks/use-candidate-availability";
+import { IntegrationConnectLink } from "@/components/integration-connect-link";
 
 function hm(iso: string): string {
   return new Intl.DateTimeFormat("ja-JP", { timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(iso));
@@ -66,7 +67,7 @@ export function AvailabilityNotice({ loggedIn, isLoading, connected, loginRedire
     return (
       <div className="mb-2 px-3 py-2 rounded-xl text-xs" style={{ background: "var(--color-paper-200)", color: "var(--color-ink-600)" }}>
         📅 Googleカレンダーと連携すると、候補日時が空いているかここに表示されます。
-        <Link to="/scheduler/settings" className="ml-1 font-medium underline" style={{ color: "var(--color-brand)" }}>連携する →</Link>
+        <IntegrationConnectLink need="google" reason="候補日時が空いているかを自動で確認するには、あなたのGoogleカレンダーとの連携が必要です。" />
       </div>
     );
   }

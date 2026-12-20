@@ -20,6 +20,7 @@ import { MeetingEventSelector, selectionToPayload } from "@/components/meeting-e
 import { MeetingOptionsPicker, DEFAULT_MEETING_OPTIONS, optionsToPayload, validateMeetingOptions, type MeetingOptionsValue } from "@/components/meeting-options-picker";
 import { MeetingCandidatePicker, type SuggestedSlot } from "./_meeting-candidate-picker";
 import { ConferenceModeSelector, type ConferenceMode } from "./_conference-mode-selector";
+import { useIntegrationGuide } from "@/hooks/use-integration-guide";
 import { AiSlotSearchPanel } from "./_ai-slot-search-panel";
 import { DEFAULT_START_TIME, addMinutesToTime } from "@/lib/meeting-time";
 import { prefillLabel, readPrefill } from "@/lib/calendar-prefill";
@@ -125,6 +126,12 @@ export function MeetingNewScreen() {
   });
   const zoomConnected = zoomStatus?.data.connected ?? false;
   const googleConnected = googleStatus?.data.connected ?? false;
+  const guide = useIntegrationGuide();
+  /** 未連携の会議ツールのボタンを押したとき、その場で連携をご案内する（連携できたら、そのツールを選んだ状態にする） */
+  function requestConferenceConnect(tool: "google" | "zoom") {
+    void guide.require({ need: tool, reason: `${tool === "google" ? "Google Meet" : "Zoom"}の会議URLを自動で作るには、${tool === "google" ? "Googleカレンダー" : "Zoom"}との連携が必要です。` })
+      .then((ok) => { if (ok) setConferenceMode(tool === "google" ? "google_meet" : "zoom"); });
+  }
 
   const { data: teamsData } = useQuery({
     queryKey: ["teams"],
@@ -247,7 +254,7 @@ export function MeetingNewScreen() {
     );
   }
 
-  function handleSubmit() {
+  async function handleSubmit() {
     setError("");
     if (!title.trim()) { setError("タイトルを入力してください"); return; }
     const validCandidates = candidates.filter((c) => c.date);
@@ -266,6 +273,8 @@ export function MeetingNewScreen() {
     if (meetingMode === "confirmed" && conferenceMode === "manual" && !conferenceUrl.trim()) {
       setError("会議URLを入力してください"); return;
     }
+    // 連携が1つもないと、会議URLの自動発行などが使えない。うっかり連携し忘れていないか、作成の前にご案内する（「使わない」と記録している人には出さない）
+    if (!(await guide.require({ need: "any", reason: "ミーティングの日時が決まったときに、Zoom・Google Meetの会議URLや、カレンダーへの予定を自動で作るには、GoogleかZoomとの連携が必要です。会議URLを自分で入力する場合や、対面で行う場合は、連携しなくても進められます。", allowContinue: true, respectSkip: true }))) return;
     if (scope === "all") {
       const count = members.length;
       const confirmText = meetingMode === "confirmed"
@@ -655,6 +664,7 @@ export function MeetingNewScreen() {
               onConferenceUrlChange={setConferenceUrl}
               zoomConnected={zoomConnected}
               googleConnected={googleConnected}
+              onRequestConnect={requestConferenceConnect}
             />
           </div>
         )}
@@ -753,6 +763,7 @@ export function MeetingNewScreen() {
           </div>
         </div>
       )}
+      {guide.dialog}
     </div>
   );
 }

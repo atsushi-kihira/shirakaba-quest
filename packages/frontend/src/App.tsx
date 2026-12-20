@@ -90,6 +90,7 @@ import { PrivacyPolicyScreen } from "@/screens/privacy-policy-screen";
 import { TermsOfUseScreen } from "@/screens/terms-of-use-screen";
 import { SupportScreen } from "@/screens/support-screen";
 import { ZoomIntegrationDocsScreen } from "@/screens/zoom-integration-docs-screen";
+import { IntegrationDoneScreen } from "@/screens/integration-done-screen";
 import { LandingScreen } from "@/screens/site/landing-screen";
 import { FeaturesScreen } from "@/screens/site/features-screen";
 import { IntroductionScreen } from "@/screens/site/introduction-screen";
@@ -120,6 +121,7 @@ export default function App() {
             <Route path="/terms" element={<TermsOfUseScreen />} />
             <Route path="/support" element={<SupportScreen />} />
             <Route path="/zoom-integration" element={<ZoomIntegrationDocsScreen />} />
+            <Route path="/integration-done" element={<IntegrationDoneScreen />} />
             <Route path="/login" element={<LoginScreen />} />
             <Route path="/register" element={<RegisterScreen />} />
             <Route path="/register/verify" element={<RegisterVerifyScreen />} />

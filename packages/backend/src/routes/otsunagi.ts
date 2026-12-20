@@ -15,7 +15,7 @@ import { createDb, schema } from "../db/index.ts";
 import type { Db } from "../db/index.ts";
 import { authMiddleware } from "../middleware/auth.ts";
 import { generateUrlSafeToken, newId } from "../services/auth.ts";
-import { isGoogleCalendarConnected } from "../services/conferenceService.ts";
+import { isGoogleCalendarConnected, getAvailableConferenceTypes } from "../services/conferenceService.ts";
 import { resolveEffectiveMemberId, isMemberApproved } from "../services/resolve-member.ts";
 import {
   MAX_MESSAGE_LENGTH, OTSUNAGI_EXPIRY_DAYS, cancelOtsunagi, declineOtsunagi, invitePagePath, loadStage, loadStages,
@@ -224,6 +224,10 @@ otsunagiRoutes.post("/:id/prepare", async (c) => {
   if (body.durationMinutes !== undefined) {
     if (!Number.isFinite(body.durationMinutes) || body.durationMinutes < 5 || body.durationMinutes > 720) return c.json(bad("所要時間の指定が正しくありません"), 400);
     durationMinutes = Math.round(body.durationMinutes);
+  }
+  // GoogleかZoomのどちらも連携していないと、お繋ぎ先の相手が会議ツールを選べない
+  if ((await getAvailableConferenceTypes(db, meId)).length === 0) {
+    return c.json({ error: { code: "integration_required", message: "1to1を設定するには、GoogleかZoomのどちらかとの連携が必要です。先に「マイページ→日程調整設定→外部サービス連携」で連携してください。" } }, 400);
   }
   let slots: { startsAt: number; endsAt: number }[] = [];
   if (body.method === "public_url") {

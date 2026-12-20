@@ -52,7 +52,7 @@ export function RegisterVerifyScreen() {
               管理者の承認をお待ちください。承認されると、ログインしてご利用いただけます。
             </p>
             <p className="text-xs mb-4" style={{ color: "var(--color-ink-400)" }}>
-              ※ 金の卵・金のガチョウは、承認後の初めてのログインのときにご案内します。
+              ※ 金の卵・金のガチョウと、Google・Zoomとの連携（日程調整が自動でらくになります）は、承認後の初めてのログインのときにご案内します。
             </p>
             <Link to="/login" className="text-sm underline" style={{ color: "var(--color-brand)" }}>ログイン画面へ</Link>
           </>

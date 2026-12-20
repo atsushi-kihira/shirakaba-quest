@@ -261,8 +261,13 @@ oauthGoogleRoutes.get("/status", async (c) => {
   if (!memberId) {
     // connected/googleAccountEmail/connectedAt/busyCalendars は後方互換のため残している旧形式のフィールド
     // （「Googleと連携済みか（＝デフォルトアカウントがあるか）」だけを見たい既存の呼び出し元向け）。
-    return c.json({ data: { accounts: [], connected: false, googleAccountEmail: null, connectedAt: null, busyCalendars: [] } });
+    return c.json({ data: { accounts: [], connected: false, googleAccountEmail: null, connectedAt: null, busyCalendars: [], setupSkipped: false } });
   }
+  const skipRow = await db
+    .select({ at: schema.members.googleSetupSkippedAt })
+    .from(schema.members)
+    .where(eq(schema.members.id, memberId))
+    .get();
   const rows = await db
     .select({
       id: schema.googleCalendarAccounts.id,
@@ -295,11 +300,29 @@ oauthGoogleRoutes.get("/status", async (c) => {
       // 後方互換フィールド（デフォルトアカウントの情報。以前の「1メンバー1アカウント」時代のAPI形状）。
       // 自動化の可否だけを見たい画面はこちらを参照し続けられる。
       connected: !!defaultAccount,
+      // 「Google連携は使わない」と選んだ記録があるか（あるあいだは、自動で連携の案内を出さない）
+      setupSkipped: !!skipRow?.at,
       googleAccountEmail: defaultAccount?.googleAccountEmail ?? null,
       connectedAt: defaultAccount?.connectedAt ?? null,
       busyCalendars: defaultAccount ? parseBusyCalendars(defaultAccount.busyCalendars, defaultAccount.primaryCalendarId) : [],
     },
   });
+});
+
+/** 「Google連携は使わない」と選んだ記録を付ける／外す（自動の案内を出さないようにするためのもの） */
+oauthGoogleRoutes.post("/skip", async (c) => {
+  const userId = c.get("userId");
+  const userType = c.get("userType");
+  if (!userId) return c.json({ error: { code: "unauthorized", message: "ログインが必要です" } }, 401);
+  const db = createDb(c.env.DB);
+  const memberId = await resolveEffectiveMemberId(db, userId, userType);
+  if (!memberId) return c.json({ error: { code: "no_member", message: "メンバーとして登録されていません" } }, 403);
+  const body = await c.req.json<{ skipped?: boolean }>().catch(() => ({} as { skipped?: boolean }));
+  await db
+    .update(schema.members)
+    .set({ googleSetupSkippedAt: body.skipped === false ? null : new Date().toISOString() })
+    .where(eq(schema.members.id, memberId));
+  return c.json({ ok: true });
 });
 
 /** 指定アカウントの連携解除 */

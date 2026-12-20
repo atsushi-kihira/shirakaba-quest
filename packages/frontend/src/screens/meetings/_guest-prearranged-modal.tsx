@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { X, Loader2, CalendarClock, Check, Copy } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
+import { useIntegrationGuide } from "@/hooks/use-integration-guide";
 import { DEFAULT_START_TIME, addMinutesToTime } from "@/lib/meeting-time";
 import { DurationSelect } from "@/components/duration-select";
 import { useDefaultMeetingDuration } from "@/hooks/use-default-meeting-duration";
@@ -152,6 +153,31 @@ export function GuestPrearrangedModal({
     onError: (e) => setError(e instanceof ApiError ? e.message : e instanceof Error ? e.message : "エラーが発生しました"),
   });
 
+  const guide = useIntegrationGuide();
+  const [checking, setChecking] = useState(false);
+
+  /** 未連携の会議ツールを選んだとき、その場で連携へご案内する（連携できたら、そのツールを選んだ状態にする） */
+  async function pickTool(tool: "google" | "zoom") {
+    const label = tool === "google" ? "Google Meet" : "Zoom";
+    const ok = await guide.require({ need: tool, reason: `${label}の会議URLを自動で作るには、${tool === "google" ? "Googleカレンダー" : "Zoom"}との連携が必要です。` });
+    if (ok) setConferenceType(tool === "google" ? "google_meet" : "zoom");
+  }
+
+  async function handleSubmit() {
+    setError("");
+    // 1to1は、GoogleかZoomのどちらかと連携していることが前提（選んだ会議ツールがあれば、そのツールの連携が必要）
+    setChecking(true);
+    const need = conferenceType === "google_meet" ? "google" : conferenceType === "zoom" ? "zoom" : "any";
+    const ok = await guide.require({
+      need,
+      reason: need === "any"
+        ? "1to1は、あなたが連携している会議ツール（Zoom・Google Meet）を使って進めます。どちらとも連携していないと、日程の変更や会議URLの発行などが自動でできないため、先にどちらかと連携してください。"
+        : `選んだ会議ツールの会議URLを自動で作るには、${need === "google" ? "Googleカレンダー" : "Zoom"}との連携が必要です。`,
+    }).finally(() => setChecking(false));
+    if (!ok) return;
+    submit.mutate();
+  }
+
   function copy() {
     navigator.clipboard.writeText(dmText).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); }).catch(() => undefined);
   }
@@ -284,13 +310,13 @@ export function GuestPrearrangedModal({
               <div>
                 <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--color-ink-600)" }}>会議ツール</label>
                 <div className="space-y-1.5">
-                  <label className="flex items-center gap-2 text-sm cursor-pointer" style={{ color: googleConnected ? "var(--color-ink-700)" : "var(--color-ink-300)" }}>
-                    <input type="radio" checked={conferenceType === "google_meet"} disabled={!googleConnected} onChange={() => setConferenceType("google_meet")} />
-                    📅 Google Meet{!googleConnected && "（未連携）"}
+                  <label className="flex items-center gap-2 text-sm cursor-pointer" style={{ color: googleConnected ? "var(--color-ink-700)" : "var(--color-ink-500)" }}>
+                    <input type="radio" checked={conferenceType === "google_meet"} onChange={() => (googleConnected ? setConferenceType("google_meet") : pickTool("google"))} />
+                    📅 Google Meet{!googleConnected && "（未連携・選ぶと連携できます）"}
                   </label>
-                  <label className="flex items-center gap-2 text-sm cursor-pointer" style={{ color: zoomConnected ? "var(--color-ink-700)" : "var(--color-ink-300)" }}>
-                    <input type="radio" checked={conferenceType === "zoom"} disabled={!zoomConnected} onChange={() => setConferenceType("zoom")} />
-                    🎥 Zoom{!zoomConnected && "（未連携）"}
+                  <label className="flex items-center gap-2 text-sm cursor-pointer" style={{ color: zoomConnected ? "var(--color-ink-700)" : "var(--color-ink-500)" }}>
+                    <input type="radio" checked={conferenceType === "zoom"} onChange={() => (zoomConnected ? setConferenceType("zoom") : pickTool("zoom"))} />
+                    🎥 Zoom{!zoomConnected && "（未連携・選ぶと連携できます）"}
                   </label>
                   <label className="flex items-center gap-2 text-sm cursor-pointer" style={{ color: "var(--color-ink-700)" }}>
                     <input type="radio" checked={conferenceType === "manual"} onChange={() => setConferenceType("manual")} />
@@ -305,11 +331,6 @@ export function GuestPrearrangedModal({
                   <input type="text" value={conferenceUrl} onChange={(e) => setConferenceUrl(e.target.value)} placeholder="https://zoom.us/j/..."
                     className="w-full mt-2 px-3 py-2.5 rounded-xl text-sm outline-none border" style={inputStyle} />
                 )}
-                {!zoomConnected && !googleConnected && (
-                  <p className="text-xs mt-1.5" style={{ color: "var(--color-ink-400)" }}>
-                    会議URLを自動発行したい場合は、先に「マイページ→日程調整設定→外部サービス連携」でZoomかGoogleと連携してください。
-                  </p>
-                )}
               </div>
 
               <div>
@@ -322,16 +343,17 @@ export function GuestPrearrangedModal({
                 <p className="text-sm text-center px-3 py-2 rounded-xl" style={{ background: "rgba(181,56,75,0.08)", color: "var(--color-brand)" }}>{error}</p>
               )}
 
-              <button onClick={() => { setError(""); submit.mutate(); }} disabled={submit.isPending}
+              <button onClick={handleSubmit} disabled={submit.isPending || checking}
                 className="w-full py-3.5 rounded-2xl text-sm font-medium text-white flex items-center justify-center gap-2 disabled:opacity-50"
                 style={{ background: "var(--color-brand)" }}>
-                {submit.isPending ? <Loader2 size={16} className="animate-spin" /> : <CalendarClock size={16} />}
+                {submit.isPending || checking ? <Loader2 size={16} className="animate-spin" /> : <CalendarClock size={16} />}
                 この内容で登録する
               </button>
             </div>
           </>
         )}
       </div>
+      {guide.dialog}
     </div>
   );
 }

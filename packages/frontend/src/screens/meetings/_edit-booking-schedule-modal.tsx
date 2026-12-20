@@ -4,6 +4,7 @@
 // Google Meet/Zoomの予定そのものは変更せず、記録の更新のみを行う。
 // Zoom/Google Meetと連携済みの場合は、その場で実際の会議URLを発行することもできる。
 // =============================================================
+import { useIntegrationGuide } from "@/hooks/use-integration-guide";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { X, Loader2, CalendarClock } from "lucide-react";
@@ -61,6 +62,12 @@ export function EditBookingScheduleModal({
   });
   const googleConnected = googleStatus?.data.connected ?? false;
   const zoomConnected = zoomStatus?.data.connected ?? false;
+  const guide = useIntegrationGuide();
+  /** 未連携の会議ツールのボタンを押したとき、その場で連携をご案内する（連携できたら、そのツールを選んだ状態にする） */
+  function requestConnect(tool: "google" | "zoom") {
+    void guide.require({ need: tool, reason: `${tool === "google" ? "Google Meet" : "Zoom"}の会議URLを自動で作るには、${tool === "google" ? "Googleカレンダー" : "Zoom"}との連携が必要です。` })
+      .then((ok) => { if (ok) setMode(tool === "google" ? "google_meet" : "zoom"); });
+  }
 
   const submit = useMutation({
     mutationFn: () => {
@@ -141,13 +148,13 @@ export function EditBookingScheduleModal({
                 style={{ background: mode === "manual" ? "var(--color-brand)" : "var(--color-paper-200)", color: mode === "manual" ? "white" : "var(--color-ink-600)" }}>
                 手入力
               </button>
-              <button type="button" onClick={() => googleConnected && setMode("google_meet")} disabled={!googleConnected}
-                className="py-2 rounded-xl text-xs font-medium transition disabled:opacity-40"
+              <button type="button" onClick={() => (googleConnected ? setMode("google_meet") : requestConnect("google"))}
+                className={`py-2 rounded-xl text-xs font-medium transition ${googleConnected ? "" : "opacity-60"}`}
                 style={{ background: mode === "google_meet" ? "var(--color-brand)" : "var(--color-paper-200)", color: mode === "google_meet" ? "white" : "var(--color-ink-600)" }}>
                 Meetで生成
               </button>
-              <button type="button" onClick={() => zoomConnected && setMode("zoom")} disabled={!zoomConnected}
-                className="py-2 rounded-xl text-xs font-medium transition disabled:opacity-40"
+              <button type="button" onClick={() => (zoomConnected ? setMode("zoom") : requestConnect("zoom"))}
+                className={`py-2 rounded-xl text-xs font-medium transition ${zoomConnected ? "" : "opacity-60"}`}
                 style={{ background: mode === "zoom" ? "var(--color-brand)" : "var(--color-paper-200)", color: mode === "zoom" ? "white" : "var(--color-ink-600)" }}>
                 Zoomで生成
               </button>
@@ -159,7 +166,7 @@ export function EditBookingScheduleModal({
             </div>
             {(!zoomConnected || !googleConnected) && (
               <p className="text-[11px] mt-1" style={{ color: "var(--color-ink-400)" }}>
-                連携していないサービスは選べません（マイページ→日程調整設定→外部サービス連携）
+                連携していないサービスのボタンを押すと、その場で連携できます
               </p>
             )}
           </div>
@@ -203,6 +210,7 @@ export function EditBookingScheduleModal({
           </button>
         </div>
       </div>
+      {guide.dialog}
     </div>
   );
 }

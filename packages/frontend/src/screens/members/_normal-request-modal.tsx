@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { X, Loader2, Handshake } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
+import { useIntegrationGuide } from "@/hooks/use-integration-guide";
 import { useAuthStore } from "@/stores/auth-store";
 import { CalendarPreviewLink } from "@/components/calendar-preview-link";
 import { SchedulingMethodSelector, type SchedulingMethod } from "../meetings/_scheduling-method-selector";
@@ -100,12 +101,24 @@ export function NormalRequestModal({
     onError: (e) => setError(e instanceof ApiError ? e.message : "エラーが発生しました"),
   });
 
-  function handleSubmit() {
+  const guide = useIntegrationGuide();
+  const [checking, setChecking] = useState(false);
+
+  async function handleSubmit() {
     setError("");
     if (schedulingMethod === "candidates" && !isValidCandidateSet(candidateRows)) {
       setError("候補日時を2〜20件、正しく入力してください（終了時刻は開始時刻より後にしてください）");
       return;
     }
+    // 申込先の相手は、あなたが連携している会議ツール（Zoom・Google Meet）から使うものを選ぶ。
+    // どちらも連携していないと選べないので、申し込む前に連携をご案内する（公開予約URLを使うときは、Googleカレンダーの連携が必須）
+    setChecking(true);
+    const ok = await guide.require(
+      schedulingMethod === "public_url"
+        ? { need: "google", reason: "公開予約URLを使うには、あなたのGoogleカレンダーとの連携が必要です。連携すると、空いている時間だけを相手に選んでもらえます。" }
+        : { need: "any", reason: `${responderName}さんは、1to1の日時が決まったときに、あなたが連携している会議ツール（Zoom・Google Meet）から使うものを選びます。どちらとも連携していないと選べないため、先にどちらかと連携してください。` }
+    ).finally(() => setChecking(false));
+    if (!ok) return;
     submitMutation.mutate();
   }
 
@@ -207,15 +220,16 @@ export function NormalRequestModal({
 
           <button
             onClick={handleSubmit}
-            disabled={submitMutation.isPending}
+            disabled={submitMutation.isPending || checking}
             className="w-full py-3.5 rounded-2xl text-sm font-medium text-white flex items-center justify-center gap-2 disabled:opacity-50"
             style={{ background: "var(--color-brand)" }}
           >
-            {submitMutation.isPending ? <Loader2 size={16} className="animate-spin" /> : <Handshake size={16} />}
+            {submitMutation.isPending || checking ? <Loader2 size={16} className="animate-spin" /> : <Handshake size={16} />}
             この内容で申し込む
           </button>
         </div>
       </div>
+      {guide.dialog}
     </div>
   );
 }

@@ -14,6 +14,7 @@ import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import { api } from "@/lib/api";
 import { useAuthStore } from "@/stores/auth-store";
 import { useTimezone } from "@/hooks/use-timezone";
+import { IntegrationConnectLink } from "@/components/integration-connect-link";
 
 type MyEvent = { id: string; summary: string; startUtc: string; endUtc: string; allDay: boolean };
 type CalendarEventsResponse = { data: { connected: boolean; events: MyEvent[] } };
@@ -139,7 +140,7 @@ export function CandidateCalendarView({ slots, onSlotClick, legend, canCheckCale
       ) : connected === false ? (
         <p className="mb-2 text-[11px]" style={{ color: "var(--color-ink-500)" }}>
           📅 Googleカレンダーと連携すると、あなたの予定も重ねて表示されます。
-          <Link to="/scheduler/settings" className="ml-1 font-medium underline" style={{ color: "var(--color-brand)" }}>連携する →</Link>
+          <IntegrationConnectLink need="google" reason="あなたの予定を重ねて表示するには、Googleカレンダーとの連携が必要です。" />
         </p>
       ) : null}
 
