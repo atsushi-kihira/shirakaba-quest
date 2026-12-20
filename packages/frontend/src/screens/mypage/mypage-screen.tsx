@@ -21,6 +21,7 @@ import { ChangeEmailModal } from "./change-email-modal";
 import { MemberProfileEditModal } from "@/components/member-profile-edit-modal";
 import { ReminderDefaultsRow } from "@/components/reminder-settings";
 import { BigCategoryCard } from "@/components/big-category-card";
+import { LinkifiedText } from "@/components/linkified-text";
 import { ShowMoreList } from "@/components/show-more-list";
 import { previewEggsAndGeese } from "@/lib/show-more-preview";
 import { SelfSheetCard } from "@/components/profile-sheet/self-sheet-card";
@@ -251,9 +252,7 @@ export function MypageScreen() {
             </div>
 
             {member?.businessDescription && (
-              <p className="text-sm leading-relaxed mb-4" style={{ color: "var(--color-ink-700)" }}>
-                {member.businessDescription}
-              </p>
+              <LinkifiedText text={member.businessDescription} newTab className="text-sm leading-relaxed mb-4" style={{ color: "var(--color-ink-700)" }} />
             )}
 
             {/* QRコードボタン */}

@@ -18,6 +18,7 @@ import { api, ApiError } from "@/lib/api";
 import { MemberAvatar } from "@/components/member-avatar";
 import { PointsSummary } from "@/components/points-summary";
 import { ProfileSheetCard } from "@/components/profile-sheet/profile-sheet-card";
+import { LinkifiedText } from "@/components/linkified-text";
 import { PublicSelfSheetCard } from "@/components/profile-sheet/public-self-sheet-card";
 import { SupportTeamBadges } from "@/components/support-team-badges";
 import { BigCategoryBadge } from "@/components/big-category-badge";
@@ -302,9 +303,7 @@ export function MemberDetailScreen() {
         </div>
 
         {/* 事業内容 */}
-        <p className="mt-4 text-sm leading-relaxed" style={{ color: "var(--color-ink-700)" }}>
-          {member.businessDescription}
-        </p>
+        <LinkifiedText text={member.businessDescription} newTab className="mt-4 text-sm leading-relaxed" style={{ color: "var(--color-ink-700)" }} />
 
         {/* 名刺情報（1to1後に解放） */}
         {isUnlocked ? (

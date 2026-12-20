@@ -63,11 +63,11 @@ export function ProfileSheetTable({ sheet, companyDescriptionNode, extraRows = [
               );
               out.push(
                 <Row key="companyDescription" label="事業内容">
-                  {companyDescriptionNode ?? (sheet.companyDescription ? sheet.companyDescription : NONE)}
+                  {companyDescriptionNode ?? (sheet.companyDescription ? <LinkifiedText text={sheet.companyDescription} newTab /> : NONE)}
                 </Row>,
               );
             } else {
-              out.push(<Row key={f.key} label={f.label}>{value ? <LinkifiedText text={value} /> : NONE}</Row>);
+              out.push(<Row key={f.key} label={f.label}>{value ? <LinkifiedText text={value} newTab /> : NONE}</Row>);
             }
             for (const ex of extraRows.filter((e) => e.after === f.key)) out.push(<Row key={`extra-${ex.label}`} label={ex.label}>{ex.node}</Row>);
             return out;

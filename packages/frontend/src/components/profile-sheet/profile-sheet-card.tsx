@@ -8,6 +8,7 @@ import { ApiError } from "@/lib/api";
 import { useSettings } from "@/hooks/use-settings";
 import type { ProfileSheet, ProfileSheetSubjectType } from "@shared/types";
 import { ProfileSheetImportModal } from "./profile-sheet-import-modal";
+import { LinkifiedText } from "@/components/linkified-text";
 import { ProfileSheetTable } from "./profile-sheet-table";
 import { ReferralLinksPanel } from "./referral-links-panel";
 import { TagLinks } from "./tag-links";
@@ -27,7 +28,7 @@ function CompanyDescription({ sheet, type, subjectId, onError }: { sheet: Profil
           <Loader2 size={13} className="animate-spin" /> ホームページと事業内容を調べています…
         </span>
       ) : sheet.companyDescription ? (
-        <p className="whitespace-pre-wrap">{sheet.companyDescription}</p>
+        <LinkifiedText text={sheet.companyDescription} newTab />
       ) : (
         <span className="text-xs" style={{ color: "var(--color-ink-400)" }}>
           {sheet.companyLookupStatus === "not_found" ? "ホームページ・事業内容は、見つかりませんでした"
