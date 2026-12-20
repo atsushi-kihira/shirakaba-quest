@@ -21,6 +21,8 @@ import { ChangeEmailModal } from "./change-email-modal";
 import { MemberProfileEditModal } from "@/components/member-profile-edit-modal";
 import { ReminderDefaultsRow } from "@/components/reminder-settings";
 import { BigCategoryCard } from "@/components/big-category-card";
+import { ShowMoreList } from "@/components/show-more-list";
+import { previewEggsAndGeese } from "@/lib/show-more-preview";
 import { SelfSheetCard } from "@/components/profile-sheet/self-sheet-card";
 
 import type { MemberBadge } from "@shared/types";
@@ -555,8 +557,8 @@ export function MypageScreen() {
                 <div className="card-paper rounded-3xl p-5">
                   <h2 className="text-base font-semibold mb-3" style={{ fontFamily: "var(--font-klee)" }}>✨ 私の{termUsp}</h2>
                   {member?.skills && member.skills.length > 0 ? (
-                    <div className="space-y-3">
-                      {member.skills.map((skill: Skill) => (
+                    <ShowMoreList unit="つ" limit={1} className="space-y-3"
+                      items={member.skills.map((skill: Skill) => (
                         <div key={skill.name} className="flex items-start gap-3">
                           <span className="text-2xl shrink-0">{skill.emoji}</span>
                           <div>
@@ -566,8 +568,7 @@ export function MypageScreen() {
                             </p>
                           </div>
                         </div>
-                      ))}
-                    </div>
+                      ))} />
                   ) : (
                     <div className="text-center py-4">
                       <p className="text-sm" style={{ color: "var(--color-ink-500)" }}>スキルが登録されていません</p>
@@ -644,19 +645,22 @@ export function MypageScreen() {
               {(goldenEggsData?.data.length ?? 0) === 0 && (goldenGeeseData?.data.length ?? 0) === 0 ? (
                 <p className="text-sm text-center py-4" style={{ color: "var(--color-ink-500)" }}>まだ登録がありません</p>
               ) : (
-                <div className="space-y-2 mb-3">
-                  {goldenEggsData?.data.map((e) => (
-                    <div key={e.id} className="text-xs px-3 py-2 rounded-xl line-clamp-2 leading-relaxed"
-                      style={{ background: "var(--color-paper-100)", color: "var(--color-ink-700)" }}>
-                      🥚 {e.description}
-                    </div>
-                  ))}
-                  {goldenGeeseData?.data.map((g) => (
-                    <div key={g.id} className="text-xs px-3 py-2 rounded-xl line-clamp-2 leading-relaxed"
-                      style={{ background: "var(--color-paper-100)", color: "var(--color-ink-700)" }}>
-                      🪙 {g.description}
-                    </div>
-                  ))}
+                <div className="mb-3">
+                  <ShowMoreList preview={previewEggsAndGeese(goldenEggsData?.data.length ?? 0, goldenGeeseData?.data.length ?? 0)}
+                    items={[
+                      ...(goldenEggsData?.data ?? []).map((e) => (
+                        <div key={e.id} className="text-xs px-3 py-2 rounded-xl line-clamp-2 leading-relaxed"
+                          style={{ background: "var(--color-paper-100)", color: "var(--color-ink-700)" }}>
+                          🥚 {e.description}
+                        </div>
+                      )),
+                      ...(goldenGeeseData?.data ?? []).map((g) => (
+                        <div key={g.id} className="text-xs px-3 py-2 rounded-xl line-clamp-2 leading-relaxed"
+                          style={{ background: "var(--color-paper-100)", color: "var(--color-ink-700)" }}>
+                          🪙 {g.description}
+                        </div>
+                      )),
+                    ]} />
                 </div>
               )}
 

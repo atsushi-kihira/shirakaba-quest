@@ -4,7 +4,7 @@
 import { useState } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Loader2, Handshake, CheckCircle2, Clock, Phone, Mail, MapPin, Building2, Camera, Calendar } from "lucide-react";
+import { ArrowLeft, Loader2, Handshake, CheckCircle2, Clock, Phone, Mail, MapPin, Building2, Camera, Calendar, ChevronDown } from "lucide-react";
 import { ImportCardModal } from "@/screens/oneonone/import-card-modal";
 import { PrearrangedRequestModal } from "./_prearranged-request-modal";
 import { NormalRequestModal } from "./_normal-request-modal";
@@ -21,6 +21,8 @@ import { ProfileSheetCard } from "@/components/profile-sheet/profile-sheet-card"
 import { PublicSelfSheetCard } from "@/components/profile-sheet/public-self-sheet-card";
 import { SupportTeamBadges } from "@/components/support-team-badges";
 import { BigCategoryBadge } from "@/components/big-category-badge";
+import { ShowMoreList } from "@/components/show-more-list";
+import { previewEggsAndGeese } from "@/lib/show-more-preview";
 import { useAuthStore } from "@/stores/auth-store";
 import { useSettings } from "@/hooks/use-settings";
 import { useTimezone } from "@/hooks/use-timezone";
@@ -197,6 +199,7 @@ export function MemberDetailScreen() {
 
   const [toast, setToast] = useState<{ msg: string; ok: boolean } | null>(null);
   const [showImportCard, setShowImportCard] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false); // 「獲得ポイント・活動履歴」は、標準では畳んでおく
   const [showPrearranged, setShowPrearranged] = useState(false);
   const [showNormalRequest, setShowNormalRequest] = useState(false);
   const [showPostPrompt, setShowPostPrompt] = useState(false);
@@ -325,10 +328,10 @@ export function MemberDetailScreen() {
       </div>
 
       </div>
+      {/* 本人が公開している、自分の略歴・GAINS・1to1シート（本人が「メンバーに公開」にしているときだけ出る）。
+          表が縦に長いので、PCでは2列のあとに横いっぱいの幅で置く（スマホはプロフィールのすぐ下） */}
+      {!isSelf && <div className="min-w-0 mb-4 lg:mb-0 lg:mt-4 lg:col-span-2 lg:row-start-4 empty:hidden"><PublicSelfSheetCard memberId={member.id} memberName={member.name} /></div>}
       <div className="min-w-0 lg:col-start-2 lg:row-start-1 lg:row-span-3">
-      {/* 本人が公開している、自分の略歴・GAINS・1to1シート（本人が「メンバーに公開」にしているときだけ出る） */}
-      {!isSelf && <div className="mb-4 empty:hidden"><PublicSelfSheetCard memberId={member.id} memberName={member.name} /></div>}
-
       {/* もらった資料（略歴シート・GAINSシートなど）のメモ。登録した本人だけが見られる */}
       {!isSelf && <div className="mb-4"><ProfileSheetCard type="member" subjectId={member.id} subjectName={member.name} /></div>}
 
@@ -397,33 +400,31 @@ export function MemberDetailScreen() {
         <h2 className="text-base font-semibold mb-3" style={{ fontFamily: "var(--font-klee)" }}>
           ✨ {termUsp}
         </h2>
-        <div className="space-y-3">
-          {member.skills.map((skill: Skill) => (
-            <SkillRow key={skill.name} skill={skill} />
-          ))}
-        </div>
+        <ShowMoreList unit="つ" limit={1} className="space-y-3"
+          items={member.skills.map((skill: Skill) => <SkillRow key={skill.name} skill={skill} />)} />
       </div>
 
       {/* 金の卵・金のガチョウ概要（本人が登録している場合のみ） */}
       {(goldenEggs.length > 0 || goldenGeese.length > 0) && (
         <div className="card-paper rounded-3xl p-5 mb-4">
           <h2 className="text-base font-semibold mb-3" style={{ fontFamily: "var(--font-klee)" }}>🥚 金の卵・🪙 金のガチョウ</h2>
-          <div className="space-y-2">
-            {goldenEggs.map((e) => (
-              <div key={e.id} className="text-xs px-3 py-2 rounded-xl leading-relaxed"
-                style={{ background: "var(--color-paper-100)", color: "var(--color-ink-700)" }}>
-                <p className="line-clamp-2">🥚 {e.description}</p>
-                {e.issue && <p className="mt-1" style={{ color: "var(--color-ink-500)" }}>課題: {e.issue}</p>}
-              </div>
-            ))}
-            {goldenGeese.map((g) => (
-              <div key={g.id} className="text-xs px-3 py-2 rounded-xl leading-relaxed"
-                style={{ background: "var(--color-paper-100)", color: "var(--color-ink-700)" }}>
-                <p className="line-clamp-2">🪙 {g.description}</p>
-                {g.contactHypothesis && <p className="mt-1" style={{ color: "var(--color-ink-500)" }}>接点仮説: {g.contactHypothesis}</p>}
-              </div>
-            ))}
-          </div>
+          <ShowMoreList preview={previewEggsAndGeese(goldenEggs.length, goldenGeese.length)}
+            items={[
+              ...goldenEggs.map((e) => (
+                <div key={e.id} className="text-xs px-3 py-2 rounded-xl leading-relaxed"
+                  style={{ background: "var(--color-paper-100)", color: "var(--color-ink-700)" }}>
+                  <p className="line-clamp-2">🥚 {e.description}</p>
+                  {e.issue && <p className="mt-1" style={{ color: "var(--color-ink-500)" }}>課題: {e.issue}</p>}
+                </div>
+              )),
+              ...goldenGeese.map((g) => (
+                <div key={g.id} className="text-xs px-3 py-2 rounded-xl leading-relaxed"
+                  style={{ background: "var(--color-paper-100)", color: "var(--color-ink-700)" }}>
+                  <p className="line-clamp-2">🪙 {g.description}</p>
+                  {g.contactHypothesis && <p className="mt-1" style={{ color: "var(--color-ink-500)" }}>接点仮説: {g.contactHypothesis}</p>}
+                </div>
+              )),
+            ]} />
         </div>
       )}
 
@@ -668,12 +669,16 @@ export function MemberDetailScreen() {
       {/* ポイント・活動履歴 */}
       {memberHistoryData?.data && (
         <div className="card-paper rounded-2xl p-4">
-          <div className="flex items-center gap-2 mb-3">
+          <button type="button" onClick={() => setHistoryOpen((v) => !v)} aria-expanded={historyOpen} aria-controls="member-history-body"
+            className={`w-full flex items-center gap-2 text-left ${historyOpen ? "mb-3" : ""}`}>
             <span className="text-lg">⭐️</span>
-            <h3 className="text-sm font-semibold" style={{ fontFamily: "var(--font-klee)", color: "var(--color-ink-700)" }}>
+            <h3 className="text-sm font-semibold flex-1 min-w-0" style={{ fontFamily: "var(--font-klee)", color: "var(--color-ink-700)" }}>
               獲得ポイント・活動履歴
             </h3>
-          </div>
+            <span className="text-xs shrink-0" style={{ color: "var(--color-ink-400)" }}>{historyOpen ? "たたむ" : "ひらく"}</span>
+            <ChevronDown size={16} className={`shrink-0 transition-transform ${historyOpen ? "rotate-180" : ""}`} style={{ color: "var(--color-ink-400)" }} />
+          </button>
+          <div id="member-history-body" hidden={!historyOpen}>
           <div className="mb-3">
             <PointsSummary
               seasonPoints={memberHistoryData.data.seasonPoints}
@@ -703,6 +708,7 @@ export function MemberDetailScreen() {
               ))}
             </div>
           )}
+          </div>
         </div>
       )}
 

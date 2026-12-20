@@ -116,6 +116,22 @@ const errText = (e: unknown) => (e instanceof ApiError ? e.message : "保存で�
 // ---- マイページ：初期設定 ----
 type SettingsResponse = { data: ReminderValue & { isDefault: boolean } };
 
+/** 説明が長いので、標準では短い1文だけ見せて、「くわしく見る」で全文を開く */
+function ReminderHelp({ children }: { children: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="mt-0.5 mb-3">
+      <p className="text-xs leading-relaxed" style={{ color: "var(--color-ink-500)" }}>
+        {open ? children : "予定の前に、ホーム画面とメールでお知らせします。いつ知らせるかを決められます。"}
+        {" "}
+        <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="underline font-medium" style={{ color: "var(--color-brand)" }}>
+          {open ? "閉じる" : "くわしく見る"}
+        </button>
+      </p>
+    </div>
+  );
+}
+
 export function ReminderDefaultsRow() {
   const qc = useQueryClient();
   const { data } = useQuery({ queryKey: ["reminders", "settings"], queryFn: () => api.get<SettingsResponse>("/reminders/settings") });
@@ -131,10 +147,10 @@ export function ReminderDefaultsRow() {
       <span className="text-lg">⏰</span>
       <div className="flex-1 min-w-0">
       <div className="font-semibold text-sm" style={{ color: "var(--color-ink-800)" }}>リマインド通知</div>
-      <p className="text-xs mt-0.5 mb-3 leading-relaxed" style={{ color: "var(--color-ink-500)" }}>
+      <ReminderHelp>
         日時が決まっている1to1・ミーティング・定例会（あなたが参加するもの）と、あなたが登録した「リファーラル予定の紹介予定日」「ビジター招待候補のビジター登録予定日」について、事前にお知らせします。
         ここで決めた内容が、すべての予定の初期設定になります。1to1・ミーティング・定例会は、予定ごとに変えたいときは、各予定のページで設定できます（紹介予定日・ビジター登録予定日は、ここでの設定がそのまま使われます）。
-      </p>
+      </ReminderHelp>
       {!current ? (
         <div className="flex justify-center py-4"><Loader2 size={18} className="animate-spin" style={{ color: "var(--color-ink-400)" }} /></div>
       ) : (
