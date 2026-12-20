@@ -638,7 +638,7 @@ type AdminRoleKey = "admin" | "super_admin" | "stats";
 const ROLE_LABELS: Record<string, string> = {
   admin: "管理者",
   super_admin: "スーパー管理者",
-  stats: "メンバートラフィックライトレポート",
+  stats: "MTLR",
 };
 
 function RoleSelect({ value, onChange, disabled }: { value: AdminRoleKey; onChange: (v: AdminRoleKey) => void; disabled?: boolean }) {
@@ -653,11 +653,11 @@ function RoleSelect({ value, onChange, disabled }: { value: AdminRoleKey; onChan
       >
         <option value="admin">管理者</option>
         <option value="super_admin">スーパー管理者</option>
-        <option value="stats">メンバートラフィックライトレポート（メンバートラフィックライトレポート・トレーニングレポートの閲覧・取り込みだけ）</option>
+        <option value="stats">MTLR（MTLR・トレーニングレポートの閲覧・取り込みだけ）</option>
       </select>
       {value === "stats" && (
         <p className="text-xs mt-1" style={{ color: "var(--color-ink-500)" }}>
-          管理ダッシュボードの「メンバートラフィックライトレポート」と「トレーニングレポート」だけを使えます（レポートを見る・取り込む）。メンバー管理や設定など、ほかの機能は使えません。
+          管理ダッシュボードの「MTLR」と「トレーニングレポート」だけを使えます（レポートを見る・取り込む）。メンバー管理や設定など、ほかの機能は使えません。
         </p>
       )}
     </>

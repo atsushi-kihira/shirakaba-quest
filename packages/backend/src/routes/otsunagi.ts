@@ -227,12 +227,12 @@ otsunagiRoutes.post("/:id/prepare", async (c) => {
   }
   // GoogleかZoomのどちらも連携していないと、お繋ぎ先の相手が会議ツールを選べない
   if ((await getAvailableConferenceTypes(db, meId)).length === 0) {
-    return c.json({ error: { code: "integration_required", message: "1to1を設定するには、GoogleかZoomのどちらかとの連携が必要です。先に「マイページ→日程調整設定→外部サービス連携」で連携してください。" } }, 400);
+    return c.json({ error: { code: "integration_required", message: "1to1を設定するには、GoogleかZoomのどちらかとの連携が必要です。先に「マイページ→カレンダー/会議ツール設定→外部サービス連携」で連携してください。" } }, 400);
   }
   let slots: { startsAt: number; endsAt: number }[] = [];
   if (body.method === "public_url") {
     if (!(await isGoogleCalendarConnected(db, meId))) {
-      return c.json({ error: { code: "not_connected", message: "予約ページを使うには、Googleカレンダーとの連携が必要です。先に「マイページ→日程調整設定→外部サービス連携」で連携してください。" } }, 400);
+      return c.json({ error: { code: "not_connected", message: "予約ページを使うには、Googleカレンダーとの連携が必要です。先に「マイページ→カレンダー/会議ツール設定→外部サービス連携」で連携してください。" } }, 400);
     }
   } else {
     const validated = validateCandidateSlots(body.candidateSlots, durationMinutes ?? undefined);

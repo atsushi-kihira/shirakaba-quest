@@ -59,7 +59,7 @@ export function SchedulerDashboardScreen() {
   return (
     <div className="max-w-lg mx-auto px-4 py-6">
       <h1 className="text-2xl font-bold mb-2" style={{ color: "var(--color-ink-900)" }}>
-        🗓️ 日程調整
+        🗓️ カレンダー/会議ツール設定
       </h1>
       <p className="text-sm mb-6" style={{ color: "var(--color-ink-500)" }}>
         公開URLを共有して、外部からの予約を受け付けましょう

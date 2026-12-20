@@ -48,7 +48,7 @@ export function ConferenceModeSelector({
       </div>
       {(!zoomConnected || !googleConnected) && (
         <p className="text-[11px] mt-1" style={{ color: "var(--color-ink-400)" }}>
-          {onRequestConnect ? "連携していないサービスのボタンを押すと、その場で連携できます" : "連携していないサービスは選べません（マイページ→日程調整設定→外部サービス連携）"}
+          {onRequestConnect ? "連携していないサービスのボタンを押すと、その場で連携できます" : "連携していないサービスは選べません（マイページ→カレンダー/会議ツール設定→外部サービス連携）"}
         </p>
       )}
       {mode === "manual" && (

@@ -283,7 +283,7 @@ export function MypageScreen() {
               style={{ background: "var(--color-paper-100)" }}>
               <span className="text-lg">🗓️</span>
               <div className="flex-1">
-                <div className="font-semibold text-sm" style={{ color: "var(--color-ink-800)" }}>日程調整設定</div>
+                <div className="font-semibold text-sm" style={{ color: "var(--color-ink-800)" }}>カレンダー/会議ツール設定</div>
                 <div className="text-xs mt-0.5" style={{ color: "var(--color-ink-500)" }}>日程調整のためのGoogleカレンダーの連携、ミーティングツールのGoogle Meet、Zoomの設定、会議受付時間などの調整を行います</div>
               </div>
               <ChevronRight size={16} style={{ color: "var(--color-ink-400)" }} />

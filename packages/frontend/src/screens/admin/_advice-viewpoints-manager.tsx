@@ -37,7 +37,7 @@ const KIND_STYLE: Record<ViewpointKind, { bg: string; color: string }> = {
 
 const DOMAIN_TEXT: Record<AdviceDomain, { page: string; intro: string }> = {
   mtlr: {
-    page: "メンバートラフィックライトレポート",
+    page: "MTLR",
     intro: "メンバーのMTLRの数字から、「この人には、これを伝えたい」を決めておく場所です。条件に当てはまる人の「このデータから読み取れること」に、ここの文章が出ます。",
   },
   training: {

@@ -35,9 +35,9 @@ export const VIEW_SCREENS: Record<string, string> = {
   ranking: "順位",
   notifications: "通知",
   mypage: "マイページ",
-  mtlr: "メンバートラフィックライトレポート",
+  mtlr: "MTLR",
   training: "トレーニングレポート",
-  scheduler: "日程調整設定",
+  scheduler: "カレンダー/会議ツール設定",
 };
 
 /**

@@ -331,7 +331,7 @@ schedulerBookingsRoutes.patch("/:id/reschedule", async (c) => {
     if (!available.includes(body.conferenceType)) {
       const label = body.conferenceType === "zoom" ? "Zoom" : "Google Meet";
       return c.json({
-        error: { code: "not_connected", message: `${label}との連携が完了していません。先に「マイページ→日程調整設定→外部サービス連携」で連携してください。` },
+        error: { code: "not_connected", message: `${label}との連携が完了していません。先に「マイページ→カレンダー/会議ツール設定→外部サービス連携」で連携してください。` },
       }, 400);
     }
     const host = await db.select({ name: schema.members.name, email: schema.members.email }).from(schema.members).where(eq(schema.members.id, memberId)).get();

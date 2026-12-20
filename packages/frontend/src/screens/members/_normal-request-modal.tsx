@@ -47,7 +47,7 @@ export function NormalRequestModal({
   // 空のままなら、カレンダーなどには、両者の名前が入った「AさんとBさんの1to1」が付く（相手から見ても誰との1to1か分かるように）
   const myName = useAuthStore((s) => s.user?.name) ?? "あなた";
   const [title, setTitle] = useState("");
-  // 所要時間の初期値は、マイページ（日程調整設定）の「デフォルトの会議時間」。設定の読み込み後に、まだ本人が変えていなければ、一度だけ反映する
+  // 所要時間の初期値は、マイページ（カレンダー/会議ツール設定）の「デフォルトの会議時間」。設定の読み込み後に、まだ本人が変えていなければ、一度だけ反映する
   const { duration: defaultDuration, loaded: defaultDurationLoaded } = useDefaultMeetingDuration();
   const [duration, setDuration] = useState(defaultDuration);
   const durationTouched = useRef(false);

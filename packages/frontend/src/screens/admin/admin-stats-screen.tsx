@@ -50,7 +50,7 @@ export function AdminStatsScreen() {
   return (
     <div className="px-4 py-6 pb-24 lg:px-0 lg:pb-24">
       <h1 className="text-2xl font-semibold mb-1" style={{ fontFamily: "var(--font-klee)", color: "var(--color-ink-900)" }}>
-        🚦 メンバートラフィックライトレポート
+        🚦 MTLR
       </h1>
       <p className="text-sm mb-5" style={{ color: "var(--color-ink-500)" }}>
         BNIのメンバー・トラフィック・ライト・レポート（MTLR）を取り込んで、表の確認・分析・メンバーごとの推移やアドバイスを見られます。

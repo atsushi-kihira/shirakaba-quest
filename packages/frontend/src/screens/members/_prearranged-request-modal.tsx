@@ -49,7 +49,7 @@ export function PrearrangedRequestModal({
   const [title, setTitle] = useState("");
   const [date, setDate] = useState(initialDateTime?.date ?? todayYMD());
   const [time, setTime] = useState(initialDateTime?.time ?? DEFAULT_START_TIME);
-  // 所要時間の初期値は、マイページ（日程調整設定）の「デフォルトの会議時間」（読み込み後に、まだ本人が変えていなければ、一度だけ反映する）
+  // 所要時間の初期値は、マイページ（カレンダー/会議ツール設定）の「デフォルトの会議時間」（読み込み後に、まだ本人が変えていなければ、一度だけ反映する）
   const { duration: defaultDuration, loaded: defaultDurationLoaded } = useDefaultMeetingDuration();
   const [duration, setDuration] = useState(initialDateTime?.durationMin ?? defaultDuration);
   // カレンダーで枠の長さを選んで開いたときは、その長さを使う（デフォルトの会議時間で上書きしない）

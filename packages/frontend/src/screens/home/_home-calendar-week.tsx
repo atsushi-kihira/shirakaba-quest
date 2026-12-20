@@ -157,7 +157,7 @@ export function WeekTimeGrid({ design, days, tz, today, selected, onPick, appByD
   const [live, setLive] = useState<LiveRange | null>(null);
   // 空きの枠をドラッグして作ったあとに続けて起きる「クリック」で、別の枠を作り直さないための目印
   const suppressClick = useRef(false);
-  // 枠の長さは、マイページの日程調整設定の「所要時間」（デフォルトの会議時間）
+  // 枠の長さは、マイページのカレンダー/会議ツール設定の「所要時間」（デフォルトの会議時間）
   const { duration: slotDuration } = useDefaultMeetingDuration();
   const hm = (m: number) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`;
 

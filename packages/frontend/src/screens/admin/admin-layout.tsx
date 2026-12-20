@@ -64,7 +64,7 @@ export function AdminLayout() {
     { to: "/admin/points",   icon: RotateCcw,       label: "ポイント管理",        end: false },
     { to: "/admin/oneonone-history", icon: History, label: "1to1履歴管理",        end: false },
     { to: "/admin/usage-report", icon: BarChart3, label: "利用状況",             end: false },
-    { to: "/admin/stats",    icon: TrafficCone,     label: "メンバートラフィックライトレポート",            end: false },
+    { to: "/admin/stats",    icon: TrafficCone,     label: "MTLR",            end: false },
     { to: "/admin/training", icon: GraduationCap,   label: "トレーニングレポート",    end: false },
     { to: "/admin/broadcasts", icon: Send,      label: "通知配信",                end: false },
     { to: "/admin/email-templates", icon: Mail,      label: "メール配信",              end: false },

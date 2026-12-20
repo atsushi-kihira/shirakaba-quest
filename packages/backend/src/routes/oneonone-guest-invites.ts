@@ -108,12 +108,12 @@ oneOnOneGuestInviteRoutes.post("/", async (c) => {
   }
   if (body.arrangementMethod === "public_url" && !(await isGoogleCalendarConnected(db, hostMemberId))) {
     return c.json({
-      error: { code: "not_connected", message: "公開予約URLを使うにはGoogleカレンダーとの連携が必要です。先に「マイページ→日程調整設定→外部サービス連携」で連携してください。" },
+      error: { code: "not_connected", message: "公開予約URLを使うにはGoogleカレンダーとの連携が必要です。先に「マイページ→カレンダー/会議ツール設定→外部サービス連携」で連携してください。" },
     }, 400);
   }
   // GoogleかZoomのどちらも連携していないと、招待された相手が会議ツールを選べない
   if ((await getAvailableConferenceTypes(db, hostMemberId)).length === 0) {
-    return c.json({ error: { code: "integration_required", message: "1to1を設定するには、GoogleかZoomのどちらかとの連携が必要です。先に「マイページ→日程調整設定→外部サービス連携」で連携してください。" } }, 400);
+    return c.json({ error: { code: "integration_required", message: "1to1を設定するには、GoogleかZoomのどちらかとの連携が必要です。先に「マイページ→カレンダー/会議ツール設定→外部サービス連携」で連携してください。" } }, 400);
   }
   let candidateSlotsToInsert: { startsAt: number; endsAt: number }[] = [];
   if (body.arrangementMethod === "candidates") {
@@ -269,7 +269,7 @@ oneOnOneGuestInviteRoutes.post("/prearranged", async (c) => {
     if (!available.includes(body.conferenceType)) {
       const label = body.conferenceType === "zoom" ? "Zoom" : "Google Meet";
       return c.json({
-        error: { code: "not_connected", message: `${label}との連携が完了していません。先に「マイページ→日程調整設定→外部サービス連携」で連携してください。` },
+        error: { code: "not_connected", message: `${label}との連携が完了していません。先に「マイページ→カレンダー/会議ツール設定→外部サービス連携」で連携してください。` },
       }, 400);
     }
   }

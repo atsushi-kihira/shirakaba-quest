@@ -91,7 +91,7 @@ export function TrainingLinkPanel({ data }: { data: TrainingAll }) {
       <h2 className="font-semibold text-base mb-1" style={{ color: "var(--color-ink-800)" }}>🔗 名前のひも付け</h2>
       <p className="text-sm mb-3" style={{ color: "var(--color-ink-600)" }}>
         レポートの名前と、アプリのメンバーを結びつけます。名前が同じなら自動で結びつきます。結びつくと、メンバーの<b>入会日</b>から「入会から何か月目か」が分かり、入会初期の推奨期間の確認ができます。
-        メンバートラフィックライトレポートと共通の設定です。
+        MTLRと共通の設定です。
       </p>
       <label className="flex items-center gap-2 text-sm mb-3" style={{ color: "var(--color-ink-700)" }}>
         <input type="checkbox" checked={onlyUnlinked} onChange={(e) => setOnlyUnlinked(e.target.checked)} />
@@ -129,7 +129,7 @@ export function TrainingLeaderPanel({ data, lookups }: { data: TrainingAll; look
     <div className="card-paper p-5">
       <h2 className="font-semibold text-base mb-1" style={{ color: "var(--color-ink-800)" }}>🧭 運営・リーダー向けの講座をおすすめする人</h2>
       <p className="text-sm mb-3" style={{ color: "var(--color-ink-600)" }}>
-        {LEADER_RULE_TEXT}に、BNIスタンダード（モジュール1・2）とアンバサダーを、おすすめに出します。人を選ぶ必要はなく、レポートを取り込むたびに自動で決まります。それ以外の人は、これらの講座を受けていなくても、未受講として目立たせません。入会日が登録されていない人や、メンバートラフィックライトレポートにまだ載っていない人は、対象になりません。
+        {LEADER_RULE_TEXT}に、BNIスタンダード（モジュール1・2）とアンバサダーを、おすすめに出します。人を選ぶ必要はなく、レポートを取り込むたびに自動で決まります。それ以外の人は、これらの講座を受けていなくても、未受講として目立たせません。入会日が登録されていない人や、MTLRにまだ載っていない人は、対象になりません。
       </p>
       {picked.length === 0 ? (
         <p className="text-sm" style={{ color: "var(--color-ink-500)" }}>今は、対象の人がいません。</p>

@@ -115,6 +115,11 @@ function whenWord(startsAt: number, now: number, tz: string): string {
   return diff <= 0 ? "今日" : diff === 1 ? "明日" : `${diff}日後`;
 }
 
+/** 保存してある文面の「7日後」などを、いま見たときの本当の残り日数に直す（届いた日から日がたっても、文面と実際の日数がずれないように） */
+export function refreshNoticeTitle(title: string, startsAt: number, now: number, tz: string): string {
+  return title.replace(/^(⏰\s*)(今日|明日|\d+日後)(は)/, (_m, head: string, _old: string, tail: string) => `${head}${whenWord(startsAt, now, tz)}${tail}`);
+}
+
 // ---- 予定の洗い出し ----
 type Occurrence = {
   kind: "oneonone" | "meeting" | "booking" | "referral_plan" | "visitor_candidate";
@@ -507,7 +512,7 @@ export async function listHomeNotices(db: Db, memberId: string, now: number = Ma
   }
   return [...latest.values()]
     .sort((a, b) => a.startsAt - b.startsAt)
-    .map((r) => ({ id: r.id, kind: r.kind, title: r.title, body: r.body, linkPath: r.linkPath, startsAt: r.startsAt, createdAt: r.createdAt }));
+    .map((r) => ({ id: r.id, kind: r.kind, title: refreshNoticeTitle(r.title, r.startsAt, now, ownerTz), body: r.body, linkPath: r.linkPath, startsAt: r.startsAt, createdAt: r.createdAt }));
 }
 
 export type ReminderHistoryView = ReminderNoticeView & { readAt: number | null };
@@ -518,8 +523,14 @@ export async function listNoticeHistory(db: Db, memberId: string, now: number = 
   const rows = await db.select().from(schema.reminderNotices)
     .where(and(eq(schema.reminderNotices.memberId, memberId), eq(schema.reminderNotices.status, "sent")))
     .orderBy(desc(schema.reminderNotices.createdAt)).all();
+  const [ownerRow, designRow] = await Promise.all([
+    db.select({ timezone: schema.members.timezone }).from(schema.members).where(eq(schema.members.id, memberId)).get(),
+    db.select({ timezone: schema.cardDesigns.timezone }).from(schema.cardDesigns).get(),
+  ]);
+  const ownerTz = ownerRow?.timezone ?? designRow?.timezone ?? "Asia/Tokyo";
   return rows
     .filter((r) => (r.channel === "home" || r.channel === "both") && (r.readAt !== null || r.startsAt < now))
     .slice(0, HISTORY_LIMIT)
-    .map((r) => ({ id: r.id, kind: r.kind, title: r.title, body: r.body, linkPath: r.linkPath, startsAt: r.startsAt, createdAt: r.createdAt, readAt: r.readAt }));
+    // まだ始まっていない予定は、いまの残り日数で表す。始まった予定は、届いたときの文面のまま
+    .map((r) => ({ id: r.id, kind: r.kind, title: r.startsAt >= now ? refreshNoticeTitle(r.title, r.startsAt, now, ownerTz) : r.title, body: r.body, linkPath: r.linkPath, startsAt: r.startsAt, createdAt: r.createdAt, readAt: r.readAt }));
 }

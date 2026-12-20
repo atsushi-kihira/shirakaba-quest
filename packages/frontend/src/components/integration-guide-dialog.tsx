@@ -171,7 +171,7 @@ export function IntegrationGuideDialog(props: IntegrationGuideProps) {
           <div className="text-sm mb-3 space-y-1.5" style={{ color: "var(--color-ink-700)" }}>
             <p>日程の調整や会議のURL作りを、自動でらくにするための設定です。1to1やミーティングの日時が決まったときに、予定の登録やZoom・Meetの会議URLの発行まで、自動で行えます。</p>
             <p className="text-xs" style={{ color: "var(--color-ink-500)" }}>
-              どちらか片方だけでも大丈夫です。使わないほうは「使わない」を選ぶと、今後その案内は出ません。あとからマイページの「日程調整設定 → 外部サービス連携」で、いつでも連携できます。
+              どちらか片方だけでも大丈夫です。使わないほうは「使わない」を選ぶと、今後その案内は出ません。あとからマイページの「カレンダー/会議ツール設定 → 外部サービス連携」で、いつでも連携できます。
             </p>
           </div>
         )}

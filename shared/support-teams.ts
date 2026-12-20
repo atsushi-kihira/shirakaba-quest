@@ -15,7 +15,7 @@ export const SUPPORT_SPECIAL_PERMISSIONS = [
   {
     key: "report_view_all",
     label: "全員のレポートの分析結果を見る",
-    description: "チャプターメンバー全員のメンバートラフィックライトレポート・トレーニングレポートの分析結果を、見ることができます（取り込みはできません）。",
+    description: "チャプターメンバー全員のMTLR・トレーニングレポートの分析結果を、見ることができます（取り込みはできません）。",
   },
   {
     key: "collab_team_create_for_others",
@@ -40,7 +40,7 @@ export const ADMIN_FEATURES = [
   { key: "points",          label: "ポイント管理",                       path: "/admin/points" },
   { key: "oneonone-history", label: "1to1履歴管理",                      path: "/admin/oneonone-history" },
   { key: "usage-report",    label: "利用状況",                           path: "/admin/usage-report" },
-  { key: "stats",           label: "メンバートラフィックライトレポート", path: "/admin/stats" },
+  { key: "stats",           label: "MTLR", path: "/admin/stats" },
   { key: "training",        label: "トレーニングレポート",               path: "/admin/training" },
   { key: "broadcasts",      label: "通知配信",                           path: "/admin/broadcasts" },
   { key: "email-templates", label: "メール配信",                         path: "/admin/email-templates" },

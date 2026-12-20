@@ -80,7 +80,7 @@ export const FEATURES: { key: FeatureKey; label: string }[] = [
 export type ReferenceKey = "mtlrView" | "trainingView";
 
 export const REFERENCES: { key: ReferenceKey; label: string }[] = [
-  { key: "mtlrView", label: "メンバートラフィックライトレポート参照" },
+  { key: "mtlrView", label: "MTLR参照" },
   { key: "trainingView", label: "トレーニングレポート参照" },
 ];
 

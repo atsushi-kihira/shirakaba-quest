@@ -33,7 +33,7 @@ export function AdminStatsMemberScreen() {
     return (
       <div className="px-4 py-10 lg:px-0 text-center">
         <p className="text-sm mb-4" style={{ color: "var(--color-ink-600)" }}>このメンバーの記録は見つかりませんでした。</p>
-        <Link to="/admin/stats" className="text-sm underline" style={{ color: "var(--color-brand)" }}>メンバートラフィックライトレポートへ戻る</Link>
+        <Link to="/admin/stats" className="text-sm underline" style={{ color: "var(--color-brand)" }}>MTLRへ戻る</Link>
       </div>
     );
   }
@@ -46,7 +46,7 @@ export function AdminStatsMemberScreen() {
   return (
     <div className="px-4 py-6 pb-24 lg:px-0 lg:pb-24 space-y-5">
       <Link to={`/admin/stats?ym=${last.report.ym}`} className="inline-flex items-center gap-1 text-sm hover:underline" style={{ color: "var(--color-ink-600)" }}>
-        <ArrowLeft size={15} />メンバートラフィックライトレポートへ戻る
+        <ArrowLeft size={15} />MTLRへ戻る
       </Link>
 
       {/* ヘッダー */}
