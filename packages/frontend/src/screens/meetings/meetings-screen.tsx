@@ -654,7 +654,7 @@ function RegularMeetingsTab() {
           <h2 className="text-sm font-semibold mb-2 flex items-center gap-1.5" style={{ color: "var(--color-ink-700)" }}>
             🔁 定例会
           </h2>
-          <div className="space-y-2">
+          <div className="space-y-2 2xl:space-y-0 2xl:grid 2xl:grid-cols-2 2xl:gap-3 2xl:items-start">
             {activeSeriesList.map(renderSeriesCard)}
           </div>
         </section>
@@ -681,7 +681,7 @@ function RegularMeetingsTab() {
               {inProgressMeetings.length === 0 ? (
                 <p className="text-center text-sm py-6" style={{ color: "var(--color-ink-400)" }}>進行中のミーティングはありません</p>
               ) : (
-                <div className="space-y-3">
+                <div className="space-y-3 2xl:space-y-0 2xl:grid 2xl:grid-cols-2 2xl:gap-3 2xl:items-start">
                   {inProgressMeetings.map(renderMeetingCard)}
                 </div>
               )}
@@ -722,7 +722,7 @@ function RegularMeetingsTab() {
                       {filteredPastSeriesList.length === 0 ? (
                         <p className="text-center text-sm py-4" style={{ color: "var(--color-ink-400)" }}>この期間の定例ミーティングはありません</p>
                       ) : (
-                        <div className="space-y-2">
+                        <div className="space-y-2 2xl:space-y-0 2xl:grid 2xl:grid-cols-2 2xl:gap-3 2xl:items-start">
                           {filteredPastSeriesList.map(renderSeriesCard)}
                         </div>
                       )}
@@ -737,7 +737,7 @@ function RegularMeetingsTab() {
                       {filteredPastMeetings.length === 0 ? (
                         <p className="text-center text-sm py-4" style={{ color: "var(--color-ink-400)" }}>この期間のミーティングはありません</p>
                       ) : (
-                        <div className="space-y-3">
+                        <div className="space-y-3 2xl:space-y-0 2xl:grid 2xl:grid-cols-2 2xl:gap-3 2xl:items-start">
                           {filteredPastMeetings.map(renderMeetingCard)}
                         </div>
                       )}

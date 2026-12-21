@@ -137,6 +137,8 @@ export function AdminUsageReportScreen() {
           {/* 訪問回数（期間に応じた棒グラフ） */}
           <AccessChart unit={unit} date={date} />
 
+          {/* 機能別と画面別は、広い画面では横に並べる */}
+          <div className="space-y-6 xl:space-y-0 xl:grid xl:grid-cols-2 xl:gap-6 xl:items-start">
           {/* 機能別の操作件数（合計） */}
           <div className="card-paper p-5">
             <h2 className="font-semibold text-base mb-3" style={{ fontFamily: "var(--font-klee)", color: "var(--color-ink-800)" }}>
@@ -207,6 +209,8 @@ export function AdminUsageReportScreen() {
               メンバー別の「画面閲覧数」の合計を、見た画面ごとに分けたものです（同じ画面の5分以内の連続閲覧は1回）。協働は、協働マップ・チーム詳細などの画面です。
               画面の閲覧は、記録の仕組みができた日以降の分だけです。
             </p>
+          </div>
+
           </div>
 
           {/* メンバー別内訳 */}

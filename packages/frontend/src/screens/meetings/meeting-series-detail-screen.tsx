@@ -311,7 +311,7 @@ export function MeetingSeriesDetailScreen() {
   );
 
   return (
-    <div className="px-4 py-6 pb-24 max-w-xl mx-auto">
+    <div className="px-4 py-6 pb-24 max-w-xl lg:max-w-6xl mx-auto">
       <div className="flex items-center gap-3 mb-5">
         <button onClick={() => navigate(-1)} className="p-2 rounded-2xl hover:opacity-70"
           style={{ background: "var(--color-paper-200)" }}>
@@ -324,6 +324,9 @@ export function MeetingSeriesDetailScreen() {
         </div>
       </div>
 
+      {/* PCでは2列：左＝説明・追加項目・定例会の概要、右＝投票・開催回・主催者メニューなど（スマホは従来どおり縦に並ぶ） */}
+      <div className="lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-6 lg:items-start">
+      <div className="min-w-0">
       {/* 説明（タイトルのすぐ下。主催者は編集できる） */}
       {(hasDescription(series.descriptionDoc, series.description, series.attachments) || (series.isHost && series.status !== "cancelled")) && (
         <div className="mb-4">
@@ -475,6 +478,8 @@ export function MeetingSeriesDetailScreen() {
         </p>
       </div>
 
+      </div>
+      <div className="min-w-0">
       {series.status === "voting" && (
         <>
           {/* ---- 回答グリッド（通常ミーティングと同じ表示） ---- */}
@@ -827,6 +832,8 @@ export function MeetingSeriesDetailScreen() {
           )}
         </>
       )}
+      </div>
+      </div>
       {showChangeSchedule && (
         <ChangeScheduleModal
           endpoint={`/meeting-series/${id}/occurrences/change`}

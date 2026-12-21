@@ -633,7 +633,7 @@ export function MeetingDetailScreen() {
   const scopeLabel: Record<string, string> = { all: "全メンバー", team: "ギルド", selected: "指定メンバー" };
 
   return (
-    <div className="px-4 py-6 pb-24 max-w-2xl mx-auto">
+    <div className="px-4 py-6 pb-24 max-w-2xl lg:max-w-6xl mx-auto">
       {/* ヘッダー */}
       <div className="flex items-center gap-3 mb-5">
         <button onClick={() => navigate("/meetings")} className="p-2 rounded-2xl hover:opacity-70"
@@ -672,6 +672,9 @@ export function MeetingDetailScreen() {
         )}
       </div>
 
+      {/* PCでは2列：左＝説明・日程・回答状況、右＝自分の回答・出欠・主催者メニュー・招待の管理（スマホは従来どおり縦に並ぶ） */}
+      <div className="lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-6 lg:items-start">
+      <div className="min-w-0">
       {/* 説明（タイトルのすぐ下。主催者は編集できる） */}
       {isHost ? (
         <div className="mb-4">
@@ -981,7 +984,7 @@ export function MeetingDetailScreen() {
           </h2>
           {respondents.length > 1 && <RespondentOrderToggle order={respondentOrder} onChange={setRespondentOrder} />}
         </div>
-        <div className="overflow-x-auto -mx-4 px-4">
+        <div className="overflow-x-auto -mx-4 px-4 lg:mx-0 lg:px-0">
           <table className="border-separate border-spacing-1 min-w-max">
             <thead>
               <tr>
@@ -1125,6 +1128,8 @@ export function MeetingDetailScreen() {
         </div>
       )}
 
+      </div>
+      <div className="min-w-0">
       {/* ---- 辞退済みバナー（主催者以外） ---- */}
       {!isHost && myDeclined && (
         <div className="card-paper rounded-3xl p-4 mb-5 flex items-center gap-3">
@@ -2054,6 +2059,9 @@ export function MeetingDetailScreen() {
           </div>
         </div>
       )}
+
+      </div>
+      </div>
 
       {/* 日程確定モーダル */}
       {editCandidateModal && (

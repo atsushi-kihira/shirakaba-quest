@@ -77,7 +77,7 @@ export function AdminMeetingsScreen() {
           ミーティングがありません
         </div>
       ) : (
-        <div className="space-y-2">
+        <div className="space-y-2 xl:space-y-0 xl:grid xl:grid-cols-2 xl:gap-3 xl:items-start">
           {meetings.map((m) => {
             const st = STATUS_LABEL[m.status] ?? STATUS_LABEL.open;
             const isExpanded = expandedId === m.id;

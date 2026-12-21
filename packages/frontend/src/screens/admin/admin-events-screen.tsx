@@ -370,10 +370,12 @@ function TypeDefSection({
                   {isAdminCreator ? "実施中のイベントはありません" : "メンバーが作成したイベントはありません"}
                 </p>
               )}
+              {activeInstances.length > 0 && (
+              <div className="space-y-3 xl:space-y-0 xl:grid xl:grid-cols-2 xl:gap-x-3 xl:items-start">
               {activeInstances.map((inst) =>
                 editId === inst.id ? (
+                  <div key={inst.id} className="xl:col-span-2">
                   <EditInstanceForm
-                    key={inst.id}
                     instance={inst}
                     members={members}
                     typeDef={typeDef}
@@ -382,6 +384,7 @@ function TypeDefSection({
                     onCancel={() => setEditId(null)}
                     isPending={updateInstance.isPending}
                   />
+                  </div>
                 ) : (
                   <InstanceCard
                     key={inst.id}
@@ -402,6 +405,8 @@ function TypeDefSection({
                   />
                 )
               )}
+              </div>
+              )}
 
               {/* 終了済みインスタンス */}
               {endedInstances.length > 0 && (
@@ -414,10 +419,12 @@ function TypeDefSection({
                     {showEnded ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
                     終了済み（{endedInstances.length}件）
                   </button>
-                  {showEnded && endedInstances.map((inst) =>
+                  {showEnded && (
+                  <div className="xl:grid xl:grid-cols-2 xl:gap-x-3 xl:items-start">
+                  {endedInstances.map((inst) =>
                     editId === inst.id ? (
+                      <div key={inst.id} className="xl:col-span-2">
                       <EditInstanceForm
-                        key={inst.id}
                         instance={inst}
                         members={members}
                         typeDef={typeDef}
@@ -426,6 +433,7 @@ function TypeDefSection({
                         onCancel={() => setEditId(null)}
                         isPending={updateInstance.isPending}
                       />
+                      </div>
                     ) : (
                       <InstanceCard
                         key={inst.id}
@@ -442,6 +450,8 @@ function TypeDefSection({
                       />
                     )
                   )}
+                  </div>
+                  )}
                 </div>
               )}
 
@@ -456,7 +466,9 @@ function TypeDefSection({
                     {showDeleted ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
                     削除済み（{deletedInstances.length}件）
                   </button>
-                  {showDeleted && deletedInstances.map((inst) => (
+                  {showDeleted && (
+                  <div className="xl:grid xl:grid-cols-2 xl:gap-x-3 xl:items-start">
+                  {deletedInstances.map((inst) => (
                     <InstanceCard
                       key={inst.id}
                       instance={inst}
@@ -467,6 +479,8 @@ function TypeDefSection({
                       onRestore={() => updateInstance.mutate({ id: inst.id, body: { status: "active" } })}
                     />
                   ))}
+                  </div>
+                  )}
                 </div>
               )}
             </>
