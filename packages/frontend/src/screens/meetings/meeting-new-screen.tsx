@@ -325,7 +325,7 @@ export function MeetingNewScreen() {
   }
 
   return (
-    <div className="px-4 py-6 pb-24 max-w-xl mx-auto">
+    <div className="px-4 py-6 pb-24 max-w-xl lg:max-w-5xl mx-auto">
       <div className="flex items-center gap-3 mb-5">
         <button onClick={() => navigate(-1)} className="p-2 rounded-2xl hover:opacity-70"
           style={{ background: "var(--color-paper-200)" }}>
@@ -342,6 +342,9 @@ export function MeetingNewScreen() {
       )}
 
       <div className="space-y-5">
+        {/* PCでは2列：左＝基本情報・対象者・ゲスト、右＝日程・会議URL・募集期間（スマホは従来どおり縦に並ぶ） */}
+        <div className="space-y-5 lg:space-y-0 lg:grid lg:grid-cols-2 lg:gap-8 lg:items-start">
+        <div className="space-y-5 min-w-0">
         {/* タイトル */}
         <div>
           <label className="block text-sm font-medium mb-1.5" style={{ color: "var(--color-ink-700)" }}>
@@ -467,6 +470,8 @@ export function MeetingNewScreen() {
         {/* 外部ゲスト（ビジター）の招待 */}
         <MeetingGuestSection kind="meeting" guests={guests} onGuestsChange={setGuests} onReservationChange={setReservationToken} />
 
+        </div>
+        <div className="space-y-5 min-w-0">
         {/* 作成モード（投票 / 確定日） */}
         <div>
           <label className="block text-sm font-medium mb-1.5" style={{ color: "var(--color-ink-700)" }}>
@@ -697,6 +702,9 @@ export function MeetingNewScreen() {
             )}
           </div>
         )}
+
+        </div>
+        </div>
 
         {/* エラー */}
         {error && (

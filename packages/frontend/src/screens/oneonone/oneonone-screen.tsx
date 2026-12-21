@@ -135,7 +135,7 @@ export function OneOnOneScreen() {
   ];
 
   return (
-    <div className="px-4 py-6 max-w-xl mx-auto pb-24">
+    <div className="px-4 py-6 max-w-xl lg:max-w-5xl mx-auto pb-24">
       <div className="flex items-center justify-between mb-4">
         <h1 className="text-2xl font-semibold" style={{ fontFamily: "var(--font-klee)", color: "var(--color-ink-900)" }}>
           🤝 1to1
@@ -186,10 +186,10 @@ export function OneOnOneScreen() {
         <>
           {/* 申込タブ */}
           {tab === "pending" && (
-            <div className="space-y-4">
+            <div className="space-y-4 lg:space-y-0 lg:grid lg:grid-cols-2 lg:gap-5 lg:items-start">
               {pendingReceived.length > 0 && (
-                <section>
-                  <h2 className="text-xs font-semibold mb-2 px-1" style={{ color: "var(--color-brand)" }}>
+                <section className="space-y-3">
+                  <h2 className="text-xs font-semibold px-1" style={{ color: "var(--color-brand)" }}>
                     📬 受け取った申込
                   </h2>
                   {pendingReceived.map((s) => {
@@ -232,8 +232,8 @@ export function OneOnOneScreen() {
               )}
 
               {pendingSent.length > 0 && (
-                <section>
-                  <h2 className="text-xs font-semibold mb-2 px-1" style={{ color: "var(--color-ink-500)" }}>
+                <section className="space-y-3">
+                  <h2 className="text-xs font-semibold px-1" style={{ color: "var(--color-ink-500)" }}>
                     📤 送った申込（承諾待ち）
                   </h2>
                   {pendingSent.map((s) => (
@@ -286,16 +286,20 @@ export function OneOnOneScreen() {
               )}
 
               {pendingReceived.length === 0 && pendingSent.length === 0 && (
-                <EmptyState icon="📭" message="申込はありません" sub="メンバー詳細から1to1を申し込めます" />
+                <div className="lg:col-span-2">
+                  <EmptyState icon="📭" message="申込はありません" sub="メンバー詳細から1to1を申し込めます" />
+                </div>
               )}
             </div>
           )}
 
           {/* 進行中タブ */}
           {tab === "active" && (
-            <div className="space-y-3">
+            <div className="space-y-3 lg:space-y-0 lg:grid lg:grid-cols-2 lg:gap-3 lg:items-start">
               {active.length === 0 ? (
-                <EmptyState icon="🤝" message="進行中の1to1はありません" sub="承諾されると「進行中」に移ります" />
+                <div className="lg:col-span-2">
+                  <EmptyState icon="🤝" message="進行中の1to1はありません" sub="承諾されると「進行中」に移ります" />
+                </div>
               ) : (
                 active.map((s) => {
                   const myCompleted = s.myRole === "requester" ? s.requesterCompletedAt : s.responderCompletedAt;
@@ -384,9 +388,11 @@ export function OneOnOneScreen() {
 
           {/* 完了タブ */}
           {tab === "done" && (
-            <div className="space-y-3">
+            <div className="space-y-3 lg:space-y-0 lg:grid lg:grid-cols-2 lg:gap-3 lg:items-start">
               {done.length === 0 ? (
-                <EmptyState icon="📋" message="完了した1to1はありません" sub="" />
+                <div className="lg:col-span-2">
+                  <EmptyState icon="📋" message="完了した1to1はありません" sub="" />
+                </div>
               ) : (
                 done.map((s) => {
                   const myCompletedAt = s.myRole === "requester" ? s.requesterCompletedAt : s.responderCompletedAt;

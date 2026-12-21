@@ -773,7 +773,7 @@ export function EventsScreen() {
   }
 
   return (
-    <div className="px-4 py-6 pb-24 max-w-xl mx-auto lg:max-w-[848px]">
+    <div className="px-4 py-6 pb-24 max-w-xl mx-auto lg:max-w-5xl">
       {/* ヘッダー */}
       <div className="flex items-center justify-between mb-5">
         <div>
@@ -820,7 +820,7 @@ export function EventsScreen() {
 
       {/* フラットリスト */}
       {displayEvents.length > 0 && (
-        <div className="space-y-3">
+        <div className="space-y-3 lg:space-y-0 lg:grid lg:grid-cols-2 lg:gap-3 lg:items-start">
           {displayEvents.map((ev) => (
             <EventFlatItem
               key={ev.id}

@@ -183,7 +183,7 @@ export function SchedulerSettingsScreen() {
   const publicUrl = shareLinkData?.publicUrl ?? null;
 
   return (
-    <div className="max-w-lg mx-auto px-4 py-6">
+    <div className="max-w-lg lg:max-w-5xl mx-auto px-4 py-6">
       <button
         onClick={() => navigate(returnTo || "/scheduler")}
         className="flex items-center gap-1.5 text-sm mb-6"
@@ -232,9 +232,9 @@ export function SchedulerSettingsScreen() {
         </div>
       )}
 
-      <div className="space-y-5">
+      <div className="space-y-5 lg:space-y-0 lg:grid lg:grid-cols-2 lg:gap-5 lg:items-start">
         {/* 基本設定 */}
-        <section className="rounded-2xl p-5" style={{ background: "var(--color-paper-50)", border: "1px solid var(--color-paper-300)" }}>
+        <section className="rounded-2xl p-5 lg:col-start-1" style={{ background: "var(--color-paper-50)", border: "1px solid var(--color-paper-300)" }}>
           <h2 className="font-bold mb-4" style={{ color: "var(--color-ink-800)" }}>基本設定</h2>
           <div className="space-y-4">
             <div>
@@ -267,7 +267,7 @@ export function SchedulerSettingsScreen() {
         </section>
 
         {/* 所要時間・バッファ */}
-        <section className="rounded-2xl p-5" style={{ background: "var(--color-paper-50)", border: "1px solid var(--color-paper-300)" }}>
+        <section className="rounded-2xl p-5 lg:col-start-1" style={{ background: "var(--color-paper-50)", border: "1px solid var(--color-paper-300)" }}>
           <h2 className="font-bold mb-4" style={{ color: "var(--color-ink-800)" }}>所要時間・バッファ</h2>
           <div className="grid grid-cols-2 gap-4">
             <div>
@@ -325,7 +325,7 @@ export function SchedulerSettingsScreen() {
         </section>
 
         {/* 受付時間（曜日別） */}
-        <section className="rounded-2xl p-5" style={{ background: "var(--color-paper-50)", border: "1px solid var(--color-paper-300)" }}>
+        <section className="rounded-2xl p-5 lg:col-start-2 lg:row-start-1 lg:row-span-2" style={{ background: "var(--color-paper-50)", border: "1px solid var(--color-paper-300)" }}>
           <h2 className="font-bold mb-1" style={{ color: "var(--color-ink-800)" }}>受付時間</h2>
           <p className="text-xs mb-4" style={{ color: "var(--color-ink-500)" }}>
             受け付ける曜日をONにして、時間帯を設定してください
@@ -403,7 +403,7 @@ export function SchedulerSettingsScreen() {
         </section>
 
         {/* 公開設定 */}
-        <section className="rounded-2xl p-5" style={{ background: "var(--color-paper-50)", border: "1px solid var(--color-paper-300)" }}>
+        <section className="rounded-2xl p-5 lg:col-start-1" style={{ background: "var(--color-paper-50)", border: "1px solid var(--color-paper-300)" }}>
           <h2 className="font-bold mb-4" style={{ color: "var(--color-ink-800)" }}>公開設定</h2>
           <label className="flex items-center gap-3 cursor-pointer">
             <div
@@ -428,7 +428,7 @@ export function SchedulerSettingsScreen() {
         </section>
 
         {/* 空き状況の判定ルール */}
-        <section className="rounded-2xl p-5" style={{ background: "var(--color-paper-50)", border: "1px solid var(--color-paper-300)" }}>
+        <section className="rounded-2xl p-5 lg:col-start-2" style={{ background: "var(--color-paper-50)", border: "1px solid var(--color-paper-300)" }}>
           <h2 className="font-bold mb-1" style={{ color: "var(--color-ink-800)" }}>空き状況の判定ルール</h2>
           <p className="text-xs mb-4" style={{ color: "var(--color-ink-500)" }}>
             Googleカレンダーの予定を、公開URLの空き状況にどう反映するか設定できます

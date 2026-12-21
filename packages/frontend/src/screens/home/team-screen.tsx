@@ -59,7 +59,7 @@ export function TeamScreen() {
   const displayTeams = myTeam ? [myTeam] : teams;
 
   return (
-    <div className="px-4 py-6 pb-24 max-w-xl mx-auto lg:max-w-[848px]">
+    <div className="px-4 py-6 pb-24 max-w-xl mx-auto lg:max-w-5xl">
       <div className="mb-4">
         <h1 className="text-2xl font-semibold" style={{ fontFamily: "var(--font-klee)", color: "var(--color-ink-900)" }}>
           🦊 ギルドの活動
@@ -109,7 +109,7 @@ export function TeamScreen() {
               </div>
             </div>
 
-            <div className="space-y-3">
+            <div className="space-y-3 lg:space-y-0 lg:grid lg:grid-cols-2 lg:gap-3 lg:items-start">
               {team.members.map((tm) => {
                 const m = tm.member;
                 if (!m) return null;

@@ -365,7 +365,7 @@ export function MeetingSeriesNewScreen() {
   }
 
   return (
-    <div className="px-4 py-6 pb-24 max-w-xl mx-auto">
+    <div className="px-4 py-6 pb-24 max-w-xl lg:max-w-5xl mx-auto">
       <div className="flex items-center gap-3 mb-5">
         <button onClick={() => navigate(-1)} className="p-2 rounded-2xl hover:opacity-70"
           style={{ background: "var(--color-paper-200)" }}>
@@ -387,6 +387,9 @@ export function MeetingSeriesNewScreen() {
       </p>
 
       <div className="space-y-5">
+        {/* PCでは2列：左＝基本情報・対象者・ゲスト、右＝日程・会議URL・締め切り（スマホは従来どおり縦に並ぶ） */}
+        <div className="space-y-5 lg:space-y-0 lg:grid lg:grid-cols-2 lg:gap-8 lg:items-start">
+        <div className="space-y-5 min-w-0">
         <div>
           <label className="block text-sm font-medium mb-1.5" style={{ color: "var(--color-ink-700)" }}>
             タイトル <span style={{ color: "var(--color-brand)" }}>*</span>
@@ -479,7 +482,8 @@ export function MeetingSeriesNewScreen() {
 
         {/* 外部ゲスト（ビジター）の招待 */}
         <MeetingGuestSection kind="series" guests={guests} onGuestsChange={setGuests} onReservationChange={setReservationToken} />
-
+        </div>
+        <div className="space-y-5 min-w-0">
         <div>
           <label className="block text-sm font-medium mb-1.5" style={{ color: "var(--color-ink-700)" }}>
             作成方法
@@ -822,6 +826,9 @@ export function MeetingSeriesNewScreen() {
               style={{ background: "var(--color-paper-50)", borderColor: "var(--color-paper-300)", color: "var(--color-ink-900)" }} />
           </div>
         )}
+
+        </div>
+        </div>
 
         {error && (
           <p className="text-sm text-center px-3 py-2 rounded-xl" style={{ background: "rgba(181,56,75,0.08)", color: "var(--color-brand)" }}>{error}</p>

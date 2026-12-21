@@ -271,9 +271,9 @@ export function AdminCardSettingsScreen() {
       </div>
 
       {/* 設定フォーム */}
-      <div className="space-y-6">
+      <div className="space-y-6 xl:space-y-0 xl:grid xl:grid-cols-2 xl:gap-6 xl:items-start">
         {/* 機能ON/OFF */}
-        <div className="card-paper p-5 rounded-3xl">
+        <div className="card-paper p-5 rounded-3xl xl:col-start-1">
           <div className="flex items-center justify-between">
             <div>
               <p className="font-semibold text-sm" style={{ color: "var(--color-ink-800)" }}>カード作成機能を有効にする</p>
@@ -294,7 +294,7 @@ export function AdminCardSettingsScreen() {
         </div>
 
         {/* 会社情報 */}
-        <div className="card-paper p-5 rounded-3xl space-y-4">
+        <div className="card-paper p-5 rounded-3xl space-y-4 xl:col-start-1">
           <h2 className="font-semibold text-base" style={{ fontFamily: "var(--font-klee)", color: "var(--color-ink-800)" }}>
             🏢 カード作成会社情報
           </h2>
@@ -311,7 +311,7 @@ export function AdminCardSettingsScreen() {
         </div>
 
         {/* 価格・プラン */}
-        <div className="card-paper p-5 rounded-3xl space-y-4">
+        <div className="card-paper p-5 rounded-3xl space-y-4 xl:col-start-2 xl:row-start-1 xl:row-span-3">
           <h2 className="font-semibold text-base" style={{ fontFamily: "var(--font-klee)", color: "var(--color-ink-800)" }}>
             💴 価格・プラン設定
           </h2>
@@ -400,7 +400,7 @@ export function AdminCardSettingsScreen() {
         </div>
 
         {/* お礼メッセージ */}
-        <div className="card-paper p-5 rounded-3xl">
+        <div className="card-paper p-5 rounded-3xl xl:col-start-1">
           <h2 className="font-semibold text-base mb-3" style={{ fontFamily: "var(--font-klee)", color: "var(--color-ink-800)" }}>
             💌 発注お礼メッセージ
           </h2>
@@ -423,7 +423,7 @@ export function AdminCardSettingsScreen() {
 
         {/* 保存ボタン */}
         {saved && (
-          <div className="p-3 rounded-2xl text-sm text-center" style={{ background: "rgba(90,140,92,0.15)", color: "var(--color-success)" }}>
+          <div className="p-3 rounded-2xl text-sm text-center xl:col-span-2" style={{ background: "rgba(90,140,92,0.15)", color: "var(--color-success)" }}>
             ✅ 設定を保存しました
           </div>
         )}
@@ -431,7 +431,7 @@ export function AdminCardSettingsScreen() {
           type="button"
           onClick={() => saveMutation.mutate()}
           disabled={saveMutation.isPending}
-          className="w-full py-4 rounded-2xl text-base font-semibold text-white transition hover:opacity-80 disabled:opacity-50"
+          className="w-full py-4 rounded-2xl text-base font-semibold text-white transition hover:opacity-80 disabled:opacity-50 xl:col-span-2"
           style={{ background: "var(--color-brand)" }}
         >
           {saveMutation.isPending ? "保存中..." : "設定を保存する"}

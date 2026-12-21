@@ -409,7 +409,7 @@ export function MembersScreen() {
                     <span className="text-xs" style={{ color: "var(--color-ink-400)" }}>pt</span>
                   </div>
                 </div>
-                <div className="space-y-3">
+                <div className="space-y-3 lg:space-y-0 lg:grid lg:grid-cols-2 2xl:grid-cols-3 lg:gap-3 lg:items-start">
                   {team.members.map((tm) => (
                     <TeamMemberCard key={tm.id} tm={tm} isMe={tm.member?.id === me?.id} />
                   ))}

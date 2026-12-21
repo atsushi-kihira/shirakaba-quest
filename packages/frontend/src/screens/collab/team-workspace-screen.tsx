@@ -102,7 +102,7 @@ export function TeamWorkspaceScreen({ type }: { type: WsType }) {
   const publicTalents = d.prospects.filter((p) => p.kind === "talent" && p.published && !p.filled);
 
   return (
-    <div className="max-w-2xl mx-auto px-4 py-6 space-y-4">
+    <div className="max-w-2xl lg:max-w-6xl mx-auto px-4 py-6 space-y-4">
       <div className="flex items-center gap-3">
         <Link to={backTo} className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style={{ background: "var(--color-paper-200)" }} aria-label="戻る">
           <ChevronLeft size={20} style={{ color: "var(--color-ink-600)" }} />
@@ -143,6 +143,9 @@ export function TeamWorkspaceScreen({ type }: { type: WsType }) {
         </section>
       )}
 
+      {/* PCでは2列：左＝プロフィール・目標・メンバー、右＝候補・提案・次の一歩など（スマホは従来どおり縦に並ぶ） */}
+      <div className="space-y-4 lg:space-y-0 lg:grid lg:grid-cols-2 lg:gap-4 lg:items-start">
+      <div className="space-y-4 min-w-0">
       <ProfileCard ctx={ctx} onAiDraft={() => aiDraft.mutate()} aiBusy={aiDraft.isPending} />
 
       {!d.access.isActive && publicTalents.length > 0 && (
@@ -168,6 +171,8 @@ export function TeamWorkspaceScreen({ type }: { type: WsType }) {
 
       <GoalCard ctx={ctx} />
       <MembersCard ctx={ctx} onInvite={type === "team" ? () => navigate("/collab") : undefined} />
+      </div>
+      <div className="space-y-4 min-w-0">
       <ProspectsCard ctx={ctx} onAdd={() => setShowAddProspects(true)} onRemove={setRemoveTarget} />
       <TalentsCard ctx={ctx} onAdd={() => setShowAddTalent(true)} onRemove={setRemoveTarget} />
       <ProposalsCard ctx={ctx} onRun={() => setShowRun(true)} onOpen={(p) => setApplyId(p.id)} running={aiDraft.isPending} />
@@ -201,6 +206,8 @@ export function TeamWorkspaceScreen({ type }: { type: WsType }) {
       )}
 
       <MilestonesCard d={d} />
+      </div>
+      </div>
 
       {showRun && <RunModal ctx={ctx} onClose={() => setShowRun(false)} onDone={(res) => {
         setShowRun(false);

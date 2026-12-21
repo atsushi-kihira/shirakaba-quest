@@ -314,16 +314,20 @@ export function AdminMembersScreen() {
             : "メンバーがいません"}
         </div>
       ) : (
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-3 xl:grid xl:grid-cols-2 xl:items-start">
           {sections.map((section) => (
             <Fragment key={section.key}>
-              {group !== "none" && <MemberSectionHeader label={section.label} count={section.items.length} />}
+              {group !== "none" && (
+                <div className="xl:col-span-2">
+                  <MemberSectionHeader label={section.label} count={section.items.length} />
+                </div>
+              )}
           {section.items.map((m) => {
             const st = STATUS_LABEL[m.status] ?? { label: m.status, color: "var(--color-ink-400)" };
             const isExpanded = expandedId === m.id;
             return (
               <div key={m.id} className="card-paper p-4">
-                <div className="flex items-start gap-3">
+                <div className="flex items-start gap-3 xl:flex-wrap">
                   {/* アバター */}
                   <div className={`w-10 h-10 rounded-full flex items-center justify-center text-xl shrink-0 ${m.bgColor}`}>
                     {m.emoji}
@@ -398,8 +402,8 @@ export function AdminMembersScreen() {
                     )}
                   </div>
 
-                  {/* アクション */}
-                  <div className="flex gap-2 shrink-0">
+                  {/* アクション（2列表示のときは幅が狭いので、情報の下の段に移す） */}
+                  <div className="flex gap-2 shrink-0 xl:w-full xl:flex-wrap xl:pl-[52px]">
                     <button
                       onClick={() => setDetailMemberId(m.id)}
                       className="flex items-center gap-1 px-3 py-1.5 rounded-2xl text-xs font-medium transition hover:opacity-80"
