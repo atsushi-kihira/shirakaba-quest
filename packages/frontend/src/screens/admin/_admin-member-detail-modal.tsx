@@ -225,8 +225,8 @@ export function AdminMemberDetailModal({ member, onClose }: { member: AdminMembe
           <h3 className="text-sm font-semibold mb-2" style={H}>🤝 協働の状況</h3>
           {!detail ? <p className="text-xs" style={{ color: "var(--color-ink-400)" }}>読み込み中...</p> : (
             <div className="space-y-2.5 text-xs">
-              <p style={{ color: "var(--color-ink-600)" }}>1to1 完了：<strong>{detail.oneOnOneCompleted}</strong> 件　／　外部人脈：<strong>{detail.externalContacts.total}</strong> 件
-                <span style={{ color: "var(--color-ink-400)" }}>（詳細公開 {detail.externalContacts.full}・存在のみ {detail.externalContacts.existence}・非公開 {detail.externalContacts.private}）</span>
+              <p style={{ color: "var(--color-ink-600)" }}>1to1 完了：<strong>{detail.oneOnOneCompleted}</strong> 件　／　外部人脈：<strong>{detail.externalContacts.total}</strong> 件（非公開を除く）
+                <span style={{ color: "var(--color-ink-400)" }}>（詳細公開 {detail.externalContacts.full}・存在のみ {detail.externalContacts.existence}。このほか非公開 {detail.externalContacts.private}件）</span>
               </p>
               <Chips label="所属ギルド" empty="なし" items={detail.guilds.map((g) => `${g.emblemEmoji} ${g.name}${g.isLeader ? "（リーダー）" : ""}`)} />
               <Chips label="協働チーム" empty="なし"

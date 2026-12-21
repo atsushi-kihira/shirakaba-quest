@@ -7,6 +7,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { Loader2, Search, Gift, Users, ChevronRight, ChevronLeft, History, Star, Trash2, FileDown, Bookmark } from "lucide-react";
 import { ReferralPlanButton } from "@/components/referral-plan-save";
+import { SpecialtyPicker } from "@/components/specialty-picker";
 import { api, ApiError } from "@/lib/api";
 import { useSettings } from "@/hooks/use-settings";
 import { SearchJobsBanner, SEARCH_JOBS_KEY, type StartSearchResponse } from "./_search-jobs-banner";
@@ -1784,14 +1785,6 @@ function ContactSpecialtySearchPanel() {
     onError: (e) => setError(e instanceof ApiError ? e.message : "検索を始められませんでした"),
   });
 
-  const toggleSpecialty = (v: string) => {
-    setSpecialties((prev) => {
-      const next = new Set(prev);
-      next.has(v) ? next.delete(v) : next.add(v);
-      return next;
-    });
-  };
-
   return (
     <div>
       <AlreadyConnectedSection />
@@ -1800,24 +1793,7 @@ function ContactSpecialtySearchPanel() {
         <h2 className="text-sm font-bold mb-2" style={{ color: "var(--color-ink-800)" }}>① 専門分野で絞り込む</h2>
         {specialtyOptions.length > 0 ? (
           <>
-            <div className="flex flex-wrap gap-2 mb-2">
-              <button onClick={() => setSpecialties(new Set())}
-                className="text-xs font-medium px-3 py-1.5 rounded-full"
-                style={{
-                  background: specialties.size === 0 ? "var(--color-accent)" : "white",
-                  border: `1px solid ${specialties.size === 0 ? "var(--color-accent)" : "var(--color-paper-300)"}`,
-                  color: specialties.size === 0 ? "white" : "var(--color-ink-600)",
-                }}>すべて</button>
-              {specialtyOptions.map((s) => (
-                <button key={s} onClick={() => toggleSpecialty(s)}
-                  className="text-xs font-medium px-3 py-1.5 rounded-full"
-                  style={{
-                    background: specialties.has(s) ? "var(--color-paper-200)" : "white",
-                    border: `1px solid ${specialties.has(s) ? "var(--color-accent)" : "var(--color-paper-300)"}`,
-                    color: specialties.has(s) ? "var(--color-accent)" : "var(--color-ink-600)",
-                  }}>{s}</button>
-              ))}
-            </div>
+            <SpecialtyPicker options={specialtyOptions} selected={specialties} onChange={setSpecialties} />
             {specialties.size === 0 && (
               <p className="text-xs mb-4" style={{ color: "var(--color-ink-400)" }}>
                 「すべて」が選択されている間は、専門分野を問わずすべての人脈が検索対象になります

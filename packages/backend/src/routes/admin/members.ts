@@ -345,10 +345,11 @@ adminMemberRoutes.get("/:id/detail", async (c) => {
         .filter((m) => partnerIds.includes(m.id))
     : [];
 
+  // total は「非公開を除いた件数」（メンバー画面・マイページ・登録上限の判定と同じ数え方）
   const contactCounts = { total: 0, private: 0, existence: 0, full: 0 };
   for (const r of contactRows) {
     const n = Number(r.n);
-    contactCounts.total += n;
+    if (r.visibility !== "private") contactCounts.total += n;
     if (r.visibility === "private" || r.visibility === "existence" || r.visibility === "full") contactCounts[r.visibility] += n;
   }
 

@@ -116,12 +116,13 @@ export function MypageScreen() {
     enabled: !isAdminOnly,
   });
 
-  // 外部人脈の登録件数（人脈の管理ページと同じデータ）
+  // 外部人脈の登録件数（人脈の管理ページと同じデータ。非公開はメモ用途のため、件数に含めない）
   const { data: externalContactsData } = useQuery({
     queryKey: ["collab", "contacts"],
-    queryFn: () => api.get<{ data: unknown[] }>("/collab/contacts"),
+    queryFn: () => api.get<{ data: { visibility: string }[] }>("/collab/contacts"),
     enabled: !isAdminOnly && approved,
   });
+  const externalContactCount = (externalContactsData?.data ?? []).filter((c) => c.visibility !== "private").length;
 
   // 管理者の場合はadminMemberData、それ以外はmemberData
   const adminMember = adminMemberData?.data ?? null;
@@ -708,7 +709,7 @@ export function MypageScreen() {
                 <h2 className="text-base font-semibold" style={{ fontFamily: "var(--font-klee)" }}>📇 外部人脈</h2>
                 {externalContactsData && (
                   <span className="text-xs font-bold shrink-0 ml-2" style={{ color: "var(--color-accent)" }}>
-                    {externalContactsData.data.length}件 登録済み
+                    {externalContactCount}件 登録済み（非公開を除く）
                   </span>
                 )}
               </div>
