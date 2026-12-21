@@ -91,8 +91,21 @@ const NORMALIZED_KEYWORDS: { key: string; weight: number; words: string[] }[] = 
   words: c.keywords.map(normalizeSpecialtyText).filter((w) => w.length > 0),
 }));
 
-/** 専門分野1つを、カテゴリーに分ける（キーワードに当てはまった長さの合計が大きいカテゴリーへ。どこにも当てはまらなければ「その他」） */
-export function classifySpecialty(specialty: string): string {
+/** 管理者が手動で決めた分類（専門分野の文字列 → カテゴリーのkey）。自動の分類より優先する */
+export type SpecialtyOverrides = Record<string, string>;
+
+/** 選べるカテゴリーの一覧（「その他」を含む） */
+export const SPECIALTY_CATEGORY_CHOICES: { key: string; label: string }[] = [
+  ...SPECIALTY_CATEGORIES.map((c) => ({ key: c.key, label: c.label })),
+  OTHER_CATEGORY,
+];
+
+export function isSpecialtyCategoryKey(key: string): boolean {
+  return SPECIALTY_CATEGORY_CHOICES.some((c) => c.key === key);
+}
+
+/** キーワードによる自動の分類（手動の上書きは見ない） */
+export function autoClassifySpecialty(specialty: string): string {
   const text = normalizeSpecialtyText(specialty);
   if (!text) return OTHER_CATEGORY.key;
   let best = OTHER_CATEGORY.key;
@@ -110,18 +123,24 @@ export function classifySpecialty(specialty: string): string {
   return best;
 }
 
+/** 専門分野1つを、カテゴリーに分ける（管理者の手動の分類があればそれを使う。なければキーワードによる自動の分類。どこにも当てはまらなければ「その他」） */
+export function classifySpecialty(specialty: string, overrides?: SpecialtyOverrides): string {
+  const manual = overrides?.[specialty];
+  if (manual && isSpecialtyCategoryKey(manual)) return manual;
+  return autoClassifySpecialty(specialty);
+}
+
 export type SpecialtyGroup = { key: string; label: string; specialties: string[] };
 
 /** 専門分野の一覧を、カテゴリーごとにまとめる（カテゴリーの並びは固定。中の専門分野は五十音順。「その他」は最後） */
-export function groupSpecialties(options: string[]): SpecialtyGroup[] {
+export function groupSpecialties(options: string[], overrides?: SpecialtyOverrides): SpecialtyGroup[] {
   const map = new Map<string, string[]>();
   for (const s of options) {
-    const k = classifySpecialty(s);
+    const k = classifySpecialty(s, overrides);
     const list = map.get(k);
     if (list) list.push(s); else map.set(k, [s]);
   }
-  const defs = [...SPECIALTY_CATEGORIES.map((c) => ({ key: c.key, label: c.label })), OTHER_CATEGORY];
-  return defs
+  return SPECIALTY_CATEGORY_CHOICES
     .filter((d) => map.has(d.key))
     .map((d) => ({ key: d.key, label: d.label, specialties: map.get(d.key)!.sort((a, b) => a.localeCompare(b, "ja")) }));
 }
@@ -155,7 +174,7 @@ export type SpecialtySearchResult = { exact: string[]; near: string[] };
  *   exact … キーワード（空白で区切った言葉すべて）を含むもの
  *   near  … 含まないが、似ている・同じカテゴリーのキーワードに近いもの（似ている順）
  */
-export function searchSpecialties(query: string, options: string[]): SpecialtySearchResult {
+export function searchSpecialties(query: string, options: string[], overrides?: SpecialtyOverrides): SpecialtySearchResult {
   const tokens = query.split(/[\s\u3000]+/).map(normalizeSpecialtyText).filter((t) => t.length > 0);
   if (tokens.length === 0) return { exact: [], near: [] };
   const whole = tokens.join("");
@@ -179,7 +198,7 @@ export function searchSpecialties(query: string, options: string[]): SpecialtySe
   const near: { s: string; score: number }[] = [];
   for (const { s, norm } of rest) {
     const sim = Math.max(similarity(whole, norm), ...tokens.map((t) => similarity(t, norm)));
-    const sameCategory = relatedCategories.size > 0 && relatedCategories.has(classifySpecialty(s));
+    const sameCategory = relatedCategories.size > 0 && relatedCategories.has(classifySpecialty(s, overrides));
     if (sim >= 0.3 || sameCategory) near.push({ s, score: sim + (sameCategory ? 0.1 : 0) });
   }
   near.sort((a, b) => b.score - a.score || a.s.localeCompare(b.s, "ja"));

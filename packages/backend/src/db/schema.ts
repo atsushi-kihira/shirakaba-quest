@@ -92,6 +92,13 @@ export const memberBigCategories = sqliteTable(
   (t) => [uniqueIndex("uniq_member_big_categories_name").on(t.name)]
 );
 
+// ---- 人脈検索の専門分野のカテゴリー分けを、管理者が手動で直した結果（専門分野ごとに1行） ----
+export const specialtyCategoryOverrides = sqliteTable("specialty_category_overrides", {
+  specialty:   text("specialty").primaryKey(),
+  categoryKey: text("category_key").notNull(), // shared/specialty-categories.ts のカテゴリーkey
+  updatedAt:   integer("updated_at").notNull(),
+});
+
 // ---- サポートチーム（運営を支える役割） ----
 export const supportRoles = sqliteTable("support_roles", {
   id:          text("id").primaryKey(),

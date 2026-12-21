@@ -6,10 +6,13 @@
 // =============================================================
 import { useMemo, useState } from "react";
 import { ChevronDown, Search, X } from "lucide-react";
-import { groupSpecialties, searchSpecialties } from "@/lib/specialty-categories";
+import { groupSpecialties, searchSpecialties } from "@shared/specialty-categories";
+import type { SpecialtyOverrides } from "@shared/specialty-categories";
 
 type Props = {
   options: string[];
+  /** 管理者が手動で決めた分類（なければ自動の分類） */
+  overrides?: SpecialtyOverrides;
   selected: Set<string>;
   onChange: (next: Set<string>) => void;
 };
@@ -28,13 +31,13 @@ function Chip({ label, active, onClick }: { label: string; active: boolean; onCl
   );
 }
 
-export function SpecialtyPicker({ options, selected, onChange }: Props) {
+export function SpecialtyPicker({ options, overrides, selected, onChange }: Props) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [nearLimit, setNearLimit] = useState(NEAR_PAGE);
 
-  const groups = useMemo(() => groupSpecialties(options), [options]);
-  const result = useMemo(() => searchSpecialties(query, options), [query, options]);
+  const groups = useMemo(() => groupSpecialties(options, overrides), [options, overrides]);
+  const result = useMemo(() => searchSpecialties(query, options, overrides), [query, options, overrides]);
   const searching = query.trim().length > 0;
 
   const toggleOne = (s: string) => {

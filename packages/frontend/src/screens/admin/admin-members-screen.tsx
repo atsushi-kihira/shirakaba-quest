@@ -244,6 +244,12 @@ export function AdminMembersScreen() {
         <span className="px-3 py-1.5 rounded-full text-xs font-medium text-white" style={{ background: "var(--color-brand)" }}>設定する →</span>
       </Link>
 
+      <Link to="/admin/members/specialty-categories"
+        className="mb-4 px-4 py-3 rounded-2xl text-sm flex items-center gap-3 flex-wrap hover:opacity-90 transition" style={{ background: "var(--color-paper-200)", color: "var(--color-ink-700)" }}>
+        <span className="flex-1 min-w-0">🏷️ <b>専門分野のカテゴリー分け</b>（人脈検索の「専門分野で絞り込む」で、専門分野をまとめるカテゴリーを直します）</span>
+        <span className="px-3 py-1.5 rounded-full text-xs font-medium text-white" style={{ background: "var(--color-brand)" }}>直す →</span>
+      </Link>
+
       {unsetPrefectureCount > 0 && (
         <div className="mb-4 px-4 py-3 rounded-2xl text-sm flex items-center gap-3 flex-wrap" style={{ background: "var(--color-paper-200)", color: "var(--color-ink-700)" }}>
           <span className="flex-1 min-w-0">

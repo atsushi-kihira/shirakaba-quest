@@ -9,6 +9,7 @@
 // GET  /api/enishi/contacts/specialties → 人脈検索の専門分野フィルタ候補（全メンバーの外部人脈から集計）
 // POST /api/enishi/search/contacts → 人脈検索（紹介の道筋ではなく、条件に合う人物の横断検索）
 // =============================================================
+import { loadSpecialtyOverrides } from "../services/specialty-categories.ts";
 import { Hono, type Context } from "hono";
 import { and, eq, desc, gt, inArray, ne, or } from "drizzle-orm";
 import { createDb, schema } from "../db/index.ts";
@@ -607,7 +608,11 @@ enishiRoutes.get("/contacts/specialties", async (c) => {
     .all();
   const specialties = [...new Set(rows.map((r) => r.specialty?.trim()).filter((s): s is string => !!s))]
     .sort((a, b) => a.localeCompare(b, "ja"));
-  return c.json({ data: specialties });
+  // 管理者が手動で直したカテゴリー分け（ここに出す専門分野のぶんだけ返す）
+  const allOverrides = await loadSpecialtyOverrides(db);
+  const overrides: Record<string, string> = {};
+  for (const s of specialties) if (allOverrides[s]) overrides[s] = allOverrides[s];
+  return c.json({ data: specialties, overrides });
 });
 
 // ---- GET /api/enishi/contacts/owners ---- 人脈検索で「特定のメンバーの外部人脈」を選ぶための、人脈を公開しているメンバー一覧

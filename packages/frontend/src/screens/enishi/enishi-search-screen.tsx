@@ -1513,12 +1513,12 @@ function GiverToMembersPanel() {
 // 誰かに貢献する・紹介の道筋をさがすものではなく、条件に合う人物を全メンバーの外部人脈から
 // 純粋に横断検索する視点。到達方法（次数）の概念はない。
 
-function useContactSearchSpecialtyOptions(): string[] {
+function useContactSearchSpecialtyOptions(): { options: string[]; overrides: Record<string, string> } {
   const { data } = useQuery({
     queryKey: ["enishi", "contacts", "specialties"],
-    queryFn: () => api.get<{ data: string[] }>("/enishi/contacts/specialties"),
+    queryFn: () => api.get<{ data: string[]; overrides?: Record<string, string> }>("/enishi/contacts/specialties"),
   });
-  return data?.data ?? [];
+  return { options: data?.data ?? [], overrides: data?.overrides ?? {} };
 }
 
 // ---- 人脈検索：絞り込みの方法の切り替え（専門分野で絞り込む／メンバーのUSPから絞り込む） ----
@@ -1759,7 +1759,7 @@ const CONTACT_SEARCH_SCOPE_OPTIONS: { value: ContactSearchScope; title: string; 
 ];
 
 function ContactSpecialtySearchPanel() {
-  const specialtyOptions = useContactSearchSpecialtyOptions();
+  const { options: specialtyOptions, overrides: specialtyOverrides } = useContactSearchSpecialtyOptions();
 
   const [specialties, setSpecialties] = useState<Set<string>>(new Set());
   const [freeText, setFreeText] = useState("");
@@ -1793,7 +1793,7 @@ function ContactSpecialtySearchPanel() {
         <h2 className="text-sm font-bold mb-2" style={{ color: "var(--color-ink-800)" }}>① 専門分野で絞り込む</h2>
         {specialtyOptions.length > 0 ? (
           <>
-            <SpecialtyPicker options={specialtyOptions} selected={specialties} onChange={setSpecialties} />
+            <SpecialtyPicker options={specialtyOptions} overrides={specialtyOverrides} selected={specialties} onChange={setSpecialties} />
             {specialties.size === 0 && (
               <p className="text-xs mb-4" style={{ color: "var(--color-ink-400)" }}>
                 「すべて」が選択されている間は、専門分野を問わずすべての人脈が検索対象になります

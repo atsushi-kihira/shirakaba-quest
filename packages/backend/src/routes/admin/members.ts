@@ -26,7 +26,7 @@
 // =============================================================
 import { Hono } from "hono";
 import { addMemberToScopedSeries } from "../../services/meeting-participants.ts";
-import { and, eq, gt, inArray, or, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, ne, or, sql } from "drizzle-orm";
 import { createDb, schema } from "../../db/index.ts";
 import { MailService } from "../../services/mailer.ts";
 import { getFrontendUrl } from "../../services/frontendUrl.ts";
@@ -49,6 +49,8 @@ import {
 } from "../../services/member-roles.ts";
 import type { Env, Variables } from "../../types.ts";
 import type { Skill } from "@shared/types";
+import { SPECIALTY_CATEGORY_CHOICES, autoClassifySpecialty, isSpecialtyCategoryKey } from "@shared/specialty-categories";
+import { loadSpecialtyOverrides } from "../../services/specialty-categories.ts";
 
 export const adminMemberRoutes = new Hono<{ Bindings: Env; Variables: Variables }>();
 
@@ -603,6 +605,58 @@ adminMemberRoutes.delete("/:id", async (c) => {
   return c.json({ ok: true });
 });
 
+
+// -------------------------------------------------------------
+// 人脈検索の専門分野のカテゴリー分け（キーワードによる自動の分類を、管理者が手動で直す）
+// GET /api/admin/members/specialty-categories — 専門分野の一覧（人脈の件数・自動の分類・手動の分類つき）と、選べるカテゴリー
+// PUT /api/admin/members/specialty-categories — body: { specialties: string[], categoryKey: string | null }
+//       選んだ専門分野の分類を、まとめて変える。categoryKey が null なら、手動の分類をやめて自動の分類に戻す
+// 一覧に出すのは、公開している人脈（非公開をのぞく）に入っている専門分野だけ
+// -------------------------------------------------------------
+adminMemberRoutes.get("/specialty-categories", async (c) => {
+  const db = createDb(c.env.DB);
+  const [rows, overrides] = await Promise.all([
+    db.select({ specialty: schema.externalContacts.specialty }).from(schema.externalContacts)
+      .where(ne(schema.externalContacts.visibility, "private")).all(),
+    loadSpecialtyOverrides(db),
+  ]);
+  const counts = new Map<string, number>();
+  for (const r of rows) {
+    const sp = r.specialty?.trim();
+    if (sp) counts.set(sp, (counts.get(sp) ?? 0) + 1);
+  }
+  const specialties = [...counts.entries()]
+    .map(([name, count]) => {
+      const autoKey = autoClassifySpecialty(name);
+      const manualKey = overrides[name] ?? null;
+      return { name, count, autoKey, manualKey, key: manualKey ?? autoKey };
+    })
+    .sort((a, b) => a.name.localeCompare(b.name, "ja"));
+  return c.json({ data: { categories: SPECIALTY_CATEGORY_CHOICES, specialties } });
+});
+
+adminMemberRoutes.put("/specialty-categories", async (c) => {
+  const db = createDb(c.env.DB);
+  const body = await c.req.json<{ specialties?: unknown; categoryKey?: unknown }>().catch(() => ({} as { specialties?: unknown; categoryKey?: unknown }));
+  const list = Array.isArray(body.specialties) ? [...new Set(body.specialties.filter((x): x is string => typeof x === "string" && x.trim().length > 0).map((x) => x.trim()))] : [];
+  const key = body.categoryKey === null ? null : typeof body.categoryKey === "string" ? body.categoryKey : undefined;
+  if (list.length === 0 || list.length > 500 || key === undefined || (key !== null && !isSpecialtyCategoryKey(key))) {
+    return c.json({ error: { code: "invalid_input", message: "分類の指定が正しくありません。画面を開き直してください" } }, 400);
+  }
+  const now = Math.floor(Date.now() / 1000);
+  const ops = list.map((sp) => {
+    // 自動の分類と同じ場所へ移すときは、手動の指定は残さない（「手動で変えたもの」に数えないため）
+    if (key === null || key === autoClassifySpecialty(sp)) {
+      return db.delete(schema.specialtyCategoryOverrides).where(eq(schema.specialtyCategoryOverrides.specialty, sp));
+    }
+    return db.insert(schema.specialtyCategoryOverrides).values({ specialty: sp, categoryKey: key, updatedAt: now })
+      .onConflictDoUpdate({ target: schema.specialtyCategoryOverrides.specialty, set: { categoryKey: key, updatedAt: now } });
+  });
+  for (let i = 0; i < ops.length; i += 50) {
+    await db.batch(ops.slice(i, i + 50) as [typeof ops[number], ...typeof ops]);
+  }
+  return c.json({ ok: true, updated: list.length });
+});
 
 function parseJson<T>(str: string | null | undefined, fallback: T): T {
   if (!str) return fallback;
