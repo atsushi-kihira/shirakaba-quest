@@ -25,7 +25,7 @@ export function TeamDraftsScreen() {
   const drafts = data?.data ?? [];
 
   return (
-    <div className="max-w-2xl mx-auto px-4 py-6">
+    <div className="max-w-2xl lg:max-w-5xl mx-auto px-4 py-6">
       <div className="flex items-center gap-3 mb-2">
         <Link to="/collab" className="w-9 h-9 rounded-xl flex items-center justify-center" style={{ background: "var(--color-paper-200)" }} aria-label="協働マップに戻る">
           <ChevronLeft size={20} style={{ color: "var(--color-ink-600)" }} />
@@ -54,7 +54,7 @@ export function TeamDraftsScreen() {
           <p className="text-xs" style={{ color: "var(--color-ink-500)" }}>「新しいチーム案を作る」から、気になる組み合わせを試してみましょう</p>
         </div>
       ) : (
-        <div className="space-y-2">
+        <div className="space-y-2 lg:space-y-0 lg:grid lg:grid-cols-2 lg:gap-3 lg:items-start">
           {drafts.map((d) => (
             <Link key={d.id} to={`/collab/drafts/${d.id}`} className="card-paper rounded-2xl px-4 py-3 flex items-center gap-3 transition active:opacity-80">
               <span className="text-2xl shrink-0">🧪</span>

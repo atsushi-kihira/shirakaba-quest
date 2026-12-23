@@ -108,6 +108,8 @@ export function TrainingMemberPanel({ reports, reportIndex, personKey, lookups, 
         </p>
       )}
 
+      {/* 受講の状況とアドバイスは、広い画面では横に並べる */}
+      <div className={viewpointItems.length > 0 ? "space-y-4 xl:space-y-0 xl:grid xl:grid-cols-2 xl:gap-5 xl:items-start" : "space-y-4"}>
       {first && (
         <section>
           <h3 className="font-semibold text-sm mb-2" style={{ color: "var(--color-ink-800)" }}>🎯 入会初期の「受ける時期」</h3>
@@ -194,6 +196,8 @@ export function TrainingMemberPanel({ reports, reportIndex, personKey, lookups, 
           </ul>
         </section>
       )}
+
+      </div>
 
       {hist.length >= 2 && (
         <CompareToggles months={hist.map((h) => h.ym)} hasYm={(m) => hist.some((h) => h.ym === m)} checked={compareChecked} onChange={setCompareChecked} />

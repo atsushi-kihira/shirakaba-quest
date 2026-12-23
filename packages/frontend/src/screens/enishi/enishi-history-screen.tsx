@@ -62,7 +62,7 @@ export function EnishiHistoryScreen() {
   }
 
   return (
-    <div className="px-4 py-6 pb-24 lg:px-0 lg:pb-6 max-w-3xl mx-auto">
+    <div className="px-4 py-6 pb-24 lg:px-0 lg:pb-6 max-w-3xl lg:max-w-5xl mx-auto">
       <div className="flex items-center justify-between gap-2 mb-1">
         <h1 className="text-xl font-semibold flex items-center gap-2" style={{ fontFamily: "var(--font-klee)", color: "var(--color-ink-900)" }}>
           📜 {termEnishi}さがしの検索履歴
@@ -102,7 +102,7 @@ export function EnishiHistoryScreen() {
             )}
           </div>
 
-          <div className="space-y-2.5">
+          <div className="space-y-2.5 lg:space-y-0 lg:grid lg:grid-cols-2 lg:gap-2.5 lg:items-start">
             {items.map((item) => (
               <div key={item.id} className="card-paper rounded-2xl p-3.5 flex items-center gap-3">
                 <input type="checkbox" checked={selected.has(item.id)} onChange={() => toggle(item.id)} className="shrink-0" />

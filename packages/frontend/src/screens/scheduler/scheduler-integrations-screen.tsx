@@ -120,7 +120,7 @@ export function SchedulerIntegrationsScreen() {
   }
 
   return (
-    <div className="max-w-lg mx-auto px-4 py-6">
+    <div className="max-w-lg lg:max-w-5xl mx-auto px-4 py-6">
       <button
         onClick={() => navigate("/scheduler")}
         className="flex items-center gap-1.5 text-sm mb-6"
@@ -162,6 +162,9 @@ export function SchedulerIntegrationsScreen() {
         </div>
       )}
 
+      {/* PCでは2列：左＝Google、右＝Zoomと会議ツールの選び方（スマホは従来どおり縦に並ぶ） */}
+      <div className="lg:grid lg:grid-cols-2 lg:gap-6 lg:items-start">
+      <div className="min-w-0">
       {/* Google カレンダー連携カード（複数アカウント対応） */}
       <GoogleAccountsCard
         accounts={googleAccounts}
@@ -188,6 +191,8 @@ export function SchedulerIntegrationsScreen() {
         />
       )}
 
+      </div>
+      <div className="min-w-0">
       {/* Zoom 連携カード */}
       <IntegrationCard
         icon="🎥"
@@ -207,10 +212,12 @@ export function SchedulerIntegrationsScreen() {
 
       {/* 会議ツールの選び方（GoogleとZoomの両方を連携しているときだけ） */}
       {googleAccounts.length > 0 && zoomStatus?.connected && <ConferencePreferenceCard />}
+      </div>
+      </div>
 
       {/* 次のステップ */}
       {(googleAccounts.length > 0 || zoomStatus?.connected) && (
-        <div className="mt-6">
+        <div className="mt-6 lg:max-w-sm">
           <button
             onClick={() => navigate("/scheduler/settings")}
             className="w-full py-3 rounded-2xl text-sm font-bold text-white flex items-center justify-center gap-2"

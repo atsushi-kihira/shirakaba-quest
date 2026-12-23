@@ -185,7 +185,7 @@ export function PublicBookingPage() {
     <div className="min-h-screen" style={{ background: "var(--color-paper-50)" }}>
       {/* ヘッダー */}
       <div style={{ background: "white", borderBottom: "1px solid var(--color-paper-300)" }}>
-        <div className="max-w-2xl mx-auto px-4 py-4">
+        <div className="max-w-2xl lg:max-w-5xl mx-auto px-4 py-4">
           <div className="flex items-center gap-3">
             <div
               className="w-12 h-12 rounded-full flex items-center justify-center text-2xl flex-shrink-0"
@@ -211,7 +211,7 @@ export function PublicBookingPage() {
       </div>
 
       {/* ログイン誘導 / ログイン中バッジ */}
-      <div className="max-w-2xl mx-auto px-4 pt-4">
+      <div className="max-w-2xl lg:max-w-5xl mx-auto px-4 pt-4">
         {token ? (
           <div className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs"
             style={{ background: "rgba(90,140,92,0.08)", color: "var(--color-success)" }}>
@@ -264,7 +264,10 @@ export function PublicBookingPage() {
           </p>
         </div>
       ) : (
-      <div className="max-w-2xl mx-auto px-4 py-6">
+      <div className="max-w-2xl lg:max-w-5xl mx-auto px-4 py-6">
+        {/* PCでは2列：左＝カレンダー、右＝あなたの予定・選んだ日時と予約ボタン（スマホは従来どおり縦に並ぶ） */}
+        <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-6">
+        <div className="min-w-0">
         <div
           className="rounded-2xl p-4 mb-4"
           style={{ background: "white", border: "1px solid var(--color-paper-300)" }}
@@ -299,6 +302,8 @@ export function PublicBookingPage() {
           />
         </div>
 
+        </div>
+        <div className="min-w-0">
         {/* 自分の予定一覧（カレンダー上は文字数が限られて読みにくいため、タイトルが読める形でも表示する） */}
         {token && showMyEvents && myEvents.length > 0 && (
           <div className="rounded-2xl p-4 mb-4" style={{ background: "white", border: "1px solid var(--color-paper-300)" }}>
@@ -353,7 +358,7 @@ export function PublicBookingPage() {
         {/* 選択中スロットの確認・次へ */}
         {selectedSlot && (
           <div
-            className="rounded-2xl p-4 mb-4 sticky bottom-4"
+            className="rounded-2xl p-4 mb-4 sticky bottom-4 lg:bottom-auto lg:top-4"
             style={{
               background: "white",
               border: "2px solid var(--color-success)",
@@ -382,6 +387,9 @@ export function PublicBookingPage() {
             </button>
           </div>
         )}
+
+        </div>
+        </div>
 
         {/* フッター */}
         <p className="text-center text-xs mt-8" style={{ color: "#94A3B8" }}>

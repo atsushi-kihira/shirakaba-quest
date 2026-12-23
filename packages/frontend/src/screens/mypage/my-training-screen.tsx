@@ -40,7 +40,7 @@ export function MyTrainingScreen() {
   });
 
   return (
-    <div className="max-w-3xl mx-auto px-4 py-6 pb-24 space-y-5">
+    <div className="max-w-3xl lg:max-w-5xl mx-auto px-4 py-6 pb-24 space-y-5">
       <Link to="/me" className="inline-flex items-center gap-1.5 text-sm" style={{ color: "var(--color-ink-500)" }}>
         <ArrowLeft size={16} />マイページに戻る
       </Link>

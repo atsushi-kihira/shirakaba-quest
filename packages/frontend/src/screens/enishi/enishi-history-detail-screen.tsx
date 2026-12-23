@@ -53,7 +53,7 @@ export function EnishiHistoryDetailScreen() {
   }
 
   return (
-    <div className="px-4 py-6 pb-24 lg:px-0 lg:pb-6 max-w-3xl mx-auto">
+    <div className="px-4 py-6 pb-24 lg:px-0 lg:pb-6 max-w-3xl lg:max-w-6xl mx-auto">
       <div className="flex items-center justify-between gap-2 mb-1">
         <h1 className="text-lg font-semibold" style={{ fontFamily: "var(--font-klee)", color: "var(--color-ink-900)" }}>
           {detail?.title ?? "検索履歴"}
@@ -78,7 +78,7 @@ export function EnishiHistoryDetailScreen() {
             <span className="text-xs font-medium" style={{ color: "var(--color-ink-600)" }}>表示件数</span>
             <PageSizeSelect value={pageSize} onChange={setPageSize} />
           </div>
-          <ResultGroups result={result} historyId={detail.id} mode={detail.mode} pageSize={pageSize}
+          <ResultGroups result={result} historyId={detail.id} mode={detail.mode} pageSize={pageSize} wide
             onToggleGoodMatch={toggleGoodMatch} onRemoveTransacted={removeTransacted} onRemoveHidden={removeHidden} onRemoveIntroduced={removeIntroduced}
             onCardsRemoved={handleCardsRemoved} />
         </>

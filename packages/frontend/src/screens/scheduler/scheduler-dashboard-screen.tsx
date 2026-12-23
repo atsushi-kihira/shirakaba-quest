@@ -57,7 +57,7 @@ export function SchedulerDashboardScreen() {
     }).format(new Date(utcStr));
 
   return (
-    <div className="max-w-lg mx-auto px-4 py-6">
+    <div className="max-w-lg lg:max-w-5xl mx-auto px-4 py-6">
       <h1 className="text-2xl font-bold mb-2" style={{ color: "var(--color-ink-900)" }}>
         🗓️ カレンダー/会議ツール設定
       </h1>
@@ -65,6 +65,9 @@ export function SchedulerDashboardScreen() {
         公開URLを共有して、外部からの予約を受け付けましょう
       </p>
 
+      {/* PCでは2列：左＝公開URL・状態、右＝直近の予約・設定（スマホは従来どおり縦に並ぶ） */}
+      <div className="lg:grid lg:grid-cols-2 lg:gap-8 lg:items-start">
+      <div className="min-w-0">
       {/* Google連携が未設定・連携切れの場合は、共有前に連携を促す */}
       {publicUrl && google && !google.connected && <GoogleNotConnectedWarning />}
 
@@ -130,6 +133,8 @@ export function SchedulerDashboardScreen() {
         </div>
       </div>
 
+      </div>
+      <div className="min-w-0">
       {/* 直近の予約 */}
       {upcomingBookings.length > 0 && (
         <section className="mb-6">
@@ -198,6 +203,8 @@ export function SchedulerDashboardScreen() {
             <span className="ml-auto text-xs" style={{ color: "var(--color-ink-400)" }}>→</span>
           </button>
         ))}
+      </div>
+      </div>
       </div>
     </div>
   );

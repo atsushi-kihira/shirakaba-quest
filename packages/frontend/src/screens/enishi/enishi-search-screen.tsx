@@ -324,10 +324,12 @@ function MemberInfoPreview({ memberId }: { memberId: string }) {
   );
 }
 
-export function ResultGroups({ result, historyId, mode, pageSize, readOnly, onToggleGoodMatch, onRemoveTransacted, onRemoveHidden, onRemoveIntroduced, onCardsRemoved }: {
+export function ResultGroups({ result, historyId, mode, pageSize, readOnly, wide, onToggleGoodMatch, onRemoveTransacted, onRemoveHidden, onRemoveIntroduced, onCardsRemoved }: {
   result: SearchResult; historyId: string; mode: "for-me" | "giver" | "contact-search"; pageSize: number;
   /** 閲覧専用（途中の結果）。「良い候補」「繋がりました」「削除」などの操作ボタンを出さない */
   readOnly?: boolean;
+  /** 幅の広い画面（履歴の詳細・途中の結果）で、結果のカードを2列に並べる */
+  wide?: boolean;
   onToggleGoodMatch: (cardId: string, goodMatch: boolean) => void;
   onRemoveTransacted: (candidateId: string) => void;
   onRemoveHidden: (candidateId: string) => void;
@@ -454,7 +456,7 @@ export function ResultGroups({ result, historyId, mode, pageSize, readOnly, onTo
             </span>
             <span className="text-sm font-bold" style={{ fontFamily: "var(--font-klee)", color: "var(--color-ink-800)" }}>{g.label}</span>
           </div>
-          <div className="space-y-3">
+          <div className={wide ? "space-y-3 lg:space-y-0 lg:grid lg:grid-cols-2 lg:gap-3 lg:items-start" : "space-y-3"}>
             {g.results.map((r) => (
               <ResultRow key={r.cardId} r={r} historyId={historyId} mode={mode} readOnly={readOnly}
                 onToggleGoodMatch={onToggleGoodMatch} onRemoveTransacted={onRemoveTransacted} onRemoveHidden={onRemoveHidden} onRemoveIntroduced={onRemoveIntroduced}

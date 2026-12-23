@@ -58,7 +58,7 @@ export function MeetingGroupsScreen() {
   });
 
   return (
-    <div className="px-4 py-6 pb-24 max-w-xl mx-auto">
+    <div className="px-4 py-6 pb-24 max-w-xl lg:max-w-5xl mx-auto">
       <div className="flex items-center gap-3 mb-5">
         <button onClick={() => navigate(-1)} className="p-2 rounded-2xl hover:opacity-70" style={{ background: "var(--color-paper-200)" }} aria-label="戻る">
           <ChevronLeft size={18} style={{ color: "var(--color-ink-600)" }} />
@@ -66,6 +66,9 @@ export function MeetingGroupsScreen() {
         <h1 className="text-xl font-semibold" style={{ fontFamily: "var(--font-klee)", color: "var(--color-ink-900)" }}>グループ</h1>
       </div>
 
+      {/* PCでは2列：左＝説明と新規作成、右＝グループの一覧（スマホは従来どおり縦に並ぶ） */}
+      <div className="lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-6 lg:items-start">
+      <div className="min-w-0">
       <p className="text-xs mb-4 px-3 py-2.5 rounded-xl leading-relaxed" style={{ background: "rgba(212,160,59,0.12)", color: "var(--color-ink-600)" }}>
         💡 よく声をかける人たちを、メンバーも外部ゲストもまとめて「グループ」にしておくと、ミーティングや定例会を主催するときに、グループを選ぶだけで招待できます。
         グループは、あなただけが使えます。グループに人を追加すると、そのグループで作った<b>まだ終わっていないミーティング・定例会（確定済みの回も）</b>にも、自動で招待が届きます。グループから外すと、これから開催される回からも外れます。
@@ -89,6 +92,8 @@ export function MeetingGroupsScreen() {
         {createError && <p className="text-xs" style={{ color: "var(--color-brand)" }}>{createError}</p>}
       </div>
 
+      </div>
+      <div className="min-w-0">
       {isLoading ? (
         <div className="flex justify-center py-10"><Loader2 className="animate-spin" size={22} style={{ color: "var(--color-ink-400)" }} /></div>
       ) : isError ? (
@@ -102,6 +107,8 @@ export function MeetingGroupsScreen() {
           ))}
         </div>
       )}
+      </div>
+      </div>
     </div>
   );
 }

@@ -89,6 +89,8 @@ export function MtlrMemberAnalysis({ name, points, chapterAvg, advice, monthHref
         </div>
       </div>
 
+      {/* 「目指すアドバイス」と「読み取れること」は、広い画面では横に並べる */}
+      <div className={plan && advice ? "space-y-5 xl:space-y-0 xl:grid xl:grid-cols-2 xl:gap-5 xl:items-start" : "space-y-5"}>
       {/* グリーン・90点を目指すアドバイス（黄色以下の人はグリーンへ、緑でも90点未満の人は90点以上へ） */}
       {plan && (
         <div className="card-paper p-5">
@@ -160,6 +162,8 @@ export function MtlrMemberAnalysis({ name, points, chapterAvg, advice, monthHref
           </p>
         </div>
       )}
+
+      </div>
 
       {/* グラフ */}
       <div>

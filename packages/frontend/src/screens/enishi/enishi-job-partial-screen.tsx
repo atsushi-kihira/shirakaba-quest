@@ -39,7 +39,7 @@ export function EnishiJobPartialScreen() {
   const progress = running && running.totalBatches > 0 ? `約${Math.min(99, Math.round(((running.doneBatches + running.failedBatches) / running.totalBatches) * 100))}%` : null;
 
   return (
-    <div className="px-4 py-6 pb-24 lg:px-0 lg:pb-6 max-w-3xl mx-auto">
+    <div className="px-4 py-6 pb-24 lg:px-0 lg:pb-6 max-w-3xl lg:max-w-6xl mx-auto">
       <div className="flex items-center justify-between gap-2 mb-1">
         <h1 className="text-lg font-semibold break-words min-w-0" style={{ fontFamily: "var(--font-klee)", color: "var(--color-ink-900)" }}>
           {running ? `「${running.label}」の途中の結果` : "検索の途中の結果"}
@@ -83,7 +83,7 @@ export function EnishiJobPartialScreen() {
           ) : (
             <>
               <div className="mt-4"><PageSizeSelect value={pageSize} onChange={setPageSize} /></div>
-              <ResultGroups result={running.result} historyId={`job-${id}`} mode={running.mode} pageSize={pageSize} readOnly
+              <ResultGroups result={running.result} historyId={`job-${id}`} mode={running.mode} pageSize={pageSize} readOnly wide
                 onToggleGoodMatch={noop} onRemoveTransacted={noop} onRemoveHidden={noop} onRemoveIntroduced={noop} onCardsRemoved={noop} />
             </>
           )}

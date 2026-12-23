@@ -38,7 +38,7 @@ export function OneOnOneMeetingScreen() {
   }
 
   return (
-    <div className="px-4 py-6 pb-24 max-w-xl mx-auto">
+    <div className="px-4 py-6 pb-24 max-w-xl lg:max-w-5xl mx-auto">
       <div className="flex items-center gap-3 mb-5">
         <button onClick={() => navigate(-1)} className="p-2 rounded-2xl hover:opacity-70"
           style={{ background: "var(--color-paper-200)" }}>
@@ -49,7 +49,7 @@ export function OneOnOneMeetingScreen() {
         </h1>
       </div>
 
-      <div className="grid grid-cols-2 gap-2 mb-5">
+      <div className="grid grid-cols-2 gap-2 mb-5 lg:max-w-xl">
         <button
           onClick={() => setMode("member")}
           disabled={!approved}
@@ -76,7 +76,7 @@ export function OneOnOneMeetingScreen() {
       </div>
 
       {prefill && (
-        <p className="text-xs mb-4 px-3 py-2 rounded-xl" style={{ background: "rgba(212,160,59,0.12)", color: "var(--color-ink-700)" }}>
+        <p className="text-xs mb-4 px-3 py-2 rounded-xl lg:max-w-xl" style={{ background: "rgba(212,160,59,0.12)", color: "var(--color-ink-700)" }}>
           📌 カレンダーで選んだ「{prefillLabel(prefill)}」を、候補日の1つとして入れます。申し込む画面で、ほかの候補日も足してください。
         </p>
       )}
@@ -111,7 +111,8 @@ function MemberOneOnOnePanel({ onDone, prefill }: { onDone: () => void; prefill:
     : members;
 
   return (
-    <div className="space-y-4">
+    <div className="lg:grid lg:grid-cols-2 lg:gap-8 lg:items-start">
+    <div className="space-y-4 min-w-0">
       <p className="text-xs" style={{ color: "var(--color-ink-400)" }}>
         「なかま」画面から1to1を申し込むのと同じ仕組みです。相手を選んで申し込んでください。
       </p>
@@ -183,7 +184,10 @@ function MemberOneOnOnePanel({ onDone, prefill }: { onDone: () => void; prefill:
         💡 相手の回答を待たずに、あなたが日時とZoom等の会議URLをその場で発行して申し込みたい場合は、こちらをご利用ください。
       </p>
 
-      <div className="mt-6 pt-5 border-t space-y-6" style={{ borderColor: "var(--color-paper-300)" }}>
+    </div>
+
+      {/* PCでは右の列に並べる */}
+      <div className="mt-6 pt-5 border-t space-y-6 min-w-0 lg:mt-0 lg:pt-0 lg:border-t-0" style={{ borderColor: "var(--color-paper-300)" }}>
         <InProgressOneOnOneSection />
         <OneOnOneHistorySection />
       </div>
@@ -222,7 +226,7 @@ function MemberOneOnOnePanel({ onDone, prefill }: { onDone: () => void; prefill:
 // ----------------------------------------------------------------
 function GuestOneOnOnePanel({ prefill }: { prefill: PrefillDateTime | null }) {
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 lg:max-w-xl">
       <p className="text-xs" style={{ color: "var(--color-ink-400)" }}>
         メンバー外の方との1to1は、相手を指定して招待リンクを発行し、URLをコピーするかメールで案内して調整できます。
       </p>

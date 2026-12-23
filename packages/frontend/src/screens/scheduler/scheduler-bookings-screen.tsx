@@ -77,7 +77,7 @@ export function SchedulerBookingsScreen() {
   }
 
   return (
-    <div className="max-w-lg mx-auto px-4 py-6">
+    <div className="max-w-lg lg:max-w-5xl mx-auto px-4 py-6">
       <button
         onClick={() => navigate("/scheduler")}
         className="flex items-center gap-1.5 text-sm mb-6"
@@ -91,8 +91,10 @@ export function SchedulerBookingsScreen() {
         📋 予約一覧
       </h1>
 
+      {/* PCでは2列：左＝今後の予約、右＝過去の予約 */}
+      <div className="lg:grid lg:grid-cols-2 lg:gap-8 lg:items-start">
       {/* 今後の予約 */}
-      <section className="mb-8">
+      <section className="mb-8 lg:mb-0 min-w-0">
         <h2 className="font-bold mb-3 flex items-center gap-2" style={{ color: "var(--color-ink-800)" }}>
           <CheckCircle2 size={16} style={{ color: "var(--color-success)" }} />
           今後の予約 ({upcoming.length}件)
@@ -112,7 +114,7 @@ export function SchedulerBookingsScreen() {
       </section>
 
       {/* 過去の予約 */}
-      <section>
+      <section className="min-w-0">
         <div className="flex items-center justify-between mb-3">
           <h2 className="font-bold" style={{ color: "var(--color-ink-800)" }}>
             過去の予約 ({past.length}件)
@@ -191,6 +193,7 @@ export function SchedulerBookingsScreen() {
           </button>
         )}
       </section>
+      </div>
     </div>
   );
 }
