@@ -329,10 +329,11 @@ export function MemberDetailScreen() {
       </div>
       {/* 本人が公開している、自分の略歴・GAINS・1to1シート（本人が「メンバーに公開」にしているときだけ出る）。
           表が縦に長いので、PCでは2列のあとに横いっぱいの幅で置く（スマホはプロフィールのすぐ下） */}
-      <div className="min-w-0 mb-4 lg:mb-0 lg:mt-4 lg:col-span-2 lg:row-start-4 empty:hidden"><PublicSelfSheetCard memberId={member.id} memberName={member.name} /></div>
+      <div className="min-w-0 mb-4 lg:mb-0 lg:mt-4 lg:col-span-2 lg:row-start-5 empty:hidden"><PublicSelfSheetCard memberId={member.id} memberName={member.name} /></div>
+      {/* もらった資料（略歴シート・GAINSシートなど）のメモ。登録した本人だけが見られる。
+          長くなるので、PCでは上の2列の下に横幅いっぱいで置いて、中の項目を2列に並べる（スマホの並び順は変わらない） */}
+      {!isSelf && <div className="min-w-0 mb-4 lg:mb-0 lg:mt-4 lg:col-span-2 lg:row-start-4"><ProfileSheetCard type="member" subjectId={member.id} subjectName={member.name} /></div>}
       <div className="min-w-0 lg:col-start-2 lg:row-start-1 lg:row-span-3">
-      {/* もらった資料（略歴シート・GAINSシートなど）のメモ。登録した本人だけが見られる */}
-      {!isSelf && <div className="mb-4"><ProfileSheetCard type="member" subjectId={member.id} subjectName={member.name} /></div>}
 
       {/* 協働情報 */}
       {(memberTeams.length > 0 || seedPartners.length > 0) && (

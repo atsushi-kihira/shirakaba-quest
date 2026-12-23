@@ -24,7 +24,7 @@ export function PublicSelfSheetCard({ memberId, memberName, admin = false }: { m
       <p className="text-xs mb-3" style={{ color: "var(--color-ink-500)" }}>
         {memberName}さんが、自分の略歴シート・GAINSシート・1to1シートから整理して、メンバーに公開している内容です。
       </p>
-      <ProfileSheetTable sheet={selfToFields(sheet)} hideKeys={sheet.contactLocked ? ["oneononeDate", "impression", "contactInfo"] : ["oneononeDate", "impression"]} />
+      <ProfileSheetTable sheet={selfToFields(sheet)} columns={!admin} hideKeys={sheet.contactLocked ? ["oneononeDate", "impression", "contactInfo"] : ["oneononeDate", "impression"]} />
       {sheet.contactLocked && (
         <p className="text-xs mt-2 flex items-center gap-1.5" style={{ color: "var(--color-ink-500)" }}>
           🔒 連絡手段は、1to1を完了すると見られます

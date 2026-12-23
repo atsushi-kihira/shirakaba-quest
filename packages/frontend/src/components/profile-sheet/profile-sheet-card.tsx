@@ -87,7 +87,7 @@ export function ProfileSheetCard({ type, subjectId, subjectName }: Props) {
         </div>
       ) : (
         <div className="mt-2">
-          <ProfileSheetTable sheet={sheet}
+          <ProfileSheetTable sheet={sheet} columns
             tagsNode={<TagLinks type={type} subjectId={subjectId} tags={sheet.tags} />}
             companyDescriptionNode={<CompanyDescription sheet={sheet} type={type} subjectId={subjectId} onError={setError} />}
             extraRows={[{

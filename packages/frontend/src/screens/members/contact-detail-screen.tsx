@@ -39,7 +39,7 @@ export function ContactDetailScreen() {
   });
 
   return (
-    <div className="px-4 py-6 pb-24 max-w-xl mx-auto">
+    <div className="px-4 py-6 pb-24 max-w-xl lg:max-w-5xl mx-auto">
       <button onClick={() => navigate("/members?tab=contacts")} className="flex items-center gap-1 text-sm mb-5" style={{ color: "var(--color-ink-500)" }}>
         <ChevronLeft size={16} /> 外部人脈の一覧へ
       </button>
@@ -54,8 +54,8 @@ export function ContactDetailScreen() {
           <Link to="/members?tab=contacts" className="text-sm underline" style={{ color: "var(--color-brand)" }}>外部人脈の一覧へ戻る</Link>
         </div>
       ) : (
-        <div className="space-y-4">
-          <section className="card-paper rounded-3xl p-5">
+        <div className="space-y-4 lg:space-y-0 lg:grid lg:grid-cols-2 lg:gap-4 lg:items-start">
+          <section className="card-paper rounded-3xl p-5 min-w-0">
             <p className="text-[11px] mb-1" style={{ color: "var(--color-ink-400)" }}>🌐 外部人脈</p>
             <h1 className="text-xl font-semibold" style={{ fontFamily: "var(--font-klee)", color: "var(--color-ink-900)" }}>{contact.name}</h1>
             <p className="text-xs mt-1" style={{ color: "var(--color-ink-500)" }}>
@@ -90,7 +90,7 @@ export function ContactDetailScreen() {
             </button>
           </section>
 
-          <section className="card-paper rounded-3xl p-5">
+          <section className="card-paper rounded-3xl p-5 min-w-0">
             <h2 className="text-sm font-semibold mb-1" style={{ color: "var(--color-ink-800)" }}>🎟️ ビジター招待候補</h2>
             <p className="text-xs mb-2.5" style={{ color: "var(--color-ink-500)" }}>
               定例会にビジターとして招待したい人は、招待予定の日・登録予定日・ステータスを記録できます（あなただけに見えます）。
@@ -98,7 +98,10 @@ export function ContactDetailScreen() {
             <VisitorCandidateButton contactId={contact.id} contactName={contact.name} showDates />
           </section>
 
-          <ProfileSheetCard type="contact" subjectId={contact.id} subjectName={contact.name} />
+          {/* 資料の要約は長くなるので、PCでは横幅いっぱいに置いて、中の項目を2列に並べる */}
+          <div className="lg:col-span-2 min-w-0">
+            <ProfileSheetCard type="contact" subjectId={contact.id} subjectName={contact.name} />
+          </div>
           {editing && <EditContactModal contact={contact} onClose={() => setEditing(false)} />}
         </div>
       )}

@@ -113,7 +113,7 @@ export function ReferralLinksPanel({ type, subjectId, subjectName }: Props) {
       ) : links.length === 0 ? (
         !running && <p className="text-xs" style={{ color: "var(--color-ink-300)" }}>まだ、ありません</p>
       ) : (
-        <ul className="space-y-1.5">
+        <ul className="space-y-1.5 lg:space-y-0 lg:grid lg:grid-cols-2 lg:gap-2 lg:items-start">
           {links.map((l) => (
             <li key={l.id} className="flex items-start gap-2 rounded-xl px-2.5 py-2"
               style={{
