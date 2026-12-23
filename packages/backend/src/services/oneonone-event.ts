@@ -58,8 +58,18 @@ export async function oneOnOneEventPoints(db: Db, eventCampaignId: string | null
 /**
  * ビジター（外部ゲスト）との1to1を実施したときに、主催メンバーへ、招待時に選んだイベントのポイントを付与する。
  * 「実施した」と主催者が確認した時点（人脈に追加／今回は追加しない）で、予約1件につき1回だけ付与する。
+ * ポイントの付与につまずいても、完了の記録は成立させる（失敗は記録に残し、0を返す）。
  */
 export async function awardVisitorOneOnOnePoints(db: Db, bookingId: string, hostMemberId: string): Promise<number> {
+  try {
+    return await awardVisitorPoints(db, bookingId, hostMemberId);
+  } catch (err) {
+    console.error(`[oneonone] ビジターとの1to1のポイント付与に失敗（booking=${bookingId}）`, err);
+    return 0;
+  }
+}
+
+async function awardVisitorPoints(db: Db, bookingId: string, hostMemberId: string): Promise<number> {
   const booking = await db.select({
     id: schema.bookings.id, guestMemberId: schema.bookings.guestMemberId, guestInviteId: schema.bookings.guestInviteId,
   }).from(schema.bookings)

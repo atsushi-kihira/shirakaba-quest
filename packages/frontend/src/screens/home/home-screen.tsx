@@ -1016,6 +1016,11 @@ export function HomeScreen() {
           <h2 className="text-sm font-semibold mb-2" style={{ fontFamily: "var(--font-klee)", color: "var(--color-brand)" }}>
             🌐 {termExternalGuest}との1to1、人脈に追加しませんか？
           </h2>
+          {dismissGuestFollowup.isError && (
+            <p className="text-xs px-3 py-2 rounded-xl mb-2" style={{ background: "rgba(181,56,75,0.08)", color: "var(--color-brand)" }}>
+              記録できませんでした。画面を開き直して、もう一度お試しください。
+            </p>
+          )}
           <div className="space-y-2">
             {guestFollowups.map((g) => {
               const dateStr = new Intl.DateTimeFormat("ja-JP", {

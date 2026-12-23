@@ -119,8 +119,10 @@ export function ExternalGuestOneOnOneSection() {
     b.status === "confirmed" && !b.externalContactId && !b.guestFollowupDismissedAt
     && (new Date(b.endAtUtc).getTime() <= nowMs || manuallyCompleted.has(b.id))
   );
+  // 予定時刻より前に実施して完了を記録した分は、「進行中」に戻さない
   const upcoming = external.filter((b) =>
-    b.status === "confirmed" && new Date(b.endAtUtc).getTime() > nowMs && !manuallyCompleted.has(b.id)
+    b.status === "confirmed" && !b.externalContactId && !b.guestFollowupDismissedAt
+    && new Date(b.endAtUtc).getTime() > nowMs && !manuallyCompleted.has(b.id)
   );
   const history = external
     .filter((b) => !needsAction.includes(b) && !upcoming.includes(b))
@@ -140,6 +142,12 @@ export function ExternalGuestOneOnOneSection() {
         <div className="mb-3">
           <PendingGuestInvitesList invites={pendingInvites} />
         </div>
+      )}
+
+      {dismissMutation.isError && (
+        <p className="text-xs px-3 py-2 rounded-xl mb-3" style={{ background: "rgba(181,56,75,0.08)", color: "var(--color-brand)" }}>
+          記録できませんでした。画面を開き直して、もう一度お試しください。
+        </p>
       )}
 
       {needsAction.length > 0 && (
@@ -264,7 +272,7 @@ export function ExternalGuestOneOnOneSection() {
                     <p className="text-sm font-medium truncate" style={{ color: "var(--color-ink-800)" }}>{b.guestName}さん</p>
                     <p className="text-xs" style={{ color: "var(--color-ink-400)" }}>
                       {fmtDate(b.startAtUtc)}
-                      {b.status === "cancelled" ? "・キャンセル済み" : b.externalContactId ? "・人脈登録済み" : b.guestFollowupOutcome === "not_held" ? "・実施せず" : b.guestFollowupDismissedAt ? "・追加しない を選択" : ""}
+                      {b.status === "cancelled" ? "・キャンセル済み" : b.externalContactId ? "・人脈登録済み" : b.guestFollowupOutcome === "not_held" ? "・実施せず" : b.guestFollowupDismissedAt ? "・完了（人脈には追加せず）" : ""}
                     </p>
                   </div>
                   <ChevronRight size={14} style={{ color: "var(--color-ink-400)" }} />

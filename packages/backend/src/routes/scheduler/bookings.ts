@@ -547,7 +547,13 @@ schedulerBookingsRoutes.get("/:id", async (c) => {
     isExternalGuest = !guestMember || guestMember.status !== "active";
   }
 
-  return c.json({ data: { ...booking, events, isExternalGuest } });
+  // メンバー同士の1to1に紐づく予約は、1to1の側で完了を記録するので、その状態も返す（完了後はキャンセルを出さないため）
+  const session = booking.oneOnOneSessionId
+    ? await db.select({ status: schema.oneOnOneSessions.status }).from(schema.oneOnOneSessions)
+        .where(eq(schema.oneOnOneSessions.id, booking.oneOnOneSessionId)).get()
+    : null;
+
+  return c.json({ data: { ...booking, events, isExternalGuest, oneOnOneCompleted: session?.status === "completed" } });
 });
 
 // ---- POST /api/scheduler/bookings/:id/cancel ----

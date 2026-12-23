@@ -15,6 +15,8 @@ type Booking = {
   guestMemberId: string | null;
   oneOnOneSessionId: string | null;
   isExternalGuest: boolean;
+  /** 紐づくメンバー同士の1to1が完了しているか */
+  oneOnOneCompleted?: boolean;
   externalContactId: string | null;
   guestFollowupDismissedAt: string | null;
   guestFollowupOutcome: "not_held" | "no_add" | null;
@@ -70,7 +72,11 @@ export function SchedulerBookingDetailScreen() {
   const dismissFollowupMutation = useMutation({
     mutationFn: (outcome: "not_held" | "no_add") =>
       request(`/scheduler/bookings/${id}/dismiss-followup`, { method: "PATCH", body: { outcome } }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["scheduler", "bookings"] }),
+    onSuccess: () => {
+      setError(null);
+      return queryClient.invalidateQueries({ queryKey: ["scheduler", "bookings"] });
+    },
+    onError: (e) => setError(e instanceof ApiError ? e.message : "記録できませんでした。時間をおいて、もう一度お試しください。"),
   });
 
   if (isLoading) {
@@ -90,6 +96,13 @@ export function SchedulerBookingDetailScreen() {
   }
 
   const isCancelled = booking.status === "cancelled";
+  const notHeld = !booking.externalContactId && booking.guestFollowupOutcome === "not_held";
+  // 「完了・今回は追加しない」または人脈に追加した、または1to1が完了した（= 実施して、完了の記録が終わっている）
+  const isDone = !!booking.oneOnOneCompleted || !!booking.externalContactId || (!!booking.guestFollowupDismissedAt && !notHeld);
+  const isPast = new Date(booking.endAtUtc).getTime() <= Date.now();
+  // キャンセルできるのは、これから実施する予定だけ（終わった予定をキャンセルすると、相手にキャンセルのメールが届いてしまう）
+  const canCancel = !isCancelled && !isDone && !notHeld && !isPast;
+  const statusLabel = isCancelled ? "キャンセル済み" : isDone ? "完了" : notHeld ? "実施せず" : "確定";
 
   return (
     <div className="max-w-lg mx-auto px-4 py-6">
@@ -113,7 +126,7 @@ export function SchedulerBookingDetailScreen() {
             color: isCancelled ? "var(--color-brand)" : "var(--color-success)",
           }}
         >
-          {isCancelled ? "キャンセル済み" : "確定"}
+          {statusLabel}
         </span>
       </div>
 
@@ -193,7 +206,29 @@ export function SchedulerBookingDetailScreen() {
                 外部人脈を見る
               </Link>
             </div>
-          ) : new Date(booking.endAtUtc).getTime() > Date.now() ? (
+          ) : booking.guestFollowupDismissedAt ? (
+            <div className="rounded-xl p-4" style={{ background: "rgba(90,140,92,0.08)", border: "1px solid rgba(90,140,92,0.25)" }}>
+              <p className="text-sm font-medium flex items-center gap-2" style={{ color: "var(--color-ink-800)" }}>
+                <CheckCircle size={16} className="shrink-0" style={{ color: "var(--color-success)" }} />
+                {notHeld ? "「実施せず」として記録しています" : "1to1は完了しています（人脈には追加していません）"}
+              </p>
+              <div className="flex flex-wrap gap-2 mt-3">
+                <button onClick={() => setShowAddContact(true)}
+                  className="px-3 py-2 rounded-xl text-xs font-medium"
+                  style={{ background: "var(--color-paper-200)", color: "var(--color-ink-700)" }}>
+                  人脈に追加する
+                </button>
+                {notHeld && (
+                  <button onClick={() => dismissFollowupMutation.mutate("no_add")}
+                    disabled={dismissFollowupMutation.isPending}
+                    className="px-3 py-2 rounded-xl text-xs font-medium disabled:opacity-50"
+                    style={{ background: "var(--color-paper-200)", color: "var(--color-ink-700)" }}>
+                    実施した（人脈には追加しない）に直す
+                  </button>
+                )}
+              </div>
+            </div>
+          ) : !isPast ? (
             <p className="text-xs" style={{ color: "var(--color-ink-400)" }}>
               1to1の実施後、こちらから完了の報告・外部人脈への登録ができます。
             </p>
@@ -223,20 +258,13 @@ export function SchedulerBookingDetailScreen() {
                   </button>
                 </div>
               </div>
-              {booking.guestFollowupDismissedAt && (
-                <p className="text-xs mt-2" style={{ color: "var(--color-ink-400)" }}>
-                  {booking.guestFollowupOutcome === "not_held"
-                    ? "「実施せず」を選択済みです。後からでも登録できます。"
-                    : "「完了・今回は追加しない」を選択済みです。後からでも登録できます。"}
-                </p>
-              )}
             </div>
           )}
         </div>
       )}
 
-      {/* キャンセルボタン */}
-      {!isCancelled && (
+      {/* キャンセルボタン（これから実施する予定にだけ出す） */}
+      {canCancel && (
         <>
           {!showCancelConfirm ? (
             <button

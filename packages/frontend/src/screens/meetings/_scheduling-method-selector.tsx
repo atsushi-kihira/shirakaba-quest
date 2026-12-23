@@ -2,7 +2,7 @@
 // 「日程の決め方」選択カード（公開予約URL／候補日提示）
 // メンバー向け・外部ゲスト招待向けの両方から共通で使う。
 // 未連携のとき、ボタン自体は押せないが（disabled にはしない。中の「連携する →」を押せるようにするため）、リンクから連携できる。
-// 公開予約URLは常に上、候補日提示は常に下（既定選択）で統一する。
+// 上から、公開予約URL → 候補日提示 → 二人の空き時間を探す（メンバー同士の申込だけ）の順で統一する。
 // =============================================================
 import { IntegrationConnectLink } from "@/components/integration-connect-link";
 
@@ -39,44 +39,6 @@ export function SchedulingMethodSelector({
 
   return (
     <div className="space-y-2">
-      {commonSlots && (
-        <button
-          type="button"
-          onClick={() => googleConnected && commonSlots.onSelect()}
-          aria-disabled={!googleConnected}
-          className="w-full text-left rounded-2xl px-3.5 py-3 flex items-start gap-2.5 transition"
-          style={{
-            border: !googleConnected
-              ? "1.5px dashed var(--color-paper-300)"
-              : commonSlots.selected ? "1.5px solid var(--color-brand)" : "1.5px solid var(--color-paper-300)",
-            background: !googleConnected ? "var(--color-paper-100)" : "var(--color-paper-50)",
-            cursor: googleConnected ? "pointer" : "not-allowed",
-          }}
-        >
-          <span
-            className="w-4 h-4 rounded-full mt-0.5 shrink-0"
-            style={{ border: commonSlots.selected && googleConnected ? "5px solid var(--color-brand)" : "2px solid var(--color-paper-300)" }}
-          />
-          <span className="flex-1 min-w-0">
-            <span
-              className="block text-sm font-semibold"
-              style={{ color: !googleConnected ? "var(--color-ink-300)" : commonSlots.selected ? "var(--color-brand)" : "var(--color-ink-800)" }}
-            >
-              🔍 二人の空いている時間を探す{!googleConnected && "（未連携）"}
-            </span>
-            <span className="block text-xs mt-0.5" style={{ color: !googleConnected ? "var(--color-ink-300)" : "var(--color-ink-500)" }}>
-              {!googleConnected ? (
-                <>
-                  カレンダー連携をすると使えるようになります。
-                  <IntegrationConnectLink need="google" reason="二人の空いている時間を探すには、あなたのGoogleカレンダーとの連携が必要です。" className="font-medium underline" style={{ color: "var(--color-brand)" }} onConnected={commonSlots.onSelect} />
-                </>
-              ) : (
-                "空いている時間から、あなたが日時を決めます（あとから再調整できます）"
-              )}
-            </span>
-          </span>
-        </button>
-      )}
       <button
         type="button"
         onClick={() => googleConnected && onChange("public_url")}
@@ -136,6 +98,45 @@ export function SchedulingMethodSelector({
           <span className="block text-xs mt-0.5" style={{ color: "var(--color-ink-500)" }}>{c.candidatesDesc}</span>
         </span>
       </button>
+
+      {commonSlots && (
+        <button
+          type="button"
+          onClick={() => googleConnected && commonSlots.onSelect()}
+          aria-disabled={!googleConnected}
+          className="w-full text-left rounded-2xl px-3.5 py-3 flex items-start gap-2.5 transition"
+          style={{
+            border: !googleConnected
+              ? "1.5px dashed var(--color-paper-300)"
+              : commonSlots.selected ? "1.5px solid var(--color-brand)" : "1.5px solid var(--color-paper-300)",
+            background: !googleConnected ? "var(--color-paper-100)" : "var(--color-paper-50)",
+            cursor: googleConnected ? "pointer" : "not-allowed",
+          }}
+        >
+          <span
+            className="w-4 h-4 rounded-full mt-0.5 shrink-0"
+            style={{ border: commonSlots.selected && googleConnected ? "5px solid var(--color-brand)" : "2px solid var(--color-paper-300)" }}
+          />
+          <span className="flex-1 min-w-0">
+            <span
+              className="block text-sm font-semibold"
+              style={{ color: !googleConnected ? "var(--color-ink-300)" : commonSlots.selected ? "var(--color-brand)" : "var(--color-ink-800)" }}
+            >
+              🔍 二人の空いている時間を探す{!googleConnected && "（未連携）"}
+            </span>
+            <span className="block text-xs mt-0.5" style={{ color: !googleConnected ? "var(--color-ink-300)" : "var(--color-ink-500)" }}>
+              {!googleConnected ? (
+                <>
+                  カレンダー連携をすると使えるようになります。
+                  <IntegrationConnectLink need="google" reason="二人の空いている時間を探すには、あなたのGoogleカレンダーとの連携が必要です。" className="font-medium underline" style={{ color: "var(--color-brand)" }} onConnected={commonSlots.onSelect} />
+                </>
+              ) : (
+                "空いている時間から、あなたが日時を決めます（あとから再調整できます）"
+              )}
+            </span>
+          </span>
+        </button>
+      )}
     </div>
   );
 }
