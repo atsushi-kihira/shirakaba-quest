@@ -24,6 +24,7 @@ import { getActiveSeasonPoints } from "../services/season-points.ts";
 import { getFrontendUrl } from "../services/frontendUrl.ts";
 import { getActiveShareLink, ensureActiveShareLink } from "../services/schedulerShareToken.ts";
 import { resolveEffectiveMemberId, isMemberApproved } from "../services/resolve-member.ts";
+import { saveMemo } from "../services/oneonone-memos.ts";
 import { touchCollaborationLink } from "../services/collab-link.ts";
 import { generateRawToken } from "../services/auth.ts";
 import { createConference, getAvailableConferenceTypes, cancelAutoConference, isGoogleCalendarConnected, calendarDescription, updateHostCalendarEventFields } from "../services/conferenceService.ts";
@@ -833,6 +834,8 @@ oneOnOneRoutes.post("/", async (c) => {
     return c.json({ error: { code: "not_approved", message: "承認されるまではメンバーへの1to1申し込みはご利用いただけません" } }, 403);
   }
   const body = await c.req.json<{
+    /** 1to1メモ（書いた本人だけに見える） */
+    memo?: string;
     responderId: string;
     title?: string;
     durationMinutes?: number;
@@ -1003,6 +1006,7 @@ oneOnOneRoutes.post("/", async (c) => {
       console.error("[oneonone] 公開予約URLの取得失敗", err);
     }
   }
+  await saveMemo(db, requesterId, "session", id, body.memo);
   return c.json({ data: { id, status: "pending", arrangementMethod: body.arrangementMethod, responseUrl, schedulerUrl } }, 201);
 });
 
@@ -1020,6 +1024,8 @@ oneOnOneRoutes.post("/prearranged", async (c) => {
   }
 
   const body = await c.req.json<{
+    /** 1to1メモ（書いた本人だけに見える） */
+    memo?: string;
     responderId: string;
     startAtUtc: string;
     endAtUtc: string;
@@ -1211,6 +1217,7 @@ oneOnOneRoutes.post("/prearranged", async (c) => {
     }
   }
 
+  await saveMemo(db, requesterId, "session", sessionId, body.memo);
   queueOneOnOneCalendarSync(c.executionCtx, db, c.env, sessionId);
   return c.json({ data: { id: sessionId, status: "accepted", conferenceUrl: conferenceResult.conferenceUrl } }, 201);
 });

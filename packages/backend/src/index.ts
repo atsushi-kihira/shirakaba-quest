@@ -21,6 +21,7 @@ import { reminderRoutes } from "./routes/reminders.ts";
 import { oneOnOneDmRoutes } from "./routes/oneonone-dm.ts";
 import { oneOnOneGuestInviteRoutes } from "./routes/oneonone-guest-invites.ts";
 import { oneOnOneGuestInvitePublicRoutes } from "./routes/oneonone-guest-invites-public.ts";
+import { oneOnOneMemoRoutes } from "./routes/oneonone-memos.ts";
 import { otsunagiRoutes } from "./routes/otsunagi.ts";
 import { otsunagiPublicRoutes } from "./routes/otsunagi-public.ts";
 import { questRoutes } from "./routes/quests.ts";
@@ -105,6 +106,7 @@ app.route("/api/oneonone/public", oneOnOnePublicRoutes); // 認証なし（メ�
 app.route("/api/oneonone/guest", oneOnOneGuestInvitePublicRoutes); // 認証なし（外部ゲスト招待リンク用）
 app.route("/api/oneonone/guest-invites", oneOnOneGuestInviteRoutes);
 app.route("/api/oneonone/dm", oneOnOneDmRoutes);
+app.route("/api/oneonone-memos", oneOnOneMemoRoutes);
 app.route("/api/oneonone", oneOnOneRoutes);
 app.route("/api/quests", questRoutes);
 app.route("/api", badgeRoutes);

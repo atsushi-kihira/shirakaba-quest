@@ -20,6 +20,7 @@ import { ExternalContactSelect, PickedContactChip, type PickableContact } from "
 import { RelationshipPicker } from "@/components/relationship-picker";
 import { SingleSlotCalendarPicker } from "./_single-slot-calendar-picker";
 import type { PrefillDateTime } from "@/lib/calendar-prefill";
+import { MemoField } from "@/components/oneonone-memo";
 
 type ConnectedStatus = { data: { connected: boolean } };
 type ConferenceType = "zoom" | "google_meet" | "manual" | "none";
@@ -71,6 +72,7 @@ export function GuestPrearrangedModal({
   initialNotify = true,
   initialContact = null,
   initialRelationships,
+  initialMemo = "",
   initialDateTime,
   onClose,
 }: {
@@ -81,6 +83,7 @@ export function GuestPrearrangedModal({
   initialContact?: PickableContact | null;
   /** 招待の画面で選んでいた関係性 */
   initialRelationships?: string[];
+  initialMemo?: string;
   /** ホームのカレンダーで選んだ日時。あるときは、日付・開始時刻の初期値にする */
   initialDateTime?: PrefillDateTime;
   onClose: () => void;
@@ -108,6 +111,7 @@ export function GuestPrearrangedModal({
   const [conferenceType, setConferenceType] = useState<ConferenceType>("none");
   const [conferenceUrl, setConferenceUrl] = useState("");
   const [note, setNote] = useState("");
+  const [memo, setMemo] = useState(initialMemo);
   const [error, setError] = useState("");
   const [result, setResult] = useState<Result | null>(null);
   const [dmText, setDmText] = useState("");
@@ -145,6 +149,7 @@ export function GuestPrearrangedModal({
         conferenceUrl: conferenceType === "manual" ? (conferenceUrl.trim() || undefined) : undefined,
         title: title.trim() || undefined,
         note: note.trim() || undefined,
+        memo: memo.trim() || undefined,
         notifyByEmail,
         eventCampaignId: eventCampaignId || undefined,
         contactId: pickedContact?.id,
@@ -152,6 +157,7 @@ export function GuestPrearrangedModal({
       });
     },
     onSuccess: (res) => {
+      qc.invalidateQueries({ queryKey: ["oneonone-memos"] });
       qc.invalidateQueries({ queryKey: ["scheduler", "bookings"] });
       qc.invalidateQueries({ queryKey: ["oneonone", "guest-invites"] });
       setResult(res.data);
@@ -365,6 +371,8 @@ export function GuestPrearrangedModal({
                 <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} placeholder="例：先日お話しした件でよろしくお願いします"
                   className="w-full px-3 py-2.5 rounded-xl text-sm outline-none border resize-none" style={inputStyle} />
               </div>
+
+              <MemoField value={memo} onChange={setMemo} />
 
               {error && (
                 <p className="text-sm text-center px-3 py-2 rounded-xl" style={{ background: "rgba(181,56,75,0.08)", color: "var(--color-brand)" }}>{error}</p>

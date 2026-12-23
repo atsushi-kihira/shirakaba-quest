@@ -15,6 +15,7 @@ import { useAuthStore } from "@/stores/auth-store";
 import { DEFAULT_START_TIME, addMinutesToTime } from "@/lib/meeting-time";
 import { SingleSlotCalendarPicker } from "../meetings/_single-slot-calendar-picker";
 import type { PrefillDateTime } from "@/lib/calendar-prefill";
+import { MemoField } from "@/components/oneonone-memo";
 
 type ZoomStatus = { data: { connected: boolean } };
 type GoogleStatus = { data: { connected: boolean } };
@@ -60,6 +61,7 @@ export function PrearrangedRequestModal({
   const [conferenceType, setConferenceType] = useState<"zoom" | "google_meet" | "manual" | "none">("none");
   const [conferenceUrl, setConferenceUrl] = useState("");
   const [note, setNote] = useState("");
+  const [memo, setMemo] = useState("");
   const [notifyByEmail, setNotifyByEmail] = useState(true);
   const [error, setError] = useState("");
   // 申込が完了したあと、会議URLが発行されていれば、URLを見せてコピーできる画面に切り替える
@@ -91,11 +93,13 @@ export function PrearrangedRequestModal({
         conferenceUrl: conferenceType === "manual" ? (conferenceUrl.trim() || undefined) : undefined,
         title: title.trim() || undefined,
         note: note.trim() || undefined,
+        memo: memo.trim() || undefined,
         notifyByEmail,
         eventCampaignId: eventCampaignId || undefined,
       });
     },
     onSuccess: (res) => {
+      qc.invalidateQueries({ queryKey: ["oneonone-memos"] });
       qc.invalidateQueries({ queryKey: ["oneonone"] });
       const url = res.data.conferenceUrl;
       if (url) setSent({ url, startAt: `${date} ${time}` });
@@ -264,6 +268,8 @@ export function PrearrangedRequestModal({
               style={{ background: "var(--color-paper-50)", borderColor: "var(--color-paper-300)", color: "var(--color-ink-900)" }}
             />
           </div>
+
+          <MemoField value={memo} onChange={setMemo} />
 
           <label className="flex items-center gap-2 text-sm cursor-pointer" style={{ color: "var(--color-ink-600)" }}>
             <input type="checkbox" checked={notifyByEmail} onChange={(e) => setNotifyByEmail(e.target.checked)} className="w-4 h-4 rounded" />

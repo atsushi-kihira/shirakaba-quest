@@ -18,6 +18,7 @@ import { useSettings } from "@/hooks/use-settings";
 import { fmtDateTime } from "@/lib/date";
 import { SchedulingMethodSelector, type SchedulingMethod } from "./_scheduling-method-selector";
 import { RelationshipPicker, RelationshipEditor } from "@/components/relationship-picker";
+import { OneOnOneMemo } from "@/components/oneonone-memo";
 import { CalendarPreviewLink } from "@/components/calendar-preview-link";
 import { OneOnOneEventSelector } from "@/components/oneonone-event-selector";
 import { OneOnOneDmMessage } from "@/components/oneonone-dm-message";
@@ -27,6 +28,7 @@ import { ExternalContactSelect, PickedContactChip, type PickableContact } from "
 import { CandidateDateEntry, isValidCandidateSet, candidateRowsToPayload, emptyCandidateRow, type CandidateRow } from "./_candidate-date-entry";
 import { addMinutesToTime } from "@/lib/meeting-time";
 import type { PrefillDateTime } from "@/lib/calendar-prefill";
+import { MemoField } from "@/components/oneonone-memo";
 
 type GuestInviteResult = {
   id: string;
@@ -77,6 +79,7 @@ export function GuestInvitePanel({ initialCandidate }: { initialCandidate?: Pref
   // 登録済みの外部人脈から選んだ相手（同じ方との1to1を、新しい人にせず、同じ人脈の更新として扱う）
   const [pickedContact, setPickedContact] = useState<PickableContact | null>(null);
   const [note, setNote] = useState("");
+  const [memo, setMemo] = useState("");
   // その方との関係性（招待中・予定の一覧に出し、1to1のあとの外部人脈に引き継ぐ）
   const [relationships, setRelationships] = useState<string[]>([]);
   // 「相手にメールで案内する」の初期状態は、管理者の「外部の方との連絡」設定に従う（メール主体ならオン、DM主体ならオフ）。
@@ -120,6 +123,7 @@ export function GuestInvitePanel({ initialCandidate }: { initialCandidate?: Pref
       // メールで案内しないときは、入力欄が使えないので、入っていたメールアドレスは送らない
       guestEmail: notifyByEmail ? guestEmail.trim() || undefined : undefined,
       note: note.trim() || undefined,
+      memo: memo.trim() || undefined,
       notifyByEmail,
       arrangementMethod: schedulingMethod,
       candidateSlots: schedulingMethod === "candidates" ? candidateRowsToPayload(candidateRows, duration) : undefined,
@@ -129,6 +133,7 @@ export function GuestInvitePanel({ initialCandidate }: { initialCandidate?: Pref
       relationships,
     }),
     onSuccess: (res) => {
+      qc.invalidateQueries({ queryKey: ["oneonone-memos"] });
       qc.invalidateQueries({ queryKey: ["oneonone", "guest-invites"] });
       setSubmitResult(res.data);
     },
@@ -194,6 +199,7 @@ export function GuestInvitePanel({ initialCandidate }: { initialCandidate?: Pref
     setGuestEmail("");
     setPickedContact(null);
     setNote("");
+    setMemo("");
     setRelationships([]);
     setCandidateRows([emptyCandidateRow(), emptyCandidateRow()]);
   }
@@ -370,6 +376,8 @@ export function GuestInvitePanel({ initialCandidate }: { initialCandidate?: Pref
           />
         </div>
 
+        <MemoField value={memo} onChange={setMemo} />
+
         {error && (
           <p className="text-sm text-center px-3 py-2 rounded-xl" style={{ background: "rgba(181,56,75,0.08)", color: "var(--color-brand)" }}>
             {error}
@@ -410,6 +418,7 @@ export function GuestInvitePanel({ initialCandidate }: { initialCandidate?: Pref
           initialNotify={notifyByEmail}
           initialContact={pickedContact}
           initialRelationships={relationships}
+          initialMemo={memo}
           initialDateTime={initialCandidate}
           onClose={() => setShowPrearranged(false)}
         />
@@ -519,6 +528,7 @@ function PendingGuestInviteRow({ invite }: { invite: GuestInviteListItem }) {
         )}
       </GuestContactMatch>
       <RelationshipEditor value={invite.relationships} contactValue={invite.contactRelationships} endpoint={`/oneonone/guest-invites/${invite.id}/relationships`} />
+      <OneOnOneMemo kind="invite" refId={invite.id} />
       <p className="text-[11px] break-all" style={{ color: "var(--color-ink-500)" }}>{invite.inviteUrl}</p>
       <p className="text-[11px] leading-relaxed" style={{ color: "var(--color-ink-400)" }}>
         ⚠️ このURLは{invite.guestName ? `${invite.guestName}様` : "招待した相手"}専用です。他の方には転送しないでください。

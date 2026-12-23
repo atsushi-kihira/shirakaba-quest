@@ -14,6 +14,7 @@ import { ContactReachList, hasSns } from "@/components/contact-sns-fields";
 import { fmtDateISO } from "@/lib/date";
 import { useTimezone } from "@/hooks/use-timezone";
 import { useBackLink } from "@/lib/back-link";
+import { OneOnOneHistory } from "@/components/oneonone-history";
 import { VisitorCandidateButton } from "@/components/visitor-candidate-button";
 
 type Visibility = "private" | "existence" | "full";
@@ -99,6 +100,8 @@ export function ContactDetailScreen() {
             </p>
             <VisitorCandidateButton contactId={contact.id} contactName={contact.name} showDates />
           </section>
+
+          <OneOnOneHistory contactId={contact.id} fromLabel="外部人脈" className="lg:col-span-2 min-w-0" />
 
           {/* 資料の要約は長くなるので、PCでは横幅いっぱいに置いて、中の項目を2列に並べる */}
           <div className="lg:col-span-2 min-w-0">

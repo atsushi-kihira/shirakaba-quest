@@ -1875,3 +1875,14 @@ export const adviceViewpoints = sqliteTable(
   },
   (t) => [index("idx_advice_viewpoints_domain").on(t.domain, t.sortOrder)]
 );
+
+// 1to1メモ（書いた本人にだけ見える）。1to1ごとに1人1件。member_id で必ず絞り込んで読むこと
+export const oneOnOneMemos = sqliteTable("one_on_one_memos", {
+  id:        text("id").primaryKey(),
+  memberId:  text("member_id").notNull(),
+  refKind:   text("ref_kind").notNull(), // 'session' | 'booking' | 'invite'
+  refId:     text("ref_id").notNull(),
+  body:      text("body").notNull(),
+  createdAt: integer("created_at").notNull(),
+  updatedAt: integer("updated_at").notNull(),
+});

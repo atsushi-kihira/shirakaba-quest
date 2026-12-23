@@ -12,6 +12,8 @@ import type { BackFrom } from "@/lib/back-link";
 import { PendingGuestInvitesList, type GuestInviteListItem } from "./_guest-invite-panel";
 import { isOpenExternalBooking, type ExternalBooking } from "@/lib/oneonone-card";
 import { useOneOnOneCards } from "./_oneonone-cards";
+import { OneOnOneMemo } from "@/components/oneonone-memo";
+import { useMemoDeleteNote } from "@/hooks/use-oneonone-memos";
 
 function fmtDate(utcStr: string): string {
   return new Intl.DateTimeFormat("ja-JP", {
@@ -23,6 +25,7 @@ export function ExternalGuestOneOnOneSection() {
   const qc = useQueryClient();
   const location = useLocation();
   const { termExternalGuest } = useSettings();
+  const memoNote = useMemoDeleteNote();
   const [showHistory, setShowHistory] = useState(false);
   const { renderBooking, modals } = useOneOnOneCards();
   // 予約詳細の「〇〇に戻る」に、この画面の名前を出す
@@ -94,7 +97,8 @@ export function ExternalGuestOneOnOneSection() {
           {showHistory && (
             <div className="oneonone-grid">
               {history.map((b) => (
-                <div key={b.id} className="min-w-0 flex items-center rounded-2xl" style={{ background: "var(--color-paper-200)" }}>
+                <div key={b.id} className="min-w-0 rounded-2xl" style={{ background: "var(--color-paper-200)" }}>
+                  <div className="flex items-center">
                   <Link to={`/scheduler/bookings/${b.id}`} state={{ from }}
                     className="flex-1 min-w-0 flex items-center gap-3 px-3 py-2.5 transition active:opacity-80">
                     <div className="flex-1 min-w-0">
@@ -112,7 +116,7 @@ export function ExternalGuestOneOnOneSection() {
                     <ChevronRight size={14} style={{ color: "var(--color-ink-400)" }} />
                   </Link>
                   <button
-                    onClick={() => { if (confirm("この1to1記録を削除しますか？")) deleteHistoryMutation.mutate(b.id); }}
+                    onClick={() => { if (confirm(`この1to1記録を削除しますか？${memoNote("booking", b.id)}`)) deleteHistoryMutation.mutate(b.id); }}
                     disabled={deleteHistoryMutation.isPending}
                     className="p-2 mr-1 rounded-xl active:opacity-70 transition disabled:opacity-40"
                     style={{ color: "var(--color-ink-400)" }}
@@ -120,6 +124,8 @@ export function ExternalGuestOneOnOneSection() {
                   >
                     <Trash2 size={14} />
                   </button>
+                  </div>
+                  <OneOnOneMemo kind="booking" refId={b.id} className="mx-3 mb-2" />
                 </div>
               ))}
             </div>

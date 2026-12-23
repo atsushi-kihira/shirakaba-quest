@@ -15,6 +15,7 @@ import { Hono } from "hono";
 import { eq, and, gte, lte, desc, or, inArray, isNull } from "drizzle-orm";
 import { createDb, schema } from "../../db/index.ts";
 import { resolveEffectiveMemberId } from "../../services/resolve-member.ts";
+import { moveMemos } from "../../services/oneonone-memos.ts";
 import { cancelConfirmedBooking } from "../../services/bookingCancellation.ts";
 import { createConference, getAvailableConferenceTypes, cancelAutoConference, calendarDescription, updateHostCalendarEventFields } from "../../services/conferenceService.ts";
 import { newId } from "../../services/auth.ts";
@@ -571,6 +572,9 @@ schedulerBookingsRoutes.post("/:id/link-to-member", async (c) => {
       });
     }
   }
+
+  // 外部の方としての予約につけていた1to1メモは、メンバーとの1to1の方へ移す
+  await moveMemos(db, { kind: "booking", refIds: [bookingId] }, { kind: "session", refId: sessionId });
 
   return c.json({ data: { oneOnOneSessionId: sessionId } });
 });

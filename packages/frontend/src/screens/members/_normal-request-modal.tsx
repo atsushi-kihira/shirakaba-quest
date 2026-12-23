@@ -29,6 +29,7 @@ import { OneOnOneSlotPicker } from "../meetings/_oneonone-slot-picker";
 import { ConferenceToolChoice } from "../meetings/_conference-tool-choice";
 import type { SuggestedSlot } from "../meetings/_meeting-candidate-picker";
 import type { PrefillDateTime } from "@/lib/calendar-prefill";
+import { MemoField } from "@/components/oneonone-memo";
 
 
 export function NormalRequestModal({
@@ -68,6 +69,7 @@ export function NormalRequestModal({
     setCandidateRows((rows) => rows.map((r) => (r.date ? r : emptyCandidateRow(defaultDuration))));
   }, [defaultDurationLoaded, defaultDuration]);
   const [note, setNote] = useState("");
+  const [memo, setMemo] = useState("");
   const [notifyByEmail, setNotifyByEmail] = useState(true);
   // 日程の決め方: 初期値はカレンダー連携状況が分かるまで未確定。連携済みなら「公開予約URLを使う」、
   // 未連携なら「候補日を選んで提示する」を既定にする（連携状況の読み込み後に一度だけ反映する）
@@ -107,12 +109,14 @@ export function NormalRequestModal({
       title: title.trim() || undefined,
       durationMinutes: duration,
       note: note.trim() || undefined,
+      memo: memo.trim() || undefined,
       notifyByEmail,
       arrangementMethod: schedulingMethod,
       candidateSlots: schedulingMethod === "candidates" ? candidateRowsToPayload(candidateRows, duration) : undefined,
       eventCampaignId: eventCampaignId || undefined,
     }),
     onSuccess: (res) => {
+      qc.invalidateQueries({ queryKey: ["oneonone-memos"] });
       qc.invalidateQueries({ queryKey: ["oneonone"] });
       const url = res.data.responseUrl ?? res.data.schedulerUrl ?? null;
       if (url) setSent({ url });
@@ -131,10 +135,12 @@ export function NormalRequestModal({
       conferenceUrl: conference === "manual" ? (conferenceUrl.trim() || undefined) : undefined,
       title: title.trim() || undefined,
       note: note.trim() || undefined,
+      memo: memo.trim() || undefined,
       notifyByEmail,
       eventCampaignId: eventCampaignId || undefined,
     }),
     onSuccess: (res, picked) => {
+      qc.invalidateQueries({ queryKey: ["oneonone-memos"] });
       qc.invalidateQueries({ queryKey: ["oneonone"] });
       setFixed({ startUtc: picked.startUtc, url: res.data.conferenceUrl });
     },
@@ -297,6 +303,8 @@ export function NormalRequestModal({
               style={{ background: "var(--color-paper-50)", borderColor: "var(--color-paper-300)", color: "var(--color-ink-900)" }}
             />
           </div>
+
+          <MemoField value={memo} onChange={setMemo} />
 
           <label className="flex items-center gap-2 text-sm cursor-pointer" style={{ color: "var(--color-ink-600)" }}>
             <input type="checkbox" checked={notifyByEmail} onChange={(e) => setNotifyByEmail(e.target.checked)} className="w-4 h-4 rounded" />

@@ -4,7 +4,8 @@
 // scheduler/public.ts の POST /:memberSlug/book と、外部ゲスト招待の候補日選択の
 // 両方から呼ばれる（会議URL発行・監査ログ・確認メール送信のロジックを重複させないため）。
 // =============================================================
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
+import { moveMemos } from "./oneonone-memos.ts";
 import { encodeRelationships } from "@shared/relationships";
 import { createDb, schema } from "../db/index.ts";
 import { newId, generateUrlSafeToken } from "./auth.ts";
@@ -146,6 +147,14 @@ export async function createBookingForConfirmedSlot(args: CreateBookingForConfir
     createdAt: now,
     updatedAt: now,
   });
+
+  // 招待のうちに書いた1to1メモ（取り直しの場合は、前の予約のメモも）を、この予約に引き継ぐ
+  if (args.guestInviteId) {
+    await moveMemos(db, { kind: "invite", refIds: [args.guestInviteId] }, { kind: "booking", refId: bookingId });
+    const cancelled = await db.select({ id: schema.bookings.id }).from(schema.bookings)
+      .where(and(eq(schema.bookings.guestInviteId, args.guestInviteId), eq(schema.bookings.status, "cancelled"))).all();
+    await moveMemos(db, { kind: "booking", refIds: cancelled.map((b) => b.id) }, { kind: "booking", refId: bookingId });
+  }
 
   await db.insert(schema.bookingEvents).values({
     id: newId(),

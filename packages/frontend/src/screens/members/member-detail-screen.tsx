@@ -32,6 +32,8 @@ import { useTimezone } from "@/hooks/use-timezone";
 import { fmtDateISO, fmtDateTimeFull, fmtTime } from "@/lib/date";
 import { buildSkillDescription } from "@shared/types";
 import type { PublicMember, Skill, MemberBadge } from "@shared/types";
+import { OneOnOneMemo } from "@/components/oneonone-memo";
+import { useMemoDeleteNote } from "@/hooks/use-oneonone-memos";
 
 type MemberResponse  = { data: PublicMember };
 type OnoResponse     = { data: { id: string; status: string; partner?: unknown; myRole?: string; bothCompleted?: boolean } };
@@ -72,6 +74,7 @@ export function MemberDetailScreen() {
   const me = useAuthStore((s) => s.user);
   const { termUsp, termBusinessCommunity } = useSettings();
   const tz = useTimezone();
+  const memoNote = useMemoDeleteNote();
 
   // isSelf はバックエンドの connectionStatus: "self" を使って判定
   // (管理者ログイン時も me.id が admin_id なので ID比較では不一致になるため)
@@ -624,13 +627,16 @@ export function MemberDetailScreen() {
             </div>
           )}
 
-          {/* 過去の1to1履歴 */}
-          {pastSessions.length > 0 && !activeSession && (
+          {activeSession && <OneOnOneMemo kind="session" refId={activeSession.id} className="mt-3" />}
+
+          {/* 過去の1to1履歴（1to1メモも、ここに残る） */}
+          {pastSessions.length > 0 && (
             <div className="mt-4 pt-4" style={{ borderTop: "1px solid var(--color-paper-300)" }}>
               <p className="text-xs font-semibold mb-2" style={{ color: "var(--color-ink-500)" }}>📋 1to1履歴</p>
               <div className="space-y-1.5">
                 {pastSessions.map((s) => (
-                  <div key={s.id} className="flex items-center justify-between text-xs px-1 gap-2">
+                  <div key={s.id} className="space-y-1">
+                  <div className="flex items-center justify-between text-xs px-1 gap-2">
                     {s.status === "completed" && s.autoTransitionReason === "date_passed" ? (
                       <span style={{ color: "var(--color-success)" }}>
                         <CheckCircle2 size={12} className="inline mr-1" />自動完了（実施日から1週間経過）
@@ -663,7 +669,10 @@ export function MemberDetailScreen() {
                         </button>
                       )}
                       <button
-                        onClick={() => deleteMutation.mutate(s.id)}
+                        onClick={() => {
+                          const note = memoNote("session", s.id);
+                          if (!note || confirm(`この1to1記録を削除しますか？${note}`)) deleteMutation.mutate(s.id);
+                        }}
                         disabled={deleteMutation.isPending}
                         className="text-xs underline disabled:opacity-50"
                         style={{ color: "var(--color-ink-400)" }}
@@ -671,6 +680,8 @@ export function MemberDetailScreen() {
                         削除
                       </button>
                     </div>
+                  </div>
+                  <OneOnOneMemo kind="session" refId={s.id} className="px-1" />
                   </div>
                 ))}
               </div>

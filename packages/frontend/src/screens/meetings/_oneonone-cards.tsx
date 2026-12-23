@@ -18,6 +18,8 @@ import { OneOnOneDmMessage } from "@/components/oneonone-dm-message";
 import { SelectedCommentNote } from "@/components/response-comment";
 import { ConferenceUrlRow } from "@/components/conference-url-row";
 import { AddContactFromBookingModal } from "@/components/add-contact-from-booking-modal";
+import { OneOnOneMemo } from "@/components/oneonone-memo";
+import { useMemoDeleteNote } from "@/hooks/use-oneonone-memos";
 import { CompleteOneOnOneModal } from "./_complete-oneonone-modal";
 import { EditOneOnOneScheduleModal } from "./_edit-oneonone-schedule-modal";
 import { EditBookingScheduleModal } from "./_edit-booking-schedule-modal";
@@ -64,6 +66,7 @@ export function useOneOnOneCards(): {
 } {
   const qc = useQueryClient();
   const tz = useTimezone();
+  const memoNote = useMemoDeleteNote();
   const [completingSession, setCompletingSession] = useState<OneOnOneSession | null>(null);
   const [editingSchedule, setEditingSchedule] = useState<OneOnOneSession | null>(null);
   const [addContactTarget, setAddContactTarget] = useState<ExternalBooking | null>(null);
@@ -77,6 +80,7 @@ export function useOneOnOneCards(): {
     qc.invalidateQueries({ queryKey: ["members"] });
     qc.invalidateQueries({ queryKey: ["ranking", "me"] });
     qc.invalidateQueries({ queryKey: ["reminders"] });
+    qc.invalidateQueries({ queryKey: ["oneonone-memos"] });
   };
 
   const rejectMutation = useMutation({
@@ -179,7 +183,7 @@ export function useOneOnOneCards(): {
             )}
           </div>
           <button
-            onClick={() => { if (confirm("この1to1申込を取り消して削除しますか？")) removeSessionMutation.mutate(s); }}
+            onClick={() => { if (confirm(`この1to1申込を取り消して削除しますか？${memoNote("session", s.id)}`)) removeSessionMutation.mutate(s); }}
             disabled={removeSessionMutation.isPending}
             className="p-2 rounded-xl active:opacity-70 transition disabled:opacity-40"
             style={{ color: "var(--color-ink-400)" }}
@@ -188,6 +192,8 @@ export function useOneOnOneCards(): {
             <Trash2 size={14} />
           </button>
         </div>
+
+        <OneOnOneMemo kind="session" refId={s.id} className="mt-2" />
 
         {/* 日時が未定なら、二人の空き時間から決められる */}
         <FindCommonSlotButton session={s} className="mt-2.5" />
@@ -333,6 +339,7 @@ export function useOneOnOneCards(): {
             )}
           </GuestContactMatch>
           <RelationshipEditor value={b.relationships} contactValue={b.contactRelationships} endpoint={`/scheduler/bookings/${b.id}/relationships`} />
+          <OneOnOneMemo kind="booking" refId={b.id} className="mt-2" />
           {linkToMemberButton}
           <div className="space-y-1.5 mt-2">
             <button onClick={() => setAddContactTarget(b)}
@@ -395,7 +402,7 @@ export function useOneOnOneCards(): {
                 </button>
               </div>
               <button
-                onClick={() => { if (confirm("この1to1予定を削除しますか？")) removeBookingMutation.mutate(b); }}
+                onClick={() => { if (confirm(`この1to1予定を削除しますか？${memoNote("booking", b.id)}`)) removeBookingMutation.mutate(b); }}
                 disabled={removeBookingMutation.isPending}
                 className="p-2 rounded-xl active:opacity-70 transition disabled:opacity-40"
                 style={{ color: "var(--color-ink-400)" }}
@@ -407,6 +414,7 @@ export function useOneOnOneCards(): {
           )}
         </GuestContactMatch>
         <RelationshipEditor value={b.relationships} contactValue={b.contactRelationships} endpoint={`/scheduler/bookings/${b.id}/relationships`} />
+        <OneOnOneMemo kind="booking" refId={b.id} className="mt-2" />
         {linkToMemberButton}
         <button
           onClick={() => setManuallyCompleted((prev) => new Set(prev).add(b.id))}

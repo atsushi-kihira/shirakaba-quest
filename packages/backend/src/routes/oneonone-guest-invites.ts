@@ -20,6 +20,7 @@ import { isGoogleCalendarConnected, getAvailableConferenceTypes } from "../servi
 import { createBookingForConfirmedSlot } from "../services/bookingCreation.ts";
 import { listOneOnOneEvents, resolveOneOnOneEvent } from "../services/oneonone-event.ts";
 import { resolveEffectiveMemberId, isMemberApproved } from "../services/resolve-member.ts";
+import { saveMemo } from "../services/oneonone-memos.ts";
 import { findOwnContact, loadContactLinker } from "../services/guest-contacts.ts";
 import { cleanRelationships, decodeRelationships, encodeRelationships } from "@shared/relationships";
 import type { Env, Variables } from "../types.ts";
@@ -65,6 +66,8 @@ oneOnOneGuestInviteRoutes.post("/", async (c) => {
   }
 
   const body = await c.req.json<{
+    /** 1to1メモ（書いた本人だけに見える） */
+    memo?: string;
     guestName?: string;
     guestEmail?: string;
     arrangementMethod: "public_url" | "candidates";
@@ -209,6 +212,8 @@ oneOnOneGuestInviteRoutes.post("/", async (c) => {
     }
   }
 
+  await saveMemo(db, hostMemberId, "invite", id, body.memo);
+
   return c.json({ data: { id, status: "pending", arrangementMethod: body.arrangementMethod, inviteUrl, expiresAt, guestName, emailSent: notifyByEmail && !!guestEmail } }, 201);
 });
 
@@ -229,6 +234,8 @@ oneOnOneGuestInviteRoutes.post("/prearranged", async (c) => {
   }
 
   const body = await c.req.json<{
+    /** 1to1メモ（書いた本人だけに見える） */
+    memo?: string;
     guestName?: string;
     guestEmail?: string;
     startAtUtc: string;
@@ -346,6 +353,7 @@ oneOnOneGuestInviteRoutes.post("/prearranged", async (c) => {
     relationships: encodeRelationships(body.relationships),
     createdAt: now,
   });
+  await saveMemo(db, hostMemberId, "booking", result.bookingId, body.memo);
 
   return c.json({
     data: {

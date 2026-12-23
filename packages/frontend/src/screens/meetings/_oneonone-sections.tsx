@@ -10,6 +10,8 @@ import { useTimezone } from "@/hooks/use-timezone";
 import { fmtDateISO } from "@/lib/date";
 import { useOneOnOneSessions, filterInFlightOneOnOne } from "@/hooks/use-oneonone-status";
 import { useOneOnOneCards } from "./_oneonone-cards";
+import { OneOnOneMemo } from "@/components/oneonone-memo";
+import { useMemoDeleteNote } from "@/hooks/use-oneonone-memos";
 
 type Period = "1m" | "6m" | "1y" | "all";
 const PERIOD_LABELS: Record<Period, string> = { "1m": "直近1ヶ月", "6m": "直近6ヶ月", "1y": "直近1年", all: "すべて" };
@@ -49,6 +51,7 @@ export function InProgressOneOnOneSection() {
 export function OneOnOneHistorySection() {
   const qc = useQueryClient();
   const tz = useTimezone();
+  const memoNote = useMemoDeleteNote();
   const [period, setPeriod] = useState<Period>("1m");
   const { data, isLoading } = useOneOnOneSessions();
 
@@ -96,7 +99,8 @@ export function OneOnOneHistorySection() {
       ) : (
         <div className="oneonone-grid">
           {filtered.map((s) => (
-            <div key={s.id} className="min-w-0 flex items-center gap-3 px-3 py-2.5 rounded-2xl" style={{ background: "var(--color-paper-200)" }}>
+            <div key={s.id} className="min-w-0 px-3 py-2.5 rounded-2xl" style={{ background: "var(--color-paper-200)" }}>
+              <div className="flex items-center gap-3">
               <span className={`w-8 h-8 rounded-xl flex items-center justify-center text-lg shrink-0 ${s.partner?.bgColor ?? "bg-stone-200"}`}>
                 {s.partner?.emoji ?? "🙂"}
               </span>
@@ -110,7 +114,7 @@ export function OneOnOneHistorySection() {
                 </p>
               </div>
               <button
-                onClick={() => { if (confirm("この1to1記録を削除しますか？")) deleteMutation.mutate(s.id); }}
+                onClick={() => { if (confirm(`この1to1記録を削除しますか？${memoNote("session", s.id)}`)) deleteMutation.mutate(s.id); }}
                 disabled={deleteMutation.isPending}
                 className="p-2 rounded-xl active:opacity-70 transition disabled:opacity-40"
                 style={{ color: "var(--color-ink-400)" }}
@@ -118,6 +122,8 @@ export function OneOnOneHistorySection() {
               >
                 <Trash2 size={14} />
               </button>
+              </div>
+              <OneOnOneMemo kind="session" refId={s.id} className="mt-1.5" />
             </div>
           ))}
         </div>

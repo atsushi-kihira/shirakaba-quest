@@ -17,6 +17,7 @@ import { LinkifiedText } from "@/components/linkified-text";
 import { MemberAvatar } from "@/components/member-avatar";
 import { ActivityPostPrompt } from "@/components/activity-post-prompt";
 import { RelationshipEditor } from "@/components/relationship-picker";
+import { OneOnOneMemo } from "@/components/oneonone-memo";
 import { AddContactFromBookingModal } from "@/components/add-contact-from-booking-modal";
 import { InfoTooltip } from "@/components/info-tooltip";
 import { EditOneOnOneScheduleModal } from "@/screens/meetings/_edit-oneonone-schedule-modal";
@@ -953,6 +954,7 @@ export function HomeScreen() {
                   </p>
                   <div className="mb-2">
                     <RelationshipEditor value={g.relationships} contactValue={g.contactRelationships} endpoint={`/scheduler/bookings/${g.id}/relationships`} />
+                    <OneOnOneMemo kind="booking" refId={g.id} className="mt-2" />
                   </div>
                   <div className="space-y-1.5">
                     <button onClick={() => setAddContactTarget(g)}
