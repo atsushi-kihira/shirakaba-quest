@@ -103,9 +103,11 @@ export function ExternalGuestOneOnOneSection() {
                         {fmtDate(b.startAtUtc)}
                         {b.status === "cancelled" ? "・キャンセル済み" : b.externalContactId ? "・人脈登録済み" : b.guestFollowupOutcome === "not_held" ? "・実施せず" : b.guestFollowupDismissedAt ? "・完了（人脈には追加せず）" : ""}
                       </p>
-                      {b.relationships && b.relationships.length > 0 && (
-                        <p className="text-[11px] truncate" style={{ color: "var(--color-ink-400)" }}>関係性：{b.relationships.join("・")}</p>
-                      )}
+                      {(b.relationships?.length || b.contactRelationships?.length) ? (
+                        <p className="text-[11px] truncate" style={{ color: "var(--color-ink-400)" }}>
+                          関係性：{[...new Set([...(b.relationships ?? []), ...(b.contactRelationships ?? [])])].join("・")}
+                        </p>
+                      ) : null}
                     </div>
                     <ChevronRight size={14} style={{ color: "var(--color-ink-400)" }} />
                   </Link>

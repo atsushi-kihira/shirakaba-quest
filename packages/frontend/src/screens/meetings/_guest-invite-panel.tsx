@@ -55,6 +55,7 @@ export type GuestInviteListItem = {
   /** 結びつく外部人脈 */
   contactId?: string | null;
   contactVia?: "registered" | "chosen" | "email" | null;
+  contactRelationships?: string[];
 };
 
 export function GuestInvitePanel({ initialCandidate }: { initialCandidate?: PrefillDateTime } = {}) {
@@ -276,26 +277,30 @@ export function GuestInvitePanel({ initialCandidate }: { initialCandidate?: Pref
           />
         )}
 
-        <div>
-          <label className="block text-xs font-medium mb-1" style={{ color: "var(--color-ink-600)" }}>
-            招待する相手の名前{nameRequired && <span style={{ color: "var(--color-brand)" }}>　※必須</span>}
-          </label>
-          <input
-            type="text"
-            value={guestName}
-            onChange={(e) => setGuestName(e.target.value)}
-            placeholder="例：田中 一郎"
-            className="w-full px-3 py-2.5 rounded-xl text-sm outline-none border"
-            style={{ background: "var(--color-paper-50)", borderColor: "var(--color-paper-300)", color: "var(--color-ink-900)" }}
-          />
-        </div>
-        {!pickedContact && (
-          <SameNameContactHint name={guestName} onPick={(ct) => {
-            setPickedContact(ct);
-            if (ct.email && !guestEmail.trim()) setGuestEmail(ct.email);
-            if (ct.relationships?.length) setRelationships((prev) => [...new Set([...prev, ...ct.relationships!])]);
-          }} />
-        )}
+        <SameNameContactHint name={pickedContact ? "" : guestName} onPick={(ct) => {
+          setPickedContact(ct);
+          if (ct.email && !guestEmail.trim()) setGuestEmail(ct.email);
+          if (ct.relationships?.length) setRelationships((prev) => [...new Set([...prev, ...ct.relationships!])]);
+        }}>
+          {(matchButton) => (
+            <div>
+              <label className="block text-xs font-medium mb-1" style={{ color: "var(--color-ink-600)" }}>
+                招待する相手の名前{nameRequired && <span style={{ color: "var(--color-brand)" }}>　※必須</span>}
+              </label>
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={guestName}
+                  onChange={(e) => setGuestName(e.target.value)}
+                  placeholder="例：田中 一郎"
+                  className="flex-1 min-w-0 px-3 py-2.5 rounded-xl text-sm outline-none border"
+                  style={{ background: "var(--color-paper-50)", borderColor: "var(--color-paper-300)", color: "var(--color-ink-900)" }}
+                />
+                {matchButton}
+              </div>
+            </div>
+          )}
+        </SameNameContactHint>
         {/* 「メールで案内する」のチェックと、メールアドレスの入力欄は、ひとまとまりで表示する */}
         <div className="rounded-xl p-3 space-y-2.5 border" style={{ background: "var(--color-paper-100)", borderColor: "var(--color-paper-300)" }}>
           <label className="flex items-center gap-2 text-sm font-medium cursor-pointer" style={{ color: "var(--color-ink-700)" }}>
@@ -487,29 +492,33 @@ function PendingGuestInviteRow({ invite }: { invite: GuestInviteListItem }) {
   }
   return (
     <div className="rounded-xl p-2.5 space-y-1.5" style={{ background: "var(--color-paper-100)" }}>
-      <div className="flex items-center justify-between gap-2">
-        <div>
-          <p className="text-xs font-medium" style={{ color: "var(--color-ink-700)" }}>
-            {invite.guestName ? <GuestContactName name={invite.guestName} contactId={invite.contactId} /> : "（名前未設定のゲスト）"}
-            <span className="ml-1.5 font-normal" style={{ color: "var(--color-ink-400)" }}>
-              {invite.arrangementMethod === "candidates" ? "候補日提示" : "公開予約URL"}
-            </span>
-          </p>
-          <p className="text-[11px] mt-0.5" style={{ color: "var(--color-ink-400)" }}>
-            {fmtDateTime(invite.createdAt, tz)} 発行
-          </p>
-        </div>
-        <button
-          onClick={handleDelete}
-          disabled={deleteMutation.isPending}
-          className="text-[11px] font-medium shrink-0 disabled:opacity-50"
-          style={{ color: "var(--color-brand)" }}
-        >
-          削除
-        </button>
-      </div>
-      <GuestContactMatch name={invite.guestName} contactId={invite.contactId} contactVia={invite.contactVia} endpoint={`/oneonone/guest-invites/${invite.id}/contact`} />
-      <RelationshipEditor value={invite.relationships} endpoint={`/oneonone/guest-invites/${invite.id}/relationships`} />
+      <GuestContactMatch name={invite.guestName} contactId={invite.contactId} contactVia={invite.contactVia} endpoint={`/oneonone/guest-invites/${invite.id}/contact`}>
+        {(matchButton) => (
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <p className="text-xs font-medium" style={{ color: "var(--color-ink-700)" }}>
+                {invite.guestName ? <GuestContactName name={invite.guestName} contactId={invite.contactId} /> : "（名前未設定のゲスト）"}
+                {matchButton}
+                <span className="ml-1.5 font-normal" style={{ color: "var(--color-ink-400)" }}>
+                  {invite.arrangementMethod === "candidates" ? "候補日提示" : "公開予約URL"}
+                </span>
+              </p>
+              <p className="text-[11px] mt-0.5" style={{ color: "var(--color-ink-400)" }}>
+                {fmtDateTime(invite.createdAt, tz)} 発行
+              </p>
+            </div>
+            <button
+              onClick={handleDelete}
+              disabled={deleteMutation.isPending}
+              className="text-[11px] font-medium shrink-0 disabled:opacity-50"
+              style={{ color: "var(--color-brand)" }}
+            >
+              削除
+            </button>
+          </div>
+        )}
+      </GuestContactMatch>
+      <RelationshipEditor value={invite.relationships} contactValue={invite.contactRelationships} endpoint={`/oneonone/guest-invites/${invite.id}/relationships`} />
       <p className="text-[11px] break-all" style={{ color: "var(--color-ink-500)" }}>{invite.inviteUrl}</p>
       <p className="text-[11px] leading-relaxed" style={{ color: "var(--color-ink-400)" }}>
         ⚠️ このURLは{invite.guestName ? `${invite.guestName}様` : "招待した相手"}専用です。他の方には転送しないでください。

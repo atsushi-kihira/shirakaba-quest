@@ -15,6 +15,7 @@ export type GuestFollowup = {
   endAtUtc: string;
   relationships?: string[];
   contactId?: string | null;
+  contactRelationships?: string[];
 };
 
 export function useGuestFollowups() {

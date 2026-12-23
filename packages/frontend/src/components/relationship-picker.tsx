@@ -85,9 +85,17 @@ export function RelationshipPicker({ value, onChange, required, label = "関係�
 }
 
 /** 関係性の表示と、その場での入力・修正。endpoint は、招待か予約の関係性を保存するAPI。見出しが別にある場所では hideLabel */
-export function RelationshipEditor({ value, endpoint, hideLabel }: { value: string[] | undefined; endpoint: string; hideLabel?: boolean }) {
+export function RelationshipEditor({ value, contactValue, endpoint, hideLabel }: {
+  value: string[] | undefined;
+  /** 結びついている外部人脈に登録してある関係性（いっしょに表示する。直すのは人脈の画面） */
+  contactValue?: string[];
+  endpoint: string;
+  hideLabel?: boolean;
+}) {
   const qc = useQueryClient();
   const list = value ?? [];
+  const fromContact = contactValue ?? [];
+  const shown = [...new Set([...list, ...fromContact])];
   const [draft, setDraft] = useState<string[] | null>(null);
 
   const save = useMutation({
@@ -104,8 +112,8 @@ export function RelationshipEditor({ value, endpoint, hideLabel }: { value: stri
   if (draft === null) {
     return (
       <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
-        {!hideLabel && list.length > 0 && <span className="text-[11px]" style={{ color: "var(--color-ink-400)" }}>関係性</span>}
-        {list.map((r) => (
+        {!hideLabel && shown.length > 0 && <span className="text-[11px]" style={{ color: "var(--color-ink-400)" }}>関係性</span>}
+        {shown.map((r) => (
           <span key={r} className="px-2 py-0.5 rounded-full text-[11px] font-medium"
             style={{ background: "var(--color-paper-50)", border: "1px solid var(--color-paper-300)", color: "var(--color-ink-700)" }}>
             {r}
@@ -113,8 +121,8 @@ export function RelationshipEditor({ value, endpoint, hideLabel }: { value: stri
         ))}
         <button type="button" onClick={() => { save.reset(); setDraft(list); }}
           className="text-[11px] font-medium flex items-center gap-0.5 px-1 py-0.5"
-          style={{ color: list.length > 0 ? "var(--color-ink-400)" : "var(--color-brand)" }}>
-          {list.length > 0 ? <><Pencil size={10} />直す</> : <><Plus size={11} />関係性を追加</>}
+          style={{ color: shown.length > 0 ? "var(--color-ink-400)" : "var(--color-brand)" }}>
+          {shown.length > 0 ? <><Pencil size={10} />直す</> : <><Plus size={11} />関係性を追加</>}
         </button>
       </div>
     );
@@ -122,7 +130,8 @@ export function RelationshipEditor({ value, endpoint, hideLabel }: { value: stri
 
   return (
     <div className="mt-2 rounded-xl p-2.5 space-y-2 border" style={{ background: "var(--color-paper-100)", borderColor: "var(--color-paper-300)" }}>
-      <RelationshipPicker value={draft} onChange={setDraft} label="関係性" />
+      <RelationshipPicker value={draft} onChange={setDraft} label="関係性"
+        note={fromContact.length > 0 ? `外部人脈に登録してある「${fromContact.join("・")}」は、いつも表示されます（直すときは、名前を押して人脈の画面で）。` : undefined} />
       {save.isError && (
         <p className="text-xs" style={{ color: "var(--color-brand)" }}>
           {save.error instanceof ApiError ? save.error.message : "保存できませんでした。もう一度お試しください。"}

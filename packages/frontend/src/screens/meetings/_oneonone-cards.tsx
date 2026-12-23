@@ -319,14 +319,20 @@ export function useOneOnOneCards(): {
         <div key={b.id} className="min-w-0 px-3 py-2.5 rounded-2xl"
           style={{ background: "rgba(181,56,75,0.08)", border: notice ? "1.5px solid var(--color-accent)" : undefined }}>
           {notice && <NoticeHeader notice={notice} />}
-          <p className="text-sm font-medium" style={{ color: "var(--color-ink-800)" }}>
-            <GuestContactName name={b.guestName} contactId={b.contactId} />さん（{fmtBookingDate(b.startAtUtc)}）
-          </p>
-          <p className="text-xs" style={{ color: "var(--color-brand)" }}>
-            {ended ? "実施予定時刻を過ぎています。1to1は完了しましたか？" : "1to1は完了しましたか？"}
-          </p>
-          <GuestContactMatch name={b.guestName} contactId={b.contactId} contactVia={b.contactVia} endpoint={`/scheduler/bookings/${b.id}/contact`} />
-          <RelationshipEditor value={b.relationships} endpoint={`/scheduler/bookings/${b.id}/relationships`} />
+          <GuestContactMatch name={b.guestName} contactId={b.contactId} contactVia={b.contactVia} endpoint={`/scheduler/bookings/${b.id}/contact`}>
+            {(matchButton) => (
+              <>
+                <p className="text-sm font-medium" style={{ color: "var(--color-ink-800)" }}>
+                  <GuestContactName name={b.guestName} contactId={b.contactId} />さん（{fmtBookingDate(b.startAtUtc)}）
+                  {matchButton}
+                </p>
+                <p className="text-xs" style={{ color: "var(--color-brand)" }}>
+                  {ended ? "実施予定時刻を過ぎています。1to1は完了しましたか？" : "1to1は完了しましたか？"}
+                </p>
+              </>
+            )}
+          </GuestContactMatch>
+          <RelationshipEditor value={b.relationships} contactValue={b.contactRelationships} endpoint={`/scheduler/bookings/${b.id}/relationships`} />
           {linkToMemberButton}
           <div className="space-y-1.5 mt-2">
             <button onClick={() => setAddContactTarget(b)}
@@ -358,43 +364,49 @@ export function useOneOnOneCards(): {
       <div key={b.id} className="min-w-0 px-3 py-2.5 rounded-2xl"
         style={{ background: "rgba(212,160,59,0.1)", border: notice ? "1.5px solid var(--color-accent)" : undefined }}>
         {notice && <NoticeHeader notice={notice} />}
-        <div className="flex items-center gap-3">
-          <span className="w-8 h-8 rounded-xl flex items-center justify-center text-lg shrink-0 bg-stone-200">
-            🙂
-          </span>
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium truncate" style={{ color: "var(--color-ink-800)" }}>
-              <GuestContactName name={b.guestName} contactId={b.contactId} />さん
-            </p>
-            <p className="text-xs" style={{ color: "var(--color-ink-500)" }}>
-              🤝 進行中（完了待ち） ・ {fmtCreatedDate(b.createdAt)}申込
-            </p>
-            <p className="text-xs mt-0.5 font-medium" style={{ color: "var(--color-success)" }}>
-              {isToday(Math.floor(new Date(b.startAtUtc).getTime() / 1000), tz) && <TodayBadge />}
-              📅 確定日時: {fmtBookingRange(b.startAtUtc, b.endAtUtc)}
-            </p>
-            {b.conferenceUrl && <ConferenceUrlRow url={b.conferenceUrl} className="mt-1" />}
-            <button
-              onClick={() => setEditingBooking(b)}
-              className="text-xs mt-1 flex items-center gap-1"
-              style={{ color: "var(--color-ink-400)" }}
-            >
-              <Pencil size={11} />
-              日時・会議URLを編集
-            </button>
-          </div>
-          <button
-            onClick={() => { if (confirm("この1to1予定を削除しますか？")) removeBookingMutation.mutate(b); }}
-            disabled={removeBookingMutation.isPending}
-            className="p-2 rounded-xl active:opacity-70 transition disabled:opacity-40"
-            style={{ color: "var(--color-ink-400)" }}
-            aria-label="削除"
-          >
-            <Trash2 size={14} />
-          </button>
-        </div>
-        <GuestContactMatch name={b.guestName} contactId={b.contactId} contactVia={b.contactVia} endpoint={`/scheduler/bookings/${b.id}/contact`} />
-        <RelationshipEditor value={b.relationships} endpoint={`/scheduler/bookings/${b.id}/relationships`} />
+        <GuestContactMatch name={b.guestName} contactId={b.contactId} contactVia={b.contactVia} endpoint={`/scheduler/bookings/${b.id}/contact`}>
+          {(matchButton) => (
+            <div className="flex items-center gap-3">
+              <span className="w-8 h-8 rounded-xl flex items-center justify-center text-lg shrink-0 bg-stone-200">
+                🙂
+              </span>
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <p className="text-sm font-medium truncate min-w-0" style={{ color: "var(--color-ink-800)" }}>
+                    <GuestContactName name={b.guestName} contactId={b.contactId} />さん
+                  </p>
+                  {matchButton}
+                </div>
+                <p className="text-xs" style={{ color: "var(--color-ink-500)" }}>
+                  🤝 進行中（完了待ち） ・ {fmtCreatedDate(b.createdAt)}申込
+                </p>
+                <p className="text-xs mt-0.5 font-medium" style={{ color: "var(--color-success)" }}>
+                  {isToday(Math.floor(new Date(b.startAtUtc).getTime() / 1000), tz) && <TodayBadge />}
+                  📅 確定日時: {fmtBookingRange(b.startAtUtc, b.endAtUtc)}
+                </p>
+                {b.conferenceUrl && <ConferenceUrlRow url={b.conferenceUrl} className="mt-1" />}
+                <button
+                  onClick={() => setEditingBooking(b)}
+                  className="text-xs mt-1 flex items-center gap-1"
+                  style={{ color: "var(--color-ink-400)" }}
+                >
+                  <Pencil size={11} />
+                  日時・会議URLを編集
+                </button>
+              </div>
+              <button
+                onClick={() => { if (confirm("この1to1予定を削除しますか？")) removeBookingMutation.mutate(b); }}
+                disabled={removeBookingMutation.isPending}
+                className="p-2 rounded-xl active:opacity-70 transition disabled:opacity-40"
+                style={{ color: "var(--color-ink-400)" }}
+                aria-label="削除"
+              >
+                <Trash2 size={14} />
+              </button>
+            </div>
+          )}
+        </GuestContactMatch>
+        <RelationshipEditor value={b.relationships} contactValue={b.contactRelationships} endpoint={`/scheduler/bookings/${b.id}/relationships`} />
         {linkToMemberButton}
         <button
           onClick={() => setManuallyCompleted((prev) => new Set(prev).add(b.id))}

@@ -91,7 +91,7 @@ type SummaryIssueContact = {
 type SummaryIssuesResponse = { data: SummaryIssueContact[] };
 type PendingConfirmation = { partnerId: string; name: string; emoji: string; bgColor: string; completedAt: number | null; sessionIds: string[] };
 type PendingConfirmationsResponse = { data: PendingConfirmation[] };
-type GuestFollowup = { id: string; guestName: string; guestMessage: string | null; guestCompany: string | null; startAtUtc: string; endAtUtc: string; relationships?: string[]; contactId?: string | null };
+type GuestFollowup = { id: string; guestName: string; guestMessage: string | null; guestCompany: string | null; startAtUtc: string; endAtUtc: string; relationships?: string[]; contactId?: string | null; contactRelationships?: string[] };
 type GuestFollowupsResponse = { data: GuestFollowup[] };
 
 // ---- 初めてのログインで、金の卵・金のガチョウの登録をご案内するダイアログ ----
@@ -952,7 +952,7 @@ export function HomeScreen() {
                     公開予約URLで実施した1to1です。よろしければ外部人脈に追加しましょう
                   </p>
                   <div className="mb-2">
-                    <RelationshipEditor value={g.relationships} endpoint={`/scheduler/bookings/${g.id}/relationships`} />
+                    <RelationshipEditor value={g.relationships} contactValue={g.contactRelationships} endpoint={`/scheduler/bookings/${g.id}/relationships`} />
                   </div>
                   <div className="space-y-1.5">
                     <button onClick={() => setAddContactTarget(g)}

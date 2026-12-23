@@ -18,6 +18,7 @@ type Booking = {
   relationships?: string[];
   contactId?: string | null;
   contactVia?: "registered" | "chosen" | "email" | null;
+  contactRelationships?: string[];
   guestMemberId: string | null;
   oneOnOneSessionId: string | null;
   isExternalGuest: boolean;
@@ -152,12 +153,14 @@ export function SchedulerBookingDetailScreen() {
         </InfoRow>
 
         <InfoRow label="ゲスト">
-          <p className="text-sm font-medium" style={{ color: "var(--color-ink-800)" }}>
-            <GuestContactName name={booking.guestName} contactId={booking.contactId} />
-          </p>
-          {booking.status !== "cancelled" && (
-            <GuestContactMatch name={booking.guestName} contactId={booking.contactId} contactVia={booking.contactVia} endpoint={`/scheduler/bookings/${booking.id}/contact`} />
-          )}
+          <GuestContactMatch name={booking.status === "cancelled" ? "" : booking.guestName} contactId={booking.contactId} contactVia={booking.contactVia} endpoint={`/scheduler/bookings/${booking.id}/contact`}>
+            {(matchButton) => (
+              <p className="text-sm font-medium" style={{ color: "var(--color-ink-800)" }}>
+                <GuestContactName name={booking.guestName} contactId={booking.contactId} />
+                {matchButton && <span className="ml-2">{matchButton}</span>}
+              </p>
+            )}
+          </GuestContactMatch>
           <a href={`mailto:${booking.guestEmail}`}
             className="text-xs flex items-center gap-1 mt-0.5"
             style={{ color: "var(--color-brand)" }}>
@@ -167,7 +170,7 @@ export function SchedulerBookingDetailScreen() {
         </InfoRow>
 
         <InfoRow label="関係性">
-          <RelationshipEditor value={booking.relationships} endpoint={`/scheduler/bookings/${booking.id}/relationships`} hideLabel />
+          <RelationshipEditor value={booking.relationships} contactValue={booking.contactRelationships} endpoint={`/scheduler/bookings/${booking.id}/relationships`} hideLabel />
         </InfoRow>
 
         {booking.guestMessage && (

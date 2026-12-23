@@ -20,7 +20,7 @@ import { isGoogleCalendarConnected, getAvailableConferenceTypes } from "../servi
 import { createBookingForConfirmedSlot } from "../services/bookingCreation.ts";
 import { listOneOnOneEvents, resolveOneOnOneEvent } from "../services/oneonone-event.ts";
 import { resolveEffectiveMemberId, isMemberApproved } from "../services/resolve-member.ts";
-import { contactRelationships, findOwnContact, loadContactLinker } from "../services/guest-contacts.ts";
+import { findOwnContact, loadContactLinker } from "../services/guest-contacts.ts";
 import { cleanRelationships, decodeRelationships, encodeRelationships } from "@shared/relationships";
 import type { Env, Variables } from "../types.ts";
 
@@ -442,15 +442,14 @@ oneOnOneGuestInviteRoutes.patch("/:id/contact", async (c) => {
   if (body.contactId !== null && typeof body.contactId !== "string") {
     return c.json({ error: { code: "bad_request", message: "人脈の指定が正しくありません" } }, 400);
   }
-  const invite = await db.select({ id: schema.oneOnOneGuestInvites.id, relationships: schema.oneOnOneGuestInvites.relationships })
+  const invite = await db.select({ id: schema.oneOnOneGuestInvites.id })
     .from(schema.oneOnOneGuestInvites)
     .where(and(eq(schema.oneOnOneGuestInvites.id, c.req.param("id")), eq(schema.oneOnOneGuestInvites.hostMemberId, hostMemberId))).get();
   if (!invite) return c.json({ error: { code: "not_found", message: "招待が見つかりません" } }, 404);
   const contact = body.contactId ? await findOwnContact(db, hostMemberId, body.contactId) : null;
   if (body.contactId && !contact) return c.json({ error: { code: "not_found", message: "選んだ外部人脈が見つかりません" } }, 404);
-  // 関係性がまだ入っていなければ、人脈の関係性を写して、一覧で分かるようにする
-  const relationships = invite.relationships ?? (contact ? encodeRelationships(await contactRelationships(db, contact.id)) : null);
-  await db.update(schema.oneOnOneGuestInvites).set({ contactId: contact?.id ?? null, relationships })
+  // 人脈の関係性は、一覧を返すときに合わせて返す（ここでは写さない）
+  await db.update(schema.oneOnOneGuestInvites).set({ contactId: contact?.id ?? null })
     .where(eq(schema.oneOnOneGuestInvites.id, invite.id));
   return c.json({ data: { id: invite.id, contactId: contact?.id ?? null } });
 });

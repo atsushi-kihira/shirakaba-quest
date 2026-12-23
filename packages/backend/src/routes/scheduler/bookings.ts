@@ -19,7 +19,7 @@ import { cancelConfirmedBooking } from "../../services/bookingCancellation.ts";
 import { createConference, getAvailableConferenceTypes, cancelAutoConference, calendarDescription, updateHostCalendarEventFields } from "../../services/conferenceService.ts";
 import { newId } from "../../services/auth.ts";
 import { awardVisitorOneOnOnePoints } from "../../services/oneonone-event.ts";
-import { contactRelationships, findContactForBooking, findOwnContact, isEmailLike, loadContactLinker, normalizeEmail } from "../../services/guest-contacts.ts";
+import { findContactForBooking, findOwnContact, isEmailLike, loadContactLinker, normalizeEmail } from "../../services/guest-contacts.ts";
 import { cleanRelationships, decodeRelationships, encodeRelationships } from "@shared/relationships";
 import type { Env, Variables } from "../../types.ts";
 
@@ -272,15 +272,14 @@ schedulerBookingsRoutes.patch("/:id/contact", async (c) => {
   if (!memberId) return c.json({ error: { code: "no_member", message: "メンバーとして登録されていないためご利用いただけません" } }, 403);
   const body = await c.req.json<{ contactId?: string | null }>().catch(() => ({ contactId: undefined }));
   if (body.contactId !== null && typeof body.contactId !== "string") return c.json({ error: { code: "bad_request", message: "人脈の指定が正しくありません" } }, 400);
-  const booking = await db.select({ id: schema.bookings.id, guestInviteId: schema.bookings.guestInviteId, relationships: schema.bookings.relationships })
+  const booking = await db.select({ id: schema.bookings.id, guestInviteId: schema.bookings.guestInviteId })
     .from(schema.bookings)
     .where(and(eq(schema.bookings.id, c.req.param("id")), eq(schema.bookings.hostMemberId, memberId))).get();
   if (!booking) return c.json({ error: { code: "not_found", message: "予約が見つかりません" } }, 404);
   const contact = body.contactId ? await findOwnContact(db, memberId, body.contactId) : null;
   if (body.contactId && !contact) return c.json({ error: { code: "not_found", message: "選んだ外部人脈が見つかりません" } }, 404);
-  // 関係性がまだ入っていなければ、人脈の関係性を写す
-  const relationships = booking.relationships ?? (contact ? encodeRelationships(await contactRelationships(db, contact.id)) : null);
-  await db.update(schema.bookings).set({ linkedContactId: contact?.id ?? null, relationships }).where(eq(schema.bookings.id, booking.id));
+  // 人脈の関係性は、一覧を返すときに合わせて返す（ここでは写さない）
+  await db.update(schema.bookings).set({ linkedContactId: contact?.id ?? null }).where(eq(schema.bookings.id, booking.id));
   if (booking.guestInviteId) {
     await db.update(schema.oneOnOneGuestInvites).set({ contactId: contact?.id ?? null })
       .where(and(eq(schema.oneOnOneGuestInvites.id, booking.guestInviteId), eq(schema.oneOnOneGuestInvites.hostMemberId, memberId)));

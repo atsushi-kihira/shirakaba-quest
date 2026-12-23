@@ -22,6 +22,8 @@ export type ExternalBooking = {
   /** 結びつく外部人脈。contactVia が chosen のものは、本人が結びつけた（外せる） */
   contactId?: string | null;
   contactVia?: "registered" | "chosen" | "email" | null;
+  /** 結びついている外部人脈に登録してある関係性 */
+  contactRelationships?: string[];
 };
 
 /** まだ決着していない（完了・実施せず・キャンセルのいずれでもない）外部ゲストとの1to1 */

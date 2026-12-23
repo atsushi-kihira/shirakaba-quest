@@ -128,7 +128,7 @@ export async function findContactForBooking(
 }
 
 /** 予定の画面で、相手の名前から開く外部人脈。chosen は本人が結びつけたもの（外せる）、registered は完了時に登録したもの */
-export type ContactLink = { contactId: string | null; contactVia: "registered" | "chosen" | "email" | null };
+export type ContactLink = { contactId: string | null; contactVia: "registered" | "chosen" | "email" | null; contactRelationships: string[] };
 
 /**
  * 予約や招待のそれぞれに、結びつく外部人脈（自分のもの）を調べる関数を返す。一覧でまとめて使えるように、人脈と招待は1回だけ読む。
@@ -137,28 +137,30 @@ export type ContactLink = { contactId: string | null; contactVia: "registered" |
 export async function loadContactLinker(db: Db, ownerMemberId: string): Promise<(row: {
   externalContactId?: string | null; linkedContactId?: string | null; guestInviteId?: string | null; contactId?: string | null; guestEmail?: string | null;
 }) => ContactLink> {
-  const [contacts, invites] = await Promise.all([
+  const [contacts, invites, relationshipRows] = await Promise.all([
     db.select({ id: schema.externalContacts.id, email: schema.externalContacts.email }).from(schema.externalContacts)
       .where(eq(schema.externalContacts.ownerMemberId, ownerMemberId)).all(),
     db.select({ id: schema.oneOnOneGuestInvites.id, contactId: schema.oneOnOneGuestInvites.contactId }).from(schema.oneOnOneGuestInvites)
       .where(and(eq(schema.oneOnOneGuestInvites.hostMemberId, ownerMemberId), isNotNull(schema.oneOnOneGuestInvites.contactId))).all(),
+    db.select({ contactId: schema.externalContactRelationships.contactId, relationship: schema.externalContactRelationships.relationship })
+      .from(schema.externalContactRelationships)
+      .innerJoin(schema.externalContacts, eq(schema.externalContactRelationships.contactId, schema.externalContacts.id))
+      .where(eq(schema.externalContacts.ownerMemberId, ownerMemberId)).all(),
   ]);
+  const relationshipsOf = new Map<string, string[]>();
+  for (const r of relationshipRows) relationshipsOf.set(r.contactId, [...(relationshipsOf.get(r.contactId) ?? []), r.relationship]);
+  const link = (contactId: string, contactVia: ContactLink["contactVia"]): ContactLink =>
+    ({ contactId, contactVia, contactRelationships: relationshipsOf.get(contactId) ?? [] });
   const own = new Set(contacts.map((c) => c.id));
   const byEmail = new Map(contacts.filter((c) => c.email).map((c) => [normalizeEmail(c.email!), c.id]));
   const inviteContact = new Map(invites.map((i) => [i.id, i.contactId!]));
   return (row) => {
-    if (row.externalContactId && own.has(row.externalContactId)) return { contactId: row.externalContactId, contactVia: "registered" };
+    if (row.externalContactId && own.has(row.externalContactId)) return link(row.externalContactId, "registered");
     const chosen = row.linkedContactId ?? row.contactId ?? (row.guestInviteId ? inviteContact.get(row.guestInviteId) : null);
-    if (chosen && own.has(chosen)) return { contactId: chosen, contactVia: "chosen" };
+    if (chosen && own.has(chosen)) return link(chosen, "chosen");
     const found = row.guestEmail ? byEmail.get(normalizeEmail(row.guestEmail)) : undefined;
-    return found ? { contactId: found, contactVia: "email" } : { contactId: null, contactVia: null };
+    return found ? link(found, "email") : { contactId: null, contactVia: null, contactRelationships: [] };
   };
-}
-
-/** 人脈に登録してある関係性 */
-export async function contactRelationships(db: Db, contactId: string): Promise<string[]> {
-  return (await db.select({ relationship: schema.externalContactRelationships.relationship }).from(schema.externalContactRelationships)
-    .where(eq(schema.externalContactRelationships.contactId, contactId)).all()).map((r) => r.relationship);
 }
 
 export async function countPublicContacts(db: Db, ownerMemberId: string): Promise<number> {

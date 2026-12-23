@@ -258,24 +258,28 @@ export function GuestPrearrangedModal({
                 />
               )}
 
-              <div>
-                <label className="block text-xs font-medium mb-1" style={{ color: "var(--color-ink-600)" }}>
-                  相手の名前<span style={{ color: "var(--color-brand)" }}>　※必須</span>
-                </label>
-                <input type="text" value={guestName} onChange={(e) => setGuestName(e.target.value)} placeholder="例：田中 一郎"
-                  className="w-full px-3 py-2.5 rounded-xl text-sm outline-none border" style={inputStyle} />
-              </div>
+              <SameNameContactHint name={pickedContact ? "" : guestName} onPick={(ct) => {
+                setPickedContact(ct);
+                if (ct.email && !guestEmail.trim()) setGuestEmail(ct.email);
+                if (ct.relationships?.length) setRelationships((prev) => [...new Set([...prev, ...ct.relationships!])]);
+              }}>
+                {(matchButton) => (
+                  <div>
+                    <label className="block text-xs font-medium mb-1" style={{ color: "var(--color-ink-600)" }}>
+                      相手の名前<span style={{ color: "var(--color-brand)" }}>　※必須</span>
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <input type="text" value={guestName} onChange={(e) => setGuestName(e.target.value)} placeholder="例：田中 一郎"
+                        className="flex-1 min-w-0 px-3 py-2.5 rounded-xl text-sm outline-none border" style={inputStyle} />
+                      {matchButton}
+                    </div>
+                  </div>
+                )}
+              </SameNameContactHint>
 
               <RelationshipPicker value={relationships} onChange={setRelationships} required
                 note="予定の一覧に表示され、1to1のあと外部人脈にも引き継がれます（相手には表示されません）。" />
 
-              {!pickedContact && (
-                <SameNameContactHint name={guestName} onPick={(ct) => {
-                  setPickedContact(ct);
-                  if (ct.email && !guestEmail.trim()) setGuestEmail(ct.email);
-                  if (ct.relationships?.length) setRelationships((prev) => [...new Set([...prev, ...ct.relationships!])]);
-                }} />
-              )}
 
               {/* 「メールで案内する」のチェックと、メールアドレスの入力欄は、ひとまとまりで表示する */}
               <div className="rounded-xl p-3 space-y-2.5 border" style={{ background: "var(--color-paper-100)", borderColor: "var(--color-paper-300)" }}>
