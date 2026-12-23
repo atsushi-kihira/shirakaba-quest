@@ -4,6 +4,8 @@
 // scheduler/public.ts の POST /:memberSlug/book と、外部ゲスト招待の候補日選択の
 // 両方から呼ばれる（会議URL発行・監査ログ・確認メール送信のロジックを重複させないため）。
 // =============================================================
+import { eq } from "drizzle-orm";
+import { encodeRelationships } from "@shared/relationships";
 import { createDb, schema } from "../db/index.ts";
 import { newId, generateUrlSafeToken } from "./auth.ts";
 import { createConference } from "./conferenceService.ts";
@@ -52,6 +54,8 @@ export type CreateBookingForConfirmedSlotArgs = {
   displayTitle: string;
   oneOnOneSessionId?: string | null;
   guestInviteId?: string | null;
+  /** その方との関係性。指定しないときは、招待（guestInviteId）に入力されたものを引き継ぐ */
+  relationships?: string[];
   source: "public" | "guest_invite" | "prearranged";
   /** 手入力の会議URL（requestedConferenceType が manual のときだけ使う。日程確定済みで登録するとき） */
   manualConferenceUrl?: string | null;
@@ -108,6 +112,13 @@ export async function createBookingForConfirmedSlot(args: CreateBookingForConfir
     ? "unresolved"
     : (args.requestedConferenceType === "manual" && !finalConferenceUrl && args.conferenceUrlNone ? "none" : null);
 
+  const relationships = args.relationships
+    ? encodeRelationships(args.relationships)
+    : args.guestInviteId
+      ? (await db.select({ relationships: schema.oneOnOneGuestInvites.relationships }).from(schema.oneOnOneGuestInvites)
+          .where(eq(schema.oneOnOneGuestInvites.id, args.guestInviteId)).get())?.relationships ?? null
+      : null;
+
   await db.insert(schema.bookings).values({
     id: bookingId,
     hostMemberId: args.hostMemberId,
@@ -130,6 +141,7 @@ export async function createBookingForConfirmedSlot(args: CreateBookingForConfir
     conferenceUrlStatus: finalUrlStatus,
     oneOnOneSessionId: args.oneOnOneSessionId ?? null,
     guestInviteId: args.guestInviteId ?? null,
+    relationships,
     source: args.source,
     createdAt: now,
     updatedAt: now,

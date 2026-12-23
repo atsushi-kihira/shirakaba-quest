@@ -17,6 +17,8 @@ export type ExternalBooking = {
   guestFollowupDismissedAt: string | null;
   guestFollowupOutcome: "not_held" | "no_add" | null;
   createdAt: string;
+  /** その方との関係性 */
+  relationships?: string[];
 };
 
 /** まだ決着していない（完了・実施せず・キャンセルのいずれでもない）外部ゲストとの1to1 */

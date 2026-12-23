@@ -13,6 +13,7 @@ export type GuestFollowup = {
   guestCompany: string | null;
   startAtUtc: string;
   endAtUtc: string;
+  relationships?: string[];
 };
 
 export function useGuestFollowups() {

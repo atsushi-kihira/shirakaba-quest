@@ -16,6 +16,7 @@ import { useTimezone } from "@/hooks/use-timezone";
 import { useSettings } from "@/hooks/use-settings";
 import { fmtDateTime } from "@/lib/date";
 import { SchedulingMethodSelector, type SchedulingMethod } from "./_scheduling-method-selector";
+import { RelationshipPicker, RelationshipEditor } from "@/components/relationship-picker";
 import { CalendarPreviewLink } from "@/components/calendar-preview-link";
 import { OneOnOneEventSelector } from "@/components/oneonone-event-selector";
 import { OneOnOneDmMessage } from "@/components/oneonone-dm-message";
@@ -48,6 +49,8 @@ export type GuestInviteListItem = {
   inviteUrl: string | null;
   /** 招待を作るときに入力した、任意のメッセージ */
   customNote?: string | null;
+  /** その方との関係性 */
+  relationships?: string[];
 };
 
 export function GuestInvitePanel({ initialCandidate }: { initialCandidate?: PrefillDateTime } = {}) {
@@ -69,6 +72,8 @@ export function GuestInvitePanel({ initialCandidate }: { initialCandidate?: Pref
   // 登録済みの外部人脈から選んだ相手（同じ方との1to1を、新しい人にせず、同じ人脈の更新として扱う）
   const [pickedContact, setPickedContact] = useState<PickableContact | null>(null);
   const [note, setNote] = useState("");
+  // その方との関係性（招待中・予定の一覧に出し、1to1のあとの外部人脈に引き継ぐ）
+  const [relationships, setRelationships] = useState<string[]>([]);
   // 「相手にメールで案内する」の初期状態は、管理者の「外部の方との連絡」設定に従う（メール主体ならオン、DM主体ならオフ）。
   // 設定の読み込みが終わるまでは、メール主体（初期設定）として扱い、読み込み後に1度だけ反映する。
   // 読み込み前にメンバーが自分で切り替えていた場合は、その選択を優先する。
@@ -116,6 +121,7 @@ export function GuestInvitePanel({ initialCandidate }: { initialCandidate?: Pref
       durationMinutes: duration,
       eventCampaignId: eventCampaignId || undefined,
       contactId: pickedContact?.id,
+      relationships,
     }),
     onSuccess: (res) => {
       qc.invalidateQueries({ queryKey: ["oneonone", "guest-invites"] });
@@ -153,6 +159,10 @@ export function GuestInvitePanel({ initialCandidate }: { initialCandidate?: Pref
       setError("メールで案内する場合は、相手のメールアドレスを正しく入力してください");
       return;
     }
+    if (relationships.length === 0) {
+      setError("関係性を選んでください（どんなつながりの方か、あとで分かるようにするためです）");
+      return;
+    }
     // 招待された相手は、あなたが連携している会議ツール（Zoom・Google Meet）から使うものを選ぶ。
     // どちらも連携していないと選べないので、先に連携をご案内する（公開予約URLを使うときは、Googleカレンダーの連携が必須）
     setChecking(true);
@@ -179,6 +189,7 @@ export function GuestInvitePanel({ initialCandidate }: { initialCandidate?: Pref
     setGuestEmail("");
     setPickedContact(null);
     setNote("");
+    setRelationships([]);
     setCandidateRows([emptyCandidateRow(), emptyCandidateRow()]);
   }
 
@@ -248,7 +259,7 @@ export function GuestInvitePanel({ initialCandidate }: { initialCandidate?: Pref
 
         {/* 2回目以降の方は、登録済みの外部人脈から選べる（名前・メールアドレスが入り、1to1の記録も、その人脈の更新になる） */}
         {pickedContact ? (
-          <PickedContactChip contact={pickedContact} onClear={() => setPickedContact(null)} />
+          <PickedContactChip contact={pickedContact} onClear={() => { setPickedContact(null); setRelationships([]); }} />
         ) : (
           <ExternalContactSelect
             label="📇 登録済みの外部人脈から選ぶ（2回目以降の方に便利です）"
@@ -256,6 +267,7 @@ export function GuestInvitePanel({ initialCandidate }: { initialCandidate?: Pref
               setPickedContact(ct);
               setGuestName(ct.name);
               if (ct.email) setGuestEmail(ct.email);
+              if (ct.relationships?.length) setRelationships(ct.relationships);
             }}
           />
         )}
@@ -305,6 +317,9 @@ export function GuestInvitePanel({ initialCandidate }: { initialCandidate?: Pref
             )}
           </div>
         </div>
+
+        <RelationshipPicker value={relationships} onChange={setRelationships} required
+          note="招待中・予定の一覧に表示されます。1to1のあと外部人脈に登録するときも、そのまま引き継がれます（相手には表示されません）。" />
 
         <OneOnOneEventSelector target="visitor" value={eventCampaignId} onChange={setEventCampaignId} />
 
@@ -378,6 +393,7 @@ export function GuestInvitePanel({ initialCandidate }: { initialCandidate?: Pref
           initialEmail={guestEmail}
           initialNotify={notifyByEmail}
           initialContact={pickedContact}
+          initialRelationships={relationships}
           initialDateTime={initialCandidate}
           onClose={() => setShowPrearranged(false)}
         />
@@ -481,6 +497,7 @@ function PendingGuestInviteRow({ invite }: { invite: GuestInviteListItem }) {
           削除
         </button>
       </div>
+      <RelationshipEditor value={invite.relationships} endpoint={`/oneonone/guest-invites/${invite.id}/relationships`} />
       <p className="text-[11px] break-all" style={{ color: "var(--color-ink-500)" }}>{invite.inviteUrl}</p>
       <p className="text-[11px] leading-relaxed" style={{ color: "var(--color-ink-400)" }}>
         ⚠️ このURLは{invite.guestName ? `${invite.guestName}様` : "招待した相手"}専用です。他の方には転送しないでください。

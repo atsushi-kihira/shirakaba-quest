@@ -14,6 +14,7 @@ import type { Db } from "../db/index.ts";
 import { schema } from "../db/index.ts";
 import { newId } from "./auth.ts";
 import { EXTERNAL_CONTACTS_LIMIT } from "@shared/external-contacts";
+import { cleanRelationships } from "@shared/relationships";
 
 export const CONTACT_LIMIT = EXTERNAL_CONTACTS_LIMIT; // 外部人脈の登録上限（非公開を除く。共通定義）
 
@@ -22,7 +23,7 @@ export const isEmailLike = (s: string): boolean => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.
 
 export async function registerGuestAsContact(
   db: Db, ownerMemberId: string,
-  guest: { name: string; email: string; company?: string | null; contactId?: string | null; context?: string },
+  guest: { name: string; email: string; company?: string | null; contactId?: string | null; context?: string; relationships?: string[] },
 ): Promise<string | null> {
   const email = normalizeEmail(guest.email);
   const name = guest.name.trim();
@@ -51,6 +52,7 @@ export async function registerGuestAsContact(
     }
     if (!existing.email) patch.email = email;
     if (Object.keys(patch).length > 0) await db.update(schema.externalContacts).set({ ...patch, updatedAt: now }).where(eq(schema.externalContacts.id, existing.id));
+    await addContactRelationships(db, existing.id, guest.relationships);
     return existing.id;
   }
 
@@ -71,7 +73,21 @@ export async function registerGuestAsContact(
     }
     return null;
   }
-  return insertGuestContact(db, ownerMemberId, { name, email, company }, "existence");
+  const id = await insertGuestContact(db, ownerMemberId, { name, email, company }, "existence");
+  await addContactRelationships(db, id, guest.relationships);
+  return id;
+}
+
+/** 人脈の関係性に、まだないものを足す（主催者がすでに入れた関係性は、消さない） */
+export async function addContactRelationships(db: Db, contactId: string, relationships: string[] | undefined): Promise<void> {
+  const list = cleanRelationships(relationships);
+  if (list.length === 0) return;
+  const existing = await db.select({ relationship: schema.externalContactRelationships.relationship })
+    .from(schema.externalContactRelationships).where(eq(schema.externalContactRelationships.contactId, contactId)).all();
+  const have = new Set(existing.map((r) => r.relationship));
+  const now = Math.floor(Date.now() / 1000);
+  const rows = list.filter((r) => !have.has(r)).map((relationship) => ({ id: newId(), contactId, relationship, createdAt: now }));
+  if (rows.length > 0) await db.insert(schema.externalContactRelationships).values(rows);
 }
 
 /** 招待のときに選ばれた外部人脈が、本当に自分の人脈か確かめて返す（他の人の人脈は使えない） */

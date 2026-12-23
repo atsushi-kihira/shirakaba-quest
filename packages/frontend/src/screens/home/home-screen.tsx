@@ -15,6 +15,7 @@ import { useGuestContactProposals } from "@/hooks/use-guest-contact-proposals";
 import { LinkifiedText } from "@/components/linkified-text";
 import { MemberAvatar } from "@/components/member-avatar";
 import { ActivityPostPrompt } from "@/components/activity-post-prompt";
+import { RelationshipEditor } from "@/components/relationship-picker";
 import { AddContactFromBookingModal } from "@/components/add-contact-from-booking-modal";
 import { InfoTooltip } from "@/components/info-tooltip";
 import { EditOneOnOneScheduleModal } from "@/screens/meetings/_edit-oneonone-schedule-modal";
@@ -89,7 +90,7 @@ type SummaryIssueContact = {
 type SummaryIssuesResponse = { data: SummaryIssueContact[] };
 type PendingConfirmation = { partnerId: string; name: string; emoji: string; bgColor: string; completedAt: number | null; sessionIds: string[] };
 type PendingConfirmationsResponse = { data: PendingConfirmation[] };
-type GuestFollowup = { id: string; guestName: string; guestMessage: string | null; guestCompany: string | null; startAtUtc: string; endAtUtc: string };
+type GuestFollowup = { id: string; guestName: string; guestMessage: string | null; guestCompany: string | null; startAtUtc: string; endAtUtc: string; relationships?: string[] };
 type GuestFollowupsResponse = { data: GuestFollowup[] };
 
 // ---- 初めてのログインで、金の卵・金のガチョウの登録をご案内するダイアログ ----
@@ -946,9 +947,12 @@ export function HomeScreen() {
                   <p className="text-sm font-medium mb-0.5" style={{ color: "var(--color-ink-800)" }}>
                     {g.guestName}さん（{dateStr}）
                   </p>
-                  <p className="text-xs mb-2" style={{ color: "var(--color-ink-500)" }}>
+                  <p className="text-xs" style={{ color: "var(--color-ink-500)" }}>
                     公開予約URLで実施した1to1です。よろしければ外部人脈に追加しましょう
                   </p>
+                  <div className="mb-2">
+                    <RelationshipEditor value={g.relationships} endpoint={`/scheduler/bookings/${g.id}/relationships`} />
+                  </div>
                   <div className="space-y-1.5">
                     <button onClick={() => setAddContactTarget(g)}
                       className="w-full py-2 rounded-2xl text-xs font-medium text-white"

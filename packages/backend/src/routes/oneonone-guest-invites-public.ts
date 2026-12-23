@@ -8,6 +8,7 @@ import { eq } from "drizzle-orm";
 import { createDb, schema } from "../db/index.ts";
 import { createBookingForConfirmedSlot } from "../services/bookingCreation.ts";
 import { registerGuestAsContact } from "../services/guest-contacts.ts";
+import { decodeRelationships } from "@shared/relationships";
 import { getAvailableConferenceTypes } from "../services/conferenceService.ts";
 import { onGuestInviteBooked } from "../services/otsunagi.ts";
 import type { Env, Variables } from "../types.ts";
@@ -183,7 +184,7 @@ oneOnOneGuestInvitePublicRoutes.post("/:token/select", async (c) => {
 
   // 主催者の外部人脈に登録する（すでに同じメールアドレスの人脈があれば、会社名が空のときだけ補う）。
   // 1to1を実施したあとの「人脈に追加しますか？」の確認は、これまでどおり出る（ここで登録した人脈は、その確認の保存先として再利用される）
-  await registerGuestAsContact(db, hostMember.id, { name: finalGuestName, email: finalGuestEmail, company: finalGuestCompany, contactId: invite.contactId, context: "1to1のお誘いへの回答" })
+  await registerGuestAsContact(db, hostMember.id, { name: finalGuestName, email: finalGuestEmail, company: finalGuestCompany, contactId: invite.contactId, context: "1to1のお誘いへの回答", relationships: decodeRelationships(invite.relationships) })
     .catch((e) => console.error("[guest contact] failed", e));
 
   return c.json({

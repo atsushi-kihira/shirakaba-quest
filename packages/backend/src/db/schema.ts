@@ -718,6 +718,7 @@ export const oneOnOneGuestInvites = sqliteTable("one_on_one_guest_invites", {
   resultingBookingId:    text("resulting_booking_id"), // bookings.id
   eventCampaignId:       text("event_campaign_id"), // 招待時に選んだ「ビジターとの1to1」イベント
   contactId:             text("contact_id"), // 招待時に選んだ、登録済みの外部人脈（external_contacts.id）。同じ方との1to1を、同じ人脈の更新として扱う
+  relationships:         text("relationships"), // その方との関係性（文字列の配列のJSON）。予約と、1to1後の外部人脈に引き継ぐ
   createdAt:             integer("created_at").notNull(),
 });
 
@@ -1299,6 +1300,7 @@ export const bookings = sqliteTable("bookings", {
   guestInviteId:        text("guest_invite_id"), // one_on_one_guest_invites.id（ゲスト招待経由の予約の場合）
   // 会議URLの状態: null（従来通り） | 'none'（あえて「URLなし」を選んだ） | 'unresolved'（自動発行を試みたが失敗した）
   conferenceUrlStatus:  text("conference_url_status"),
+  relationships:        text("relationships"), // その方との関係性（文字列の配列のJSON）。招待から引き継ぐ。主催者にだけ返す
 });
 
 export const bookingEvents = sqliteTable("booking_events", {

@@ -20,6 +20,7 @@ import { createConference, getAvailableConferenceTypes, cancelAutoConference, ca
 import { newId } from "../../services/auth.ts";
 import { awardVisitorOneOnOnePoints } from "../../services/oneonone-event.ts";
 import { findContactForBooking, findOwnContact, isEmailLike, normalizeEmail } from "../../services/guest-contacts.ts";
+import { cleanRelationships, decodeRelationships, encodeRelationships } from "@shared/relationships";
 import type { Env, Variables } from "../../types.ts";
 
 export const schedulerBookingsRoutes = new Hono<{ Bindings: Env; Variables: Variables }>();
@@ -154,6 +155,7 @@ schedulerBookingsRoutes.get("/guest-followups", async (c) => {
       guestName: schema.bookings.guestName,
       guestMessage: schema.bookings.guestMessage,
       guestCompany: schema.bookings.guestCompany,
+      relationships: schema.bookings.relationships,
       guestMemberId: schema.bookings.guestMemberId,
       startAtUtc: schema.bookings.startAtUtc,
       endAtUtc: schema.bookings.endAtUtc,
@@ -174,7 +176,7 @@ schedulerBookingsRoutes.get("/guest-followups", async (c) => {
     .all();
 
   const external = await filterEffectivelyExternal(db, rows);
-  return c.json({ data: external.map(({ guestMemberId: _omit, ...rest }) => rest) });
+  return c.json({ data: external.map(({ guestMemberId: _omit, relationships, ...rest }) => ({ ...rest, relationships: decodeRelationships(relationships) })) });
 });
 
 // ---- GET /api/scheduler/bookings/pending-count ----
@@ -234,6 +236,27 @@ schedulerBookingsRoutes.patch("/:id/dismiss-followup", async (c) => {
   return c.json({ data: { dismissed: true, pointsAwarded } });
 });
 
+// ---- PATCH /api/scheduler/bookings/:id/relationships ----
+// この1to1の相手との「関係性」を入力・修正する（主催者のみ）。招待から作られた予約は、招待の側もそろえる（取り直しのときに引き継ぐため）
+schedulerBookingsRoutes.patch("/:id/relationships", async (c) => {
+  const db = createDb(c.env.DB);
+  const memberId = await resolveEffectiveMemberId(db, c.get("userId"), c.get("userType"));
+  if (!memberId) return c.json({ error: { code: "no_member", message: "メンバーとして登録されていないためご利用いただけません" } }, 403);
+  const body = await c.req.json<{ relationships?: string[] }>().catch(() => ({ relationships: undefined }));
+  if (!Array.isArray(body.relationships)) return c.json({ error: { code: "bad_request", message: "関係性の指定が正しくありません" } }, 400);
+  const booking = await db.select({ id: schema.bookings.id, guestInviteId: schema.bookings.guestInviteId })
+    .from(schema.bookings)
+    .where(and(eq(schema.bookings.id, c.req.param("id")), eq(schema.bookings.hostMemberId, memberId))).get();
+  if (!booking) return c.json({ error: { code: "not_found", message: "予約が見つかりません" } }, 404);
+  const value = encodeRelationships(body.relationships);
+  await db.update(schema.bookings).set({ relationships: value }).where(eq(schema.bookings.id, booking.id));
+  if (booking.guestInviteId) {
+    await db.update(schema.oneOnOneGuestInvites).set({ relationships: value })
+      .where(and(eq(schema.oneOnOneGuestInvites.id, booking.guestInviteId), eq(schema.oneOnOneGuestInvites.hostMemberId, memberId)));
+  }
+  return c.json({ data: { id: booking.id, relationships: cleanRelationships(body.relationships) } });
+});
+
 // ---- GET /api/scheduler/bookings/:id/contact-match ----
 // 1to1を終えた外部ゲストが、すでに登録済みの外部人脈のどの方にあたるかを返す（人脈への追加の画面で、新しく作らず更新するため）。
 // 招待のときに選んだ人脈を優先し、なければ、同じメールアドレスの人脈を探す。
@@ -241,12 +264,13 @@ schedulerBookingsRoutes.get("/:id/contact-match", async (c) => {
   const db = createDb(c.env.DB);
   const memberId = await resolveEffectiveMemberId(db, c.get("userId"), c.get("userType"));
   if (!memberId) return c.json({ error: { code: "no_member", message: "メンバーとして登録されていないためご利用いただけません" } }, 403);
-  const booking = await db.select({ id: schema.bookings.id, guestInviteId: schema.bookings.guestInviteId, guestEmail: schema.bookings.guestEmail })
+  const booking = await db.select({ id: schema.bookings.id, guestInviteId: schema.bookings.guestInviteId, guestEmail: schema.bookings.guestEmail, relationships: schema.bookings.relationships })
     .from(schema.bookings)
     .where(and(eq(schema.bookings.id, c.req.param("id")), eq(schema.bookings.hostMemberId, memberId))).get();
   if (!booking) return c.json({ error: { code: "not_found", message: "予約が見つかりません" } }, 404);
   const match = await findContactForBooking(db, memberId, booking);
-  return c.json({ data: { contactId: match?.id ?? null, via: match?.via ?? null } });
+  // この1to1の申し込みに入力した関係性も返す（人脈の登録画面で、引き継ぐ）
+  return c.json({ data: { contactId: match?.id ?? null, via: match?.via ?? null, relationships: decodeRelationships(booking.relationships) } });
 });
 
 // ---- POST /api/scheduler/bookings/:id/link-contact ----
@@ -435,6 +459,7 @@ schedulerBookingsRoutes.get("/", async (c) => {
   // ゲストメールアドレスをマスク
   const masked = bookings.map((b) => ({
     ...b,
+    relationships: decodeRelationships(b.relationships),
     guestEmail: maskEmail(b.guestEmail),
     isExternalGuest: !b.guestMemberId || !activeIds.has(b.guestMemberId),
   }));
@@ -553,7 +578,7 @@ schedulerBookingsRoutes.get("/:id", async (c) => {
         .where(eq(schema.oneOnOneSessions.id, booking.oneOnOneSessionId)).get()
     : null;
 
-  return c.json({ data: { ...booking, events, isExternalGuest, oneOnOneCompleted: session?.status === "completed" } });
+  return c.json({ data: { ...booking, relationships: decodeRelationships(booking.relationships), events, isExternalGuest, oneOnOneCompleted: session?.status === "completed" } });
 });
 
 // ---- POST /api/scheduler/bookings/:id/cancel ----

@@ -23,6 +23,8 @@ export type PickableContact = {
   snsLine?: string | null;
   /** 'manual' | 'generic' | 'eight' | 'guest'（guest = 外部ゲストの回答から自動で登録された人脈） */
   source?: string;
+  /** 関係性（複数） */
+  relationships?: string[];
 };
 
 /** 自分の外部人脈の一覧（ゲストの指定でも使うので、同じ取得を共有する） */

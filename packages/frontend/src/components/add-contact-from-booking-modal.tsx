@@ -14,6 +14,7 @@ import { DeferredSheetField } from "@/components/profile-sheet/deferred-sheet-fi
 import { saveDeferredSheet } from "@/components/profile-sheet/profile-sheet-shared";
 import { ExternalContactSelect, useOwnContacts, type PickableContact } from "@/components/external-contact-select";
 import { ContactSnsFields, EMPTY_SNS, snsFromContact, snsPayload } from "@/components/contact-sns-fields";
+import { RelationshipPicker } from "@/components/relationship-picker";
 import type { ProfileSheetFields } from "@shared/types";
 
 type Visibility = "private" | "existence" | "full";
@@ -44,14 +45,20 @@ export function AddContactFromBookingModal({ bookingId, guestName, guestCompany,
   const [aiError, setAiError] = useState("");
   const [sheet, setSheet] = useState<ProfileSheetFields | null>(null);
   const [sns, setSns] = useState(EMPTY_SNS);
+  // 関係性。手で直すまでは、「登録済みの方の関係性」と「この1to1の申し込みで入力した関係性」を合わせたものを使う
+  const [editedRelationships, setEditedRelationships] = useState<string[] | null>(null);
 
   // すでに登録済みの人脈のどの方にあたるか（招待のときに選んだ方、または同じメールアドレスの方）。見つかれば、その方の情報を更新する
   const [target, setTarget] = useState<PickableContact | null>(null);
   const contacts = useOwnContacts();
   const { data: matchData } = useQuery({
     queryKey: ["scheduler", "bookings", "contact-match", bookingId],
-    queryFn: () => api.get<{ data: { contactId: string | null } }>(`/scheduler/bookings/${bookingId}/contact-match`),
+    queryFn: () => api.get<{ data: { contactId: string | null; relationships?: string[] } }>(`/scheduler/bookings/${bookingId}/contact-match`),
+    // 予定のカードで関係性を直した直後でも、古い内容を使わないようにする
+    staleTime: 0,
   });
+  const relationships = editedRelationships
+    ?? [...new Set([...(target?.relationships ?? []), ...(matchData?.data.relationships ?? [])])];
   /** 登録済みの方を、更新の相手にして、入力欄に今の内容を入れる */
   function applyTarget(ct: PickableContact) {
     setTarget(ct);
@@ -62,6 +69,7 @@ export function AddContactFromBookingModal({ bookingId, guestName, guestCompany,
     setNote(ct.source === "guest" ? "" : ct.note ?? "");
     setVisibility(ct.visibility);
     setSns(snsFromContact(ct));
+    setEditedRelationships(null);
     setAiSummary(null);
     setAiError("");
   }
@@ -74,6 +82,7 @@ export function AddContactFromBookingModal({ bookingId, guestName, guestCompany,
     setNote("");
     setVisibility("existence");
     setSns(EMPTY_SNS);
+    setEditedRelationships(null);
     setAiSummary(null);
     setAiError("");
   }
@@ -123,6 +132,7 @@ export function AddContactFromBookingModal({ bookingId, guestName, guestCompany,
           company: company.trim(),
           note: note.trim(),
           visibility,
+          relationships,
           ...snsPayload(sns),
           ...(aiSummary ? { businessSummary: aiSummary.summary, businessSummaryDetail: aiSummary.detail } : {}),
         });
@@ -135,6 +145,7 @@ export function AddContactFromBookingModal({ bookingId, guestName, guestCompany,
           company: company.trim() || undefined,
           note: note.trim() || undefined,
           visibility,
+          relationships,
           ...snsPayload(sns),
           sourceBookingId: bookingId,
           ...(aiSummary ? { businessSummary: aiSummary.summary, businessSummaryDetail: aiSummary.detail } : {}),
@@ -231,6 +242,11 @@ export function AddContactFromBookingModal({ bookingId, guestName, guestCompany,
             <p>{aiSummary.detail}</p>
           </div>
         )}
+
+        <div className="mb-3">
+          <RelationshipPicker value={relationships} onChange={setEditedRelationships} label="関係性"
+            note={matchData?.data.relationships?.length ? "1to1の申し込みで入力した関係性が、はじめから入っています。" : undefined} />
+        </div>
 
         <label className="block text-xs font-medium mb-1" style={{ color: "var(--color-ink-600)" }}>備考{target && "（以前の内容が入っています。書き足してください）"}</label>
         <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="例: 紹介で1to1を実施"

@@ -9,6 +9,7 @@
 //
 // 状況（stage）は、保存せず、外部ゲスト招待・予約の状態から、そのつど導く（同期のずれをなくすため）
 // =============================================================
+import { encodeRelationships, RELATIONSHIP_INTRODUCED } from "@shared/relationships";
 import { and, eq, inArray, gt } from "drizzle-orm";
 import { schema } from "../db/index.ts";
 import type { Db } from "../db/index.ts";
@@ -173,6 +174,7 @@ export async function prepareOtsunagi(db: Db, env: Env, row: OtsunagiRow, input:
     customDurationMinutes: input.durationMinutes,
     customNote: row.message.trim() || null,
     eventCampaignId,
+    relationships: encodeRelationships([RELATIONSHIP_INTRODUCED]),
     createdAt: now,
   });
   if (input.method === "candidates" && input.slots.length > 0) {

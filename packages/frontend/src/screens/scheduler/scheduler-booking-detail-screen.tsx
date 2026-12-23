@@ -1,4 +1,5 @@
 // SC-06 予約詳細画面（ホスト向け）
+import { RelationshipEditor } from "@/components/relationship-picker";
 import { Link, useParams } from "react-router-dom";
 import { useBackLink } from "@/lib/back-link";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -13,6 +14,7 @@ type Booking = {
   guestEmail: string;
   guestMessage: string | null;
   guestCompany: string | null;
+  relationships?: string[];
   guestMemberId: string | null;
   oneOnOneSessionId: string | null;
   isExternalGuest: boolean;
@@ -156,6 +158,10 @@ export function SchedulerBookingDetailScreen() {
             <Mail size={11} />
             {booking.guestEmail}
           </a>
+        </InfoRow>
+
+        <InfoRow label="関係性">
+          <RelationshipEditor value={booking.relationships} endpoint={`/scheduler/bookings/${booking.id}/relationships`} hideLabel />
         </InfoRow>
 
         {booking.guestMessage && (

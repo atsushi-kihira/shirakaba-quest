@@ -236,6 +236,7 @@ function ActionItemsSection() {
                     <Link
                       key={it.key}
                       to={it.to}
+                      state={{ from: { path: "/notifications", label: "通知" } }}
                       onClick={it.onOpen}
                       className="card-paper rounded-2xl px-4 py-3 flex items-center gap-3 transition active:opacity-80"
                       style={{ borderLeft: `3px solid ${it.urgent ? "var(--color-brand)" : "rgba(107,125,179,0.5)"}` }}

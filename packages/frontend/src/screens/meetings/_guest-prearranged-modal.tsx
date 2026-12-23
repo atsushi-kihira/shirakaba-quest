@@ -16,6 +16,7 @@ import { useDefaultMeetingDuration } from "@/hooks/use-default-meeting-duration"
 import { OneOnOneEventSelector } from "@/components/oneonone-event-selector";
 import { useAuthStore } from "@/stores/auth-store";
 import { ExternalContactSelect, PickedContactChip, type PickableContact } from "@/components/external-contact-select";
+import { RelationshipPicker } from "@/components/relationship-picker";
 import { SingleSlotCalendarPicker } from "./_single-slot-calendar-picker";
 import type { PrefillDateTime } from "@/lib/calendar-prefill";
 
@@ -68,6 +69,7 @@ export function GuestPrearrangedModal({
   initialEmail = "",
   initialNotify = true,
   initialContact = null,
+  initialRelationships,
   initialDateTime,
   onClose,
 }: {
@@ -76,6 +78,8 @@ export function GuestPrearrangedModal({
   initialNotify?: boolean;
   /** 招待の画面で、登録済みの外部人脈から選んでいた場合のその人脈 */
   initialContact?: PickableContact | null;
+  /** 招待の画面で選んでいた関係性 */
+  initialRelationships?: string[];
   /** ホームのカレンダーで選んだ日時。あるときは、日付・開始時刻の初期値にする */
   initialDateTime?: PrefillDateTime;
   onClose: () => void;
@@ -87,6 +91,7 @@ export function GuestPrearrangedModal({
   const [notifyByEmail, setNotifyByEmail] = useState(initialNotify);
   // 登録済みの外部人脈から選んだ相手（同じ方との1to1を、新しい人にせず、同じ人脈の更新として扱う）
   const [pickedContact, setPickedContact] = useState<PickableContact | null>(initialContact);
+  const [relationships, setRelationships] = useState<string[]>(initialRelationships ?? initialContact?.relationships ?? []);
   const [eventCampaignId, setEventCampaignId] = useState("");
   const [title, setTitle] = useState("");
   const [date, setDate] = useState(initialDateTime?.date ?? todayYMD());
@@ -142,6 +147,7 @@ export function GuestPrearrangedModal({
         notifyByEmail,
         eventCampaignId: eventCampaignId || undefined,
         contactId: pickedContact?.id,
+        relationships,
       });
     },
     onSuccess: (res) => {
@@ -165,6 +171,10 @@ export function GuestPrearrangedModal({
 
   async function handleSubmit() {
     setError("");
+    if (relationships.length === 0) {
+      setError("関係性を選んでください（どんなつながりの方か、あとで分かるようにするためです）");
+      return;
+    }
     // 1to1は、GoogleかZoomのどちらかと連携していることが前提（選んだ会議ツールがあれば、そのツールの連携が必要）
     setChecking(true);
     const need = conferenceType === "google_meet" ? "google" : conferenceType === "zoom" ? "zoom" : "any";
@@ -234,7 +244,7 @@ export function GuestPrearrangedModal({
               <OneOnOneEventSelector target="visitor" value={eventCampaignId} onChange={setEventCampaignId} />
 
               {pickedContact ? (
-                <PickedContactChip contact={pickedContact} onClear={() => setPickedContact(null)} />
+                <PickedContactChip contact={pickedContact} onClear={() => { setPickedContact(null); setRelationships([]); }} />
               ) : (
                 <ExternalContactSelect
                   label="📇 登録済みの外部人脈から選ぶ（2回目以降の方に便利です）"
@@ -242,6 +252,7 @@ export function GuestPrearrangedModal({
                     setPickedContact(ct);
                     setGuestName(ct.name);
                     if (ct.email) setGuestEmail(ct.email);
+                    if (ct.relationships?.length) setRelationships(ct.relationships);
                   }}
                 />
               )}
@@ -253,6 +264,9 @@ export function GuestPrearrangedModal({
                 <input type="text" value={guestName} onChange={(e) => setGuestName(e.target.value)} placeholder="例：田中 一郎"
                   className="w-full px-3 py-2.5 rounded-xl text-sm outline-none border" style={inputStyle} />
               </div>
+
+              <RelationshipPicker value={relationships} onChange={setRelationships} required
+                note="予定の一覧に表示され、1to1のあと外部人脈にも引き継がれます（相手には表示されません）。" />
 
               {/* 「メールで案内する」のチェックと、メールアドレスの入力欄は、ひとまとまりで表示する */}
               <div className="rounded-xl p-3 space-y-2.5 border" style={{ background: "var(--color-paper-100)", borderColor: "var(--color-paper-300)" }}>

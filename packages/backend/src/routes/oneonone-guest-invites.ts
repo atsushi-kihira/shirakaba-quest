@@ -2,6 +2,7 @@
 // 外部ゲスト（未登録者）を名前・メールで指定して1to1を招待するルート（認証必須）
 // POST   /api/oneonone/guest-invites     → 招待作成
 // GET    /api/oneonone/guest-invites     → 自分が発行した招待の一覧（招待URLを後から確認するため）
+// PATCH  /api/oneonone/guest-invites/:id/relationships → 招待の「関係性」を直す
 // DELETE /api/oneonone/guest-invites     → 未確定（pending）の招待をまとめて削除
 // DELETE /api/oneonone/guest-invites/:id → 招待を1件削除
 // =============================================================
@@ -19,6 +20,7 @@ import { createBookingForConfirmedSlot } from "../services/bookingCreation.ts";
 import { listOneOnOneEvents, resolveOneOnOneEvent } from "../services/oneonone-event.ts";
 import { resolveEffectiveMemberId, isMemberApproved } from "../services/resolve-member.ts";
 import { findOwnContact } from "../services/guest-contacts.ts";
+import { cleanRelationships, decodeRelationships, encodeRelationships } from "@shared/relationships";
 import type { Env, Variables } from "../types.ts";
 
 export const oneOnOneGuestInviteRoutes = new Hono<{ Bindings: Env; Variables: Variables }>();
@@ -74,6 +76,8 @@ oneOnOneGuestInviteRoutes.post("/", async (c) => {
     eventCampaignId?: string;
     /** 登録済みの外部人脈から選んだ場合の、その人脈のID（同じ方との1to1を、同じ人脈の更新として扱う） */
     contactId?: string;
+    /** その方との関係性 */
+    relationships?: string[];
   }>();
 
   if (body.arrangementMethod !== "public_url" && body.arrangementMethod !== "candidates") {
@@ -164,6 +168,7 @@ oneOnOneGuestInviteRoutes.post("/", async (c) => {
     customNote: body.note?.trim() || null,
     eventCampaignId,
     contactId: contact?.id ?? null,
+    relationships: encodeRelationships(body.relationships),
     createdAt: now,
   });
 
@@ -235,6 +240,8 @@ oneOnOneGuestInviteRoutes.post("/prearranged", async (c) => {
     eventCampaignId?: string;
     /** 登録済みの外部人脈から選んだ場合の、その人脈のID */
     contactId?: string;
+    /** その方との関係性 */
+    relationships?: string[];
   }>();
 
   const notifyByEmail = body.notifyByEmail === true;
@@ -312,6 +319,7 @@ oneOnOneGuestInviteRoutes.post("/prearranged", async (c) => {
     conferenceSummary: title || `${host.name}さんと${guestName}さんの1to1`,
     displayTitle: title || "1to1 ミーティング",
     guestInviteId: inviteId,
+    relationships: cleanRelationships(body.relationships),
     source: "prearranged",
     notifyGuest: notifyByEmail,
     notifyHost: false,
@@ -334,6 +342,7 @@ oneOnOneGuestInviteRoutes.post("/prearranged", async (c) => {
     resultingBookingId: result.bookingId,
     eventCampaignId,
     contactId: contact?.id ?? null,
+    relationships: encodeRelationships(body.relationships),
     createdAt: now,
   });
 
@@ -388,6 +397,7 @@ oneOnOneGuestInviteRoutes.get("/", async (c) => {
       status: effectiveStatus,
       customTitle: invite.customTitle,
       customNote: invite.customNote,
+      relationships: decodeRelationships(invite.relationships),
       createdAt: invite.createdAt,
       expiresAt: invite.expiresAt,
       inviteUrl,
@@ -395,6 +405,26 @@ oneOnOneGuestInviteRoutes.get("/", async (c) => {
   });
 
   return c.json({ data });
+});
+
+// ---- PATCH /api/oneonone/guest-invites/:id/relationships ----
+// 招待の「関係性」を直す（あとから入力・修正できるようにする）。自分の招待だけ
+oneOnOneGuestInviteRoutes.patch("/:id/relationships", async (c) => {
+  const db = createDb(c.env.DB);
+  const hostMemberId = await resolveEffectiveMemberId(db, c.get("userId"), c.get("userType"));
+  if (!hostMemberId) {
+    return c.json({ error: { code: "no_member", message: "メンバーとして登録されていないため利用できません" } }, 403);
+  }
+  const body = await c.req.json<{ relationships?: string[] }>().catch(() => ({ relationships: undefined }));
+  if (!Array.isArray(body.relationships)) {
+    return c.json({ error: { code: "bad_request", message: "関係性の指定が正しくありません" } }, 400);
+  }
+  const invite = await db.select({ id: schema.oneOnOneGuestInvites.id }).from(schema.oneOnOneGuestInvites)
+    .where(and(eq(schema.oneOnOneGuestInvites.id, c.req.param("id")), eq(schema.oneOnOneGuestInvites.hostMemberId, hostMemberId))).get();
+  if (!invite) return c.json({ error: { code: "not_found", message: "招待が見つかりません" } }, 404);
+  await db.update(schema.oneOnOneGuestInvites).set({ relationships: encodeRelationships(body.relationships) })
+    .where(eq(schema.oneOnOneGuestInvites.id, invite.id));
+  return c.json({ data: { id: invite.id, relationships: cleanRelationships(body.relationships) } });
 });
 
 // ---- DELETE /api/oneonone/guest-invites ----

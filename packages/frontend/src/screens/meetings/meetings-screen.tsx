@@ -179,6 +179,8 @@ export function MeetingsScreen() {
               <Link
                 key={it.key}
                 to={it.to}
+                // 予約の詳細の「〇〇に戻る」に、この画面の名前を出す
+                state={{ from: { path: `/meetings?${searchParams.toString()}`, label: "ミーティング" } }}
                 className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl transition active:opacity-80"
                 style={{ background: it.urgent ? "rgba(181,56,75,0.08)" : "var(--color-paper-100)" }}
               >

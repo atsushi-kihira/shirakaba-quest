@@ -3,6 +3,7 @@
 // ミーティング画面の「1to1ミーティング」タブ、ホームの「直近の1to1予約」「もうすぐの予定」、
 // 1to1の予定の一覧画面で、同じカード（同じ情報・同じ操作）を使う
 // =============================================================
+import { RelationshipEditor } from "@/components/relationship-picker";
 import { useState, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Trash2, Loader2, Check, X, Calendar, CheckCircle, Clock, Pencil } from "lucide-react";
@@ -323,6 +324,7 @@ export function useOneOnOneCards(): {
           <p className="text-xs" style={{ color: "var(--color-brand)" }}>
             {ended ? "実施予定時刻を過ぎています。1to1は完了しましたか？" : "1to1は完了しましたか？"}
           </p>
+          <RelationshipEditor value={b.relationships} endpoint={`/scheduler/bookings/${b.id}/relationships`} />
           {linkToMemberButton}
           <div className="space-y-1.5 mt-2">
             <button onClick={() => setAddContactTarget(b)}
@@ -389,6 +391,7 @@ export function useOneOnOneCards(): {
             <Trash2 size={14} />
           </button>
         </div>
+        <RelationshipEditor value={b.relationships} endpoint={`/scheduler/bookings/${b.id}/relationships`} />
         {linkToMemberButton}
         <button
           onClick={() => setManuallyCompleted((prev) => new Set(prev).add(b.id))}
