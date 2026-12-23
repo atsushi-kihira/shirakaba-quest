@@ -215,7 +215,7 @@ export function OtsunagiDetailScreen() {
               {detail.member.name}さんと{detail.guestName}さんの1to1です。あなたは参加しないので、あなたのカレンダーには、予定を入れていません。
             </p>
           ) : detail.bookingId ? (
-            <Link to={`/scheduler/bookings/${detail.bookingId}`} className="inline-block mt-2 text-xs font-medium underline" style={{ color: "var(--color-brand)" }}>予約の詳細（会議URLなど）を見る</Link>
+            <Link to={`/scheduler/bookings/${detail.bookingId}`} state={{ from: { path: `/otsunagi/${detail.id}`, label: "お繋ぎの詳細" } }} className="inline-block mt-2 text-xs font-medium underline" style={{ color: "var(--color-brand)" }}>予約の詳細（会議URLなど）を見る</Link>
           ) : null}
         </section>
       )}

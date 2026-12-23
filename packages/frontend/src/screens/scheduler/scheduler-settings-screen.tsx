@@ -50,7 +50,7 @@ export function SchedulerSettingsScreen() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   // 呼び出し元から「戻る」先を指定された場合（例：1to1の外部ゲスト招待画面から）は、
-  // 通常の「スケジューラーに戻る」ではなくそちらへ戻す
+  // 通常の「カレンダー/会議ツール設定に戻る」ではなくそちらへ戻す
   const returnTo = searchParams.get("returnTo");
   const queryClient = useQueryClient();
   const [saved, setSaved] = useState(false);
@@ -190,7 +190,7 @@ export function SchedulerSettingsScreen() {
         style={{ color: "var(--color-ink-500)" }}
       >
         <ArrowLeft size={16} />
-        {returnTo ? "戻る" : "スケジューラーに戻る"}
+        {returnTo ? "戻る" : "カレンダー/会議ツール設定に戻る"}
       </button>
 
       <div className="flex items-center justify-between mb-6">

@@ -1,0 +1,28 @@
+// =============================================================
+// 1to1の予定カードで使う型と判定
+// =============================================================
+
+export type ExternalBooking = {
+  id: string;
+  guestName: string;
+  guestCompany: string | null;
+  startAtUtc: string;
+  endAtUtc: string;
+  status: string;
+  conferenceUrl: string | null;
+  guestMemberId: string | null;
+  oneOnOneSessionId: string | null;
+  isExternalGuest: boolean;
+  externalContactId: string | null;
+  guestFollowupDismissedAt: string | null;
+  guestFollowupOutcome: "not_held" | "no_add" | null;
+  createdAt: string;
+};
+
+/** まだ決着していない（完了・実施せず・キャンセルのいずれでもない）外部ゲストとの1to1 */
+export function isOpenExternalBooking(b: ExternalBooking): boolean {
+  return b.status === "confirmed" && !b.externalContactId && !b.guestFollowupDismissedAt;
+}
+
+/** ホームの「もうすぐの予定」で出すときの見出し（×で確認済みにする） */
+export type CardNotice = { title: string; onRead: () => void };

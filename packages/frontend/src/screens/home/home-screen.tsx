@@ -7,7 +7,6 @@ import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { Loader2, Users, ScrollText, Trophy, QrCode, ChevronRight, ChevronDown, Calendar, X, Handshake, Sparkles, MessageSquarePlus, Lock, LinkIcon, Clock, TrafficCone, GraduationCap } from "lucide-react";
 import { api } from "@/lib/api";
 import { useBroadcastNotifications, type BroadcastNotification } from "@/hooks/use-broadcast-notifications";
-import { useReminderNotices } from "@/hooks/use-reminder-notices";
 import { PushPromptCard } from "@/components/push-prompt-card";
 import { IntegrationSetupPrompt } from "@/components/integration-setup-prompt";
 import { useIntegrationStatus } from "@/hooks/use-integration-status";
@@ -28,6 +27,7 @@ import { useSettings } from "@/hooks/use-settings";
 import { useTimezone } from "@/hooks/use-timezone";
 import { DismissAttendanceButton } from "@/components/dismiss-attendance-button";
 import { fmtDateShort, fmtTime, isToday } from "@/lib/date";
+import { HomeOneOnOneSection } from "./_home-oneonone-section";
 
 
 type MyRankResponse  = { data: { points: number; rank: number | null } };
@@ -61,20 +61,6 @@ type HostingOpenSummaryItem = {
   targetCount: number; respondedCount: number;
   deadline: number | null; createdAt: number;
 };
-type UpcomingBooking = {
-  id: string;
-  startAtUtc: string;
-  endAtUtc: string;
-  conferenceType: string;
-  conferenceUrl: string | null;
-  cancellationToken: string;
-  isHost: boolean;
-  guestName: string;
-  host: { id: string; name: string; emoji: string } | null;
-  displayTitle: string | null;
-  oneOnOneSessionId: string | null;
-};
-type UpcomingBookingsResponse = { data: UpcomingBooking[] };
 type CollabReactionNotification = {
   id: string;
   reactionType: string;
@@ -222,7 +208,6 @@ export function HomeScreen() {
   }
 
   // 予定のリマインド（1to1・ミーティング・定例会。マイページ／各予定のページでの設定に従って届く。通知画面と共通の既読）
-  const { notices: reminderNotices, markRead: markReminderRead } = useReminderNotices();
   const { proposals: guestProposals, limit: contactLimit } = useGuestContactProposals();
 
   // 運営（管理画面）からのお知らせ
@@ -309,13 +294,6 @@ export function HomeScreen() {
     staleTime: 30_000,
   });
   const otsunagiSummary = otsunagiSummaryData?.data;
-
-  const { data: upcomingBookingsData } = useQuery({
-    queryKey: ["scheduler", "bookings", "upcoming"],
-    queryFn: () => api.get<UpcomingBookingsResponse>("/scheduler/bookings/upcoming"),
-    enabled: !!user,
-    staleTime: 60_000,
-  });
 
   const { data: collabReactionNotifsData } = useQuery({
     queryKey: ["collab", "reaction-notifications"],
@@ -418,7 +396,6 @@ export function HomeScreen() {
   const upcomingMeetings    = upcomingMeetingsData?.data ?? [];
   const meetingNotifications = meetingNotifsData?.data ?? [];
   const pendingAttendances = pendingAttendanceData?.data ?? [];
-  const upcomingBookings = upcomingBookingsData?.data ?? [];
   const hostingOpenMeetings = hostingOpenMeetingsData?.data ?? [];
   const hostingVotingSeries = hostingVotingSeriesData?.data ?? [];
   const collabReactionNotifs = collabReactionNotifsData?.data ?? [];
@@ -441,14 +418,6 @@ export function HomeScreen() {
   );
   // 承諾待ちの申込（自分が受け手）
   const pendingApproval = sessions.filter((s) => s.status === "pending" && s.myRole === "responder");
-
-  // 相手が完了済みなのに自分がまだ押していないセッション（緊急度あり）
-  const waitingComplete = sessions.filter((s) => {
-    if (s.status !== "accepted") return false;
-    const myDone      = s.myRole === "requester" ? s.requesterCompletedAt : s.responderCompletedAt;
-    const partnerDone = s.myRole === "requester" ? s.responderCompletedAt : s.requesterCompletedAt;
-    return !myDone && !!partnerDone;
-  });
 
   // プロフィール補完の入力促し（後から必須にした項目・登録が推奨される項目）。
   // 各項目は「未入力・未登録」の場合のみ表示し、ホーム画面の一番先頭に並べる。
@@ -618,40 +587,16 @@ export function HomeScreen() {
       {approved && <PushPromptCard />}
 
       {/* PC（lg以上）: 左=いま対応すること／右=予定・ポイント・お題。最上段=カレンダー、下段=リファーラル予定と「やること」を2列。スマホは今まで通りの縦並び */}
-      <div className="space-y-5 lg:space-y-0 lg:grid lg:grid-cols-12 lg:grid-rows-[auto_auto_auto_1fr_auto_auto] lg:gap-x-5 lg:gap-y-4 lg:items-start">
+      <div className="space-y-5 lg:space-y-0 lg:grid lg:grid-cols-12 lg:grid-rows-[auto_auto_auto_auto_1fr_auto_auto] lg:gap-x-5 lg:gap-y-4 lg:items-start">
       <div className="empty:hidden lg:col-span-12 lg:row-start-1">
       {approved && !isGuest && <HomeCalendar tz={tz} />}
       </div>
       <ZoneHeading emoji="🔔" title="いま、やること・これからの予定" sub="対応が必要なものと、近づいている予定" className="lg:col-span-12 lg:row-start-2 lg:mt-5" />
-      <div className="space-y-5 empty:hidden lg:col-span-7 lg:row-start-3 lg:row-span-2">
-      {/* もうすぐの予定（リマインド） */}
-      {reminderNotices.length > 0 && (
-        <section className="space-y-2">
-          <h2 className="text-sm font-semibold" style={{ fontFamily: "var(--font-klee)", color: "var(--color-accent)" }}>
-            ⏰ もうすぐの予定
-          </h2>
-          {reminderNotices.map((n) => (
-            <div key={n.id} className="card-paper rounded-2xl pl-4 pr-2 py-3 flex items-center gap-2" style={{ borderLeft: "3px solid var(--color-accent)" }}>
-              <button
-                onClick={() => { markReminderRead(n.id); if (n.linkPath) navigate(n.linkPath); }}
-                className="flex-1 min-w-0 text-left active:opacity-80"
-              >
-                <p className="text-sm font-medium" style={{ color: "var(--color-ink-800)" }}>{n.title.replace(/^⏰\s*/, "")}</p>
-                <p className="text-xs mt-0.5 whitespace-pre-line break-all" style={{ color: "var(--color-ink-500)" }}>{n.body}</p>
-              </button>
-              <button
-                onClick={() => markReminderRead(n.id)}
-                aria-label="確認した（この通知を閉じる）"
-                className="p-2 rounded-full shrink-0 active:opacity-70"
-                style={{ color: "var(--color-ink-400)" }}
-              >
-                <X size={16} />
-              </button>
-            </div>
-          ))}
-        </section>
-      )}
-
+      {/* もうすぐの予定と直近の1to1予約（幅いっぱい・PCでは2列） */}
+      <div className="empty:hidden lg:col-span-12 lg:row-start-3">
+      <HomeOneOnOneSection />
+      </div>
+      <div className="space-y-5 empty:hidden lg:col-span-7 lg:row-start-4 lg:row-span-2">
       {/* 1to1 要対応バナー（承諾待ち：赤バナーのみ・名前全員表示） */}
       {pendingApproval.length > 0 && (
         <Link
@@ -699,6 +644,7 @@ export function HomeScreen() {
               <Link
                 key={r.id}
                 to={`/scheduler/bookings/${r.id}`}
+                state={{ from: { path: "/home", label: "ホーム" } }}
                 className="flex items-center gap-3 px-4 py-3 rounded-2xl transition active:opacity-80"
                 style={{ background: "rgba(212,160,59,0.14)", border: "1px solid rgba(212,160,59,0.35)" }}
               >
@@ -719,38 +665,6 @@ export function HomeScreen() {
         <div className="flex justify-center py-4">
           <Loader2 size={20} className="animate-spin" style={{ color: "var(--color-brand)" }} />
         </div>
-      )}
-
-      {/* 完了待ちセッション */}
-      {waitingComplete.length > 0 && (
-        <section>
-          <h2 className="text-sm font-semibold mb-2" style={{ fontFamily: "var(--font-klee)", color: "var(--color-success)" }}>
-            🤝 1to1 完了を記録しよう
-          </h2>
-          <div className="space-y-2">
-            {waitingComplete.map((s) => (
-              <Link
-                key={s.id}
-                to="/oneonone"
-                className="card-paper rounded-2xl px-4 py-3 flex items-center gap-3 transition active:opacity-80"
-                style={{ borderLeft: "3px solid var(--color-success)" }}
-              >
-                {s.partner && (
-                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center text-xl shrink-0 ${s.partner.bgColor}`}>
-                    {s.partner.emoji}
-                  </div>
-                )}
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold truncate" style={{ color: "var(--color-ink-800)" }}>
-                    {s.partner?.name ?? "？"}さん との1to1
-                  </p>
-                  <p className="text-xs" style={{ color: "var(--color-ink-500)" }}>完了ボタンを押すと +1pt</p>
-                </div>
-                <ChevronRight size={16} style={{ color: "var(--color-success)" }} />
-              </Link>
-            ))}
-          </div>
-        </section>
       )}
 
       {/* 出席確認が必要なミーティング */}
@@ -1225,7 +1139,7 @@ export function HomeScreen() {
       )}
 
       </div>
-      <div className="space-y-5 empty:hidden lg:col-start-8 lg:col-span-5 lg:row-start-3">
+      <div className="space-y-5 empty:hidden lg:col-start-8 lg:col-span-5 lg:row-start-4">
       {/* 近日ミーティング */}
       {upcomingMeetings.length > 0 && (
         <section>
@@ -1265,77 +1179,13 @@ export function HomeScreen() {
         </section>
       )}
 
-      {/* 直近の1to1スケジュール予約 */}
-      {upcomingBookings.length > 0 && (
-        <section>
-          <div className="flex items-center justify-between mb-2">
-            <h2 className="text-sm font-semibold" style={{ fontFamily: "var(--font-klee)", color: "var(--color-ink-700)" }}>
-              🤝 直近の1to1予約
-            </h2>
-            <Link to="/scheduler/bookings" className="text-xs" style={{ color: "var(--color-brand)" }}>
-              すべて見る →
-            </Link>
-          </div>
-          <div className="space-y-2">
-            {upcomingBookings.slice(0, 3).map((b) => {
-              const startDate = new Date(b.startAtUtc);
-              const endDate = new Date(b.endAtUtc);
-              const todayFlag = isToday(Math.floor(startDate.getTime() / 1000), tz);
-              const dateStr = new Intl.DateTimeFormat("ja-JP", {
-                timeZone: "Asia/Tokyo",
-                month: "long", day: "numeric", weekday: "short",
-                hour: "2-digit", minute: "2-digit",
-              }).format(startDate);
-              const endTimeStr = new Intl.DateTimeFormat("ja-JP", {
-                timeZone: "Asia/Tokyo",
-                hour: "2-digit", minute: "2-digit",
-              }).format(endDate);
-              const partnerName = b.isHost ? b.guestName : (b.host?.name ?? "相手");
-              const partnerEmoji = b.isHost ? "👤" : (b.host?.emoji ?? "👤");
-              // 1to1に紐づく予約なら、会議URLだけでなく完了記録・キャンセルまでその場で行える詳細画面へ。
-              // 自分が主催者（外部ゲストを招いた側）の予約は、ゲスト向け確認ページではなく
-              // 完了報告・外部人脈登録までできる自分用の予約詳細画面へ遷移させる。
-              const linkTo = b.oneOnOneSessionId
-                ? `/oneonone/${b.oneOnOneSessionId}`
-                : b.isHost
-                  ? `/scheduler/bookings/${b.id}`
-                  : `/book/confirmation/${b.cancellationToken}`;
-              return (
-                <Link
-                  key={b.id}
-                  to={linkTo}
-                  className="card-paper rounded-2xl px-4 py-3 flex items-center gap-3 transition active:opacity-80"
-                  style={todayFlag ? { borderLeft: "3px solid var(--color-accent)" } : { borderLeft: "3px solid var(--color-success)" }}
-                >
-                  <div
-                    className="shrink-0 w-10 h-10 rounded-xl flex items-center justify-center text-xl"
-                    style={{ background: todayFlag ? "rgba(212,160,59,0.15)" : "rgba(90,140,92,0.12)" }}
-                  >
-                    {todayFlag ? "🔔" : partnerEmoji}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-semibold truncate" style={{ color: "var(--color-ink-800)" }}>
-                      {partnerName}さんとの1to1
-                    </p>
-                    <p className="text-xs" style={{ color: todayFlag ? "var(--color-accent)" : "var(--color-ink-400)" }}>
-                      {todayFlag ? "🔔 本日！" : ""}{dateStr}〜{endTimeStr}
-                    </p>
-                  </div>
-                  <ChevronRight size={16} style={{ color: "var(--color-success)" }} />
-                </Link>
-              );
-            })}
-          </div>
-        </section>
-      )}
-
       {/* ミーティング/イベントカレンダー（確定した1to1・ミーティング・定例会。上の直近の予定の案内は、そのまま残す） */}
       </div>
-      <div className="empty:hidden lg:col-span-12 lg:row-start-5 lg:mt-5">
+      <div className="empty:hidden lg:col-span-12 lg:row-start-6 lg:mt-5">
       {approved && !isGuest && <ReferralPlansSection tz={tz} />}
       {approved && !isGuest && <VisitorCandidatesSection tz={tz} />}
       </div>
-      <div className="space-y-5 empty:hidden lg:col-start-8 lg:col-span-5 lg:row-start-4">
+      <div className="space-y-5 empty:hidden lg:col-start-8 lg:col-span-5 lg:row-start-5">
 
       {/* ポイント（ゲストユーザーには、シーズンに関する表示を出さない） */}
       {isGuest ? null : !approved ? (
@@ -1448,7 +1298,7 @@ export function HomeScreen() {
       )}
 
       </div>
-      <div className="empty:hidden lg:col-span-12 lg:row-start-6 lg:mt-5">
+      <div className="empty:hidden lg:col-span-12 lg:row-start-7 lg:mt-5">
       {/* クイックアクション */}
       <section>
         <div className="zone-title mb-2 lg:mb-3">

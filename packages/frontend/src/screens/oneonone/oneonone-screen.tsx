@@ -17,7 +17,7 @@ import { CandidateSelectionPanel, type CandidateSlot } from "../meetings/_candid
 import { ReselectScheduleButton } from "../meetings/_reselect-schedule-button";
 import { FindCommonSlotButton } from "../meetings/_find-common-slot-button";
 import { canReselectSchedule } from "@/lib/oneonone-reselect";
-import { ResponseUrlCopyRow } from "../meetings/_oneonone-sections";
+import { ResponseUrlCopyRow } from "../meetings/_response-url-copy-row";
 import { AutoSchedulerShareLinkPanel } from "@/components/scheduler-share-link-panel";
 import { OneOnOneDmMessage } from "@/components/oneonone-dm-message";
 import { SelectedCommentNote } from "@/components/response-comment";

@@ -6,7 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuthStore, isApprovedMember } from "@/stores/auth-store";
 import { api } from "@/lib/api";
 
-export type ReminderNotice = { id: string; kind: string; title: string; body: string; linkPath: string | null; startsAt: number; createdAt: number };
+export type ReminderNotice = { id: string; kind: string; /** 予定のID（1to1なら申込、外部ゲストなら予約） */ refId?: string; title: string; body: string; linkPath: string | null; startsAt: number; createdAt: number };
 export type ReminderHistoryItem = ReminderNotice & { readAt: number | null };
 
 const NOTICES_KEY = ["reminders", "notices"];

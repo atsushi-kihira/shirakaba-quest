@@ -14,7 +14,7 @@ import { MemberContactsPanel } from "./_member-contacts-panel";
 import { ActivityPostPrompt } from "@/components/activity-post-prompt";
 import { GoogleNotConnectedWarning } from "@/components/google-not-connected-warning";
 import { AutoSchedulerShareLinkPanel, useAutoSchedulerShareLink } from "@/components/scheduler-share-link-panel";
-import { ResponseUrlCopyRow } from "@/screens/meetings/_oneonone-sections";
+import { ResponseUrlCopyRow } from "@/screens/meetings/_response-url-copy-row";
 import { OneOnOneDmMessage } from "@/components/oneonone-dm-message";
 import { api, ApiError } from "@/lib/api";
 import { MemberAvatar } from "@/components/member-avatar";

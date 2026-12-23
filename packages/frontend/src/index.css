@@ -105,6 +105,14 @@ p {
     }
   }
 
+  /* 1to1の予定カードの並び。幅に余裕があれば2列（3列にはしない）、狭ければ1列 */
+  .oneonone-grid {
+    display: grid;
+    gap: 0.5rem;
+    align-items: start;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, max(280px, calc(50% - 0.25rem))), 1fr));
+  }
+
   /* タブバー（モバイル） */
   .tab-bar {
     position: fixed;

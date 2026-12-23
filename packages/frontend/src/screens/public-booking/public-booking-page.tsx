@@ -256,7 +256,7 @@ export function PublicBookingPage() {
               </p>
             )}
             <p className="text-xs mt-3" style={{ color: "var(--color-ink-500)" }}>
-              重ねて予約すると二重の予定になってしまうため、この予約ページからは新しい予約はできません。日程を変更したい場合は、マイページの予約一覧からキャンセルしてからやり直してください。
+              重ねて予約すると二重の予定になってしまうため、この予約ページからは新しい予約はできません。日程を変更したい場合は、予約の確認メールにあるキャンセル用のリンクからキャンセルしてから、やり直してください。
             </p>
           </div>
           <p className="text-center text-xs mt-8" style={{ color: "#94A3B8" }}>

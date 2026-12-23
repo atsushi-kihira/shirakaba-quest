@@ -127,7 +127,7 @@ export function SchedulerIntegrationsScreen() {
         style={{ color: "var(--color-ink-500)" }}
       >
         <ArrowLeft size={16} />
-        スケジューラーに戻る
+        カレンダー/会議ツール設定に戻る
       </button>
 
       <h1 className="text-xl font-bold mb-1" style={{ color: "var(--color-ink-900)" }}>

@@ -11,6 +11,9 @@ type GoogleStatus = { connected: boolean; googleAccountEmail: string | null };
 type ZoomStatus = { connected: boolean; zoomAccountEmail: string | null };
 type BookingSummary = { data: { id: string; guestName: string; startAtUtc: string; status: string }[] };
 
+// 予約の一覧・詳細の「〇〇に戻る」に出す、この画面の名前と戻り先
+const FROM_DASHBOARD = { path: "/scheduler", label: "カレンダー/会議ツール設定" };
+
 export function SchedulerDashboardScreen() {
   const navigate = useNavigate();
 
@@ -118,7 +121,7 @@ export function SchedulerDashboardScreen() {
         <div
           className="rounded-2xl p-4 flex items-center gap-3 cursor-pointer"
           style={{ background: "var(--color-paper-50)", border: "1px solid var(--color-paper-300)" }}
-          onClick={() => navigate("/scheduler/bookings")}
+          onClick={() => navigate("/scheduler/bookings", { state: { from: FROM_DASHBOARD } })}
         >
           <div className="w-10 h-10 rounded-xl flex items-center justify-center text-xl flex-shrink-0"
             style={{ background: "white", boxShadow: "0 1px 3px rgba(0,0,0,0.08)" }}>
@@ -140,7 +143,7 @@ export function SchedulerDashboardScreen() {
         <section className="mb-6">
           <div className="flex items-center justify-between mb-3">
             <h2 className="font-bold" style={{ color: "var(--color-ink-800)" }}>直近の予約</h2>
-            <button onClick={() => navigate("/scheduler/bookings")} className="text-xs"
+            <button onClick={() => navigate("/scheduler/bookings", { state: { from: FROM_DASHBOARD } })} className="text-xs"
               style={{ color: "var(--color-brand)" }}>
               すべて見る →
             </button>
@@ -151,7 +154,7 @@ export function SchedulerDashboardScreen() {
                 key={b.id}
                 className="rounded-xl p-3 flex items-center gap-3 cursor-pointer"
                 style={{ background: "var(--color-paper-50)", border: "1px solid var(--color-paper-200)" }}
-                onClick={() => navigate(`/scheduler/bookings/${b.id}`)}
+                onClick={() => navigate(`/scheduler/bookings/${b.id}`, { state: { from: FROM_DASHBOARD } })}
               >
                 <div className="w-8 h-8 rounded-full flex items-center justify-center text-sm flex-shrink-0"
                   style={{ background: "var(--color-paper-200)" }}>
@@ -190,11 +193,11 @@ export function SchedulerDashboardScreen() {
         {[
           { icon: <Link2 size={16} />, label: "外部サービス連携", path: "/scheduler/integrations" },
           { icon: <Settings size={16} />, label: "基本設定・受付時間", path: "/scheduler/settings" },
-          { icon: <CalendarDays size={16} />, label: "予約一覧", path: "/scheduler/bookings" },
+          { icon: <CalendarDays size={16} />, label: "1to1の予定", path: "/scheduler/bookings" },
         ].map((item) => (
           <button
             key={item.path}
-            onClick={() => navigate(item.path)}
+            onClick={() => navigate(item.path, { state: { from: FROM_DASHBOARD } })}
             className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left"
             style={{ background: "var(--color-paper-50)", border: "1px solid var(--color-paper-200)" }}
           >

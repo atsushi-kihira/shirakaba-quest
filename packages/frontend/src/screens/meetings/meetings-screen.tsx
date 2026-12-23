@@ -14,8 +14,7 @@ import { useMeetingAlerts } from "@/hooks/use-meeting-alerts";
 import { useOneOnOneSessions, filterInFlightOneOnOneForBadge } from "@/hooks/use-oneonone-status";
 import { usePendingExternalOneOnOneCount } from "@/hooks/use-guest-followups";
 import { useActionItems } from "@/hooks/use-action-items";
-import { InProgressOneOnOneSection, OneOnOneHistorySection } from "./_oneonone-sections";
-import { ExternalGuestOneOnOneSection } from "./_external-guest-oneonone-section";
+import { OneOnOneOverview } from "./_oneonone-overview";
 import { OtsunagiTab } from "../otsunagi/otsunagi-screen";
 import { getMeetingEffectiveStatus, STATUS_META, type EffectiveStatus } from "@/lib/meeting-status";
 
@@ -234,7 +233,7 @@ export function MeetingsScreen() {
 
       {tab === "regular" && approved ? <RegularMeetingsTab />
         : tab === "otsunagi" && approved ? <OtsunagiTab initialSub={searchParams.get("sub") === "received" ? "received" : undefined} />
-        : <OneOnOneMeetingsTab />}
+        : <OneOnOneOverview />}
       </div>
       </div>
 
@@ -749,19 +748,6 @@ function RegularMeetingsTab() {
           )}
         </>
       )}
-    </div>
-  );
-}
-
-// ================================================================
-// 1to1ミーティングタブ
-// ================================================================
-function OneOnOneMeetingsTab() {
-  return (
-    <div className="space-y-6">
-      <InProgressOneOnOneSection />
-      <ExternalGuestOneOnOneSection />
-      <OneOnOneHistorySection />
     </div>
   );
 }

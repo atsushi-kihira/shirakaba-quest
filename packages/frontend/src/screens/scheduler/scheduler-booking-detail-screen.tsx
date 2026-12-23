@@ -1,5 +1,6 @@
 // SC-06 予約詳細画面（ホスト向け）
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
+import { useBackLink } from "@/lib/back-link";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Loader2, ArrowLeft, Video, Mail, AlertTriangle, CheckCircle } from "lucide-react";
 import { useState } from "react";
@@ -41,7 +42,7 @@ function formatDate(utcStr: string) {
 
 export function SchedulerBookingDetailScreen() {
   const { id } = useParams<{ id: string }>();
-  const navigate = useNavigate();
+  const back = useBackLink({ path: "/home", label: "ホーム" });
   const queryClient = useQueryClient();
   const [cancelReason, setCancelReason] = useState("");
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
@@ -107,12 +108,12 @@ export function SchedulerBookingDetailScreen() {
   return (
     <div className="max-w-lg mx-auto px-4 py-6">
       <button
-        onClick={() => navigate("/scheduler/bookings")}
+        onClick={back.goBack}
         className="flex items-center gap-1.5 text-sm mb-6"
         style={{ color: "var(--color-ink-500)" }}
       >
         <ArrowLeft size={16} />
-        予約一覧に戻る
+        {back.label}に戻る
       </button>
 
       <div className="flex items-center gap-2 mb-6">

@@ -438,7 +438,7 @@ export async function runEventReminders(db: Db, env: Env, now: number = Math.flo
 }
 
 // ---- ホーム画面に出すリマインド ----
-export type ReminderNoticeView = { id: string; kind: string; title: string; body: string; linkPath: string | null; startsAt: number; createdAt: number };
+export type ReminderNoticeView = { id: string; kind: string; refId: string; title: string; body: string; linkPath: string | null; startsAt: number; createdAt: number };
 
 /** 自分宛てのホーム画面のリマインド（まだ始まっていない予定で、いまも有効なもの）。中止・日程変更で無効になったものは出さない */
 export async function listHomeNotices(db: Db, memberId: string, now: number = Math.floor(Date.now() / 1000)): Promise<ReminderNoticeView[]> {
@@ -512,7 +512,7 @@ export async function listHomeNotices(db: Db, memberId: string, now: number = Ma
   }
   return [...latest.values()]
     .sort((a, b) => a.startsAt - b.startsAt)
-    .map((r) => ({ id: r.id, kind: r.kind, title: refreshNoticeTitle(r.title, r.startsAt, now, ownerTz), body: r.body, linkPath: r.linkPath, startsAt: r.startsAt, createdAt: r.createdAt }));
+    .map((r) => ({ id: r.id, kind: r.kind, refId: r.refId, title: refreshNoticeTitle(r.title, r.startsAt, now, ownerTz), body: r.body, linkPath: r.linkPath, startsAt: r.startsAt, createdAt: r.createdAt }));
 }
 
 export type ReminderHistoryView = ReminderNoticeView & { readAt: number | null };
@@ -532,5 +532,5 @@ export async function listNoticeHistory(db: Db, memberId: string, now: number = 
     .filter((r) => (r.channel === "home" || r.channel === "both") && (r.readAt !== null || r.startsAt < now))
     .slice(0, HISTORY_LIMIT)
     // まだ始まっていない予定は、いまの残り日数で表す。始まった予定は、届いたときの文面のまま
-    .map((r) => ({ id: r.id, kind: r.kind, title: r.startsAt >= now ? refreshNoticeTitle(r.title, r.startsAt, now, ownerTz) : r.title, body: r.body, linkPath: r.linkPath, startsAt: r.startsAt, createdAt: r.createdAt, readAt: r.readAt }));
+    .map((r) => ({ id: r.id, kind: r.kind, refId: r.refId, title: r.startsAt >= now ? refreshNoticeTitle(r.title, r.startsAt, now, ownerTz) : r.title, body: r.body, linkPath: r.linkPath, startsAt: r.startsAt, createdAt: r.createdAt, readAt: r.readAt }));
 }
