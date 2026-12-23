@@ -3,6 +3,7 @@
 // ミーティング画面の「1to1ミーティング」タブ、ホームの「直近の1to1予約」「もうすぐの予定」、
 // 1to1の予定の一覧画面で、同じカード（同じ情報・同じ操作）を使う
 // =============================================================
+import { GuestContactMatch, GuestContactName } from "@/components/guest-contact-link";
 import { RelationshipEditor } from "@/components/relationship-picker";
 import { useState, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -319,11 +320,12 @@ export function useOneOnOneCards(): {
           style={{ background: "rgba(181,56,75,0.08)", border: notice ? "1.5px solid var(--color-accent)" : undefined }}>
           {notice && <NoticeHeader notice={notice} />}
           <p className="text-sm font-medium" style={{ color: "var(--color-ink-800)" }}>
-            {b.guestName}さん（{fmtBookingDate(b.startAtUtc)}）
+            <GuestContactName name={b.guestName} contactId={b.contactId} />さん（{fmtBookingDate(b.startAtUtc)}）
           </p>
           <p className="text-xs" style={{ color: "var(--color-brand)" }}>
             {ended ? "実施予定時刻を過ぎています。1to1は完了しましたか？" : "1to1は完了しましたか？"}
           </p>
+          <GuestContactMatch name={b.guestName} contactId={b.contactId} contactVia={b.contactVia} endpoint={`/scheduler/bookings/${b.id}/contact`} />
           <RelationshipEditor value={b.relationships} endpoint={`/scheduler/bookings/${b.id}/relationships`} />
           {linkToMemberButton}
           <div className="space-y-1.5 mt-2">
@@ -362,7 +364,7 @@ export function useOneOnOneCards(): {
           </span>
           <div className="flex-1 min-w-0">
             <p className="text-sm font-medium truncate" style={{ color: "var(--color-ink-800)" }}>
-              {b.guestName}さん
+              <GuestContactName name={b.guestName} contactId={b.contactId} />さん
             </p>
             <p className="text-xs" style={{ color: "var(--color-ink-500)" }}>
               🤝 進行中（完了待ち） ・ {fmtCreatedDate(b.createdAt)}申込
@@ -391,6 +393,7 @@ export function useOneOnOneCards(): {
             <Trash2 size={14} />
           </button>
         </div>
+        <GuestContactMatch name={b.guestName} contactId={b.contactId} contactVia={b.contactVia} endpoint={`/scheduler/bookings/${b.id}/contact`} />
         <RelationshipEditor value={b.relationships} endpoint={`/scheduler/bookings/${b.id}/relationships`} />
         {linkToMemberButton}
         <button

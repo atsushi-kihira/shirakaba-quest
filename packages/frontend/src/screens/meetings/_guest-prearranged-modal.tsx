@@ -5,6 +5,7 @@
 //   ・案内しない: メールアドレスは不要。登録のあとに表示される日時・会議URL入りの文面を、DM等で送る
 // 登録した1to1は、「ビジターとの1to1」の予定一覧に出る（日時・会議URLの編集や削除もそこでできる）。
 // =============================================================
+import { SameNameContactHint } from "@/components/guest-contact-link";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { X, Loader2, CalendarClock, Check, Copy } from "lucide-react";
@@ -267,6 +268,14 @@ export function GuestPrearrangedModal({
 
               <RelationshipPicker value={relationships} onChange={setRelationships} required
                 note="予定の一覧に表示され、1to1のあと外部人脈にも引き継がれます（相手には表示されません）。" />
+
+              {!pickedContact && (
+                <SameNameContactHint name={guestName} onPick={(ct) => {
+                  setPickedContact(ct);
+                  if (ct.email && !guestEmail.trim()) setGuestEmail(ct.email);
+                  if (ct.relationships?.length) setRelationships((prev) => [...new Set([...prev, ...ct.relationships!])]);
+                }} />
+              )}
 
               {/* 「メールで案内する」のチェックと、メールアドレスの入力欄は、ひとまとまりで表示する */}
               <div className="rounded-xl p-3 space-y-2.5 border" style={{ background: "var(--color-paper-100)", borderColor: "var(--color-paper-300)" }}>

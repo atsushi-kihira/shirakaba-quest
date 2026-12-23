@@ -7,6 +7,7 @@
 // - 候補日提示を選んだ場合、メールで案内するなら相手の名前・メールが必須、
 //   案内しないなら不要（その場合は相手自身がリンクを開いた際に入力する）。
 // =============================================================
+import { GuestContactMatch, GuestContactName, SameNameContactHint } from "@/components/guest-contact-link";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, UserPlus, Copy, Check, ExternalLink, Mail } from "lucide-react";
@@ -51,6 +52,9 @@ export type GuestInviteListItem = {
   customNote?: string | null;
   /** その方との関係性 */
   relationships?: string[];
+  /** 結びつく外部人脈 */
+  contactId?: string | null;
+  contactVia?: "registered" | "chosen" | "email" | null;
 };
 
 export function GuestInvitePanel({ initialCandidate }: { initialCandidate?: PrefillDateTime } = {}) {
@@ -285,6 +289,13 @@ export function GuestInvitePanel({ initialCandidate }: { initialCandidate?: Pref
             style={{ background: "var(--color-paper-50)", borderColor: "var(--color-paper-300)", color: "var(--color-ink-900)" }}
           />
         </div>
+        {!pickedContact && (
+          <SameNameContactHint name={guestName} onPick={(ct) => {
+            setPickedContact(ct);
+            if (ct.email && !guestEmail.trim()) setGuestEmail(ct.email);
+            if (ct.relationships?.length) setRelationships((prev) => [...new Set([...prev, ...ct.relationships!])]);
+          }} />
+        )}
         {/* 「メールで案内する」のチェックと、メールアドレスの入力欄は、ひとまとまりで表示する */}
         <div className="rounded-xl p-3 space-y-2.5 border" style={{ background: "var(--color-paper-100)", borderColor: "var(--color-paper-300)" }}>
           <label className="flex items-center gap-2 text-sm font-medium cursor-pointer" style={{ color: "var(--color-ink-700)" }}>
@@ -479,7 +490,7 @@ function PendingGuestInviteRow({ invite }: { invite: GuestInviteListItem }) {
       <div className="flex items-center justify-between gap-2">
         <div>
           <p className="text-xs font-medium" style={{ color: "var(--color-ink-700)" }}>
-            {invite.guestName || "（名前未設定のゲスト）"}
+            {invite.guestName ? <GuestContactName name={invite.guestName} contactId={invite.contactId} /> : "（名前未設定のゲスト）"}
             <span className="ml-1.5 font-normal" style={{ color: "var(--color-ink-400)" }}>
               {invite.arrangementMethod === "candidates" ? "候補日提示" : "公開予約URL"}
             </span>
@@ -497,6 +508,7 @@ function PendingGuestInviteRow({ invite }: { invite: GuestInviteListItem }) {
           削除
         </button>
       </div>
+      <GuestContactMatch name={invite.guestName} contactId={invite.contactId} contactVia={invite.contactVia} endpoint={`/oneonone/guest-invites/${invite.id}/contact`} />
       <RelationshipEditor value={invite.relationships} endpoint={`/oneonone/guest-invites/${invite.id}/relationships`} />
       <p className="text-[11px] break-all" style={{ color: "var(--color-ink-500)" }}>{invite.inviteUrl}</p>
       <p className="text-[11px] leading-relaxed" style={{ color: "var(--color-ink-400)" }}>

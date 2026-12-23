@@ -9,7 +9,7 @@
 //     主催者は、「非公開として登録する」「既存の人脈を1件、非公開に変えて、存在のみ公開で登録する」「登録しない」から選ぶ
 //   ・メンバー（承認済み）のメールアドレスは、外部人脈にしない
 // =============================================================
-import { and, eq, ne, sql } from "drizzle-orm";
+import { and, eq, isNotNull, ne, sql } from "drizzle-orm";
 import type { Db } from "../db/index.ts";
 import { schema } from "../db/index.ts";
 import { newId } from "./auth.ts";
@@ -108,8 +108,10 @@ export async function findOwnContact(
  * 見つからなければ null（新しい方として登録する）
  */
 export async function findContactForBooking(
-  db: Db, ownerMemberId: string, booking: { guestInviteId: string | null; guestEmail: string },
-): Promise<{ id: string; via: "invite" | "email" } | null> {
+  db: Db, ownerMemberId: string, booking: { guestInviteId: string | null; guestEmail: string; linkedContactId?: string | null },
+): Promise<{ id: string; via: "linked" | "invite" | "email" } | null> {
+  const linked = await findOwnContact(db, ownerMemberId, booking.linkedContactId);
+  if (linked) return { id: linked.id, via: "linked" };
   if (booking.guestInviteId) {
     const invite = await db.select({ contactId: schema.oneOnOneGuestInvites.contactId }).from(schema.oneOnOneGuestInvites)
       .where(eq(schema.oneOnOneGuestInvites.id, booking.guestInviteId)).get();
@@ -123,6 +125,40 @@ export async function findContactForBooking(
     if (byEmail) return { id: byEmail.id, via: "email" };
   }
   return null;
+}
+
+/** 予定の画面で、相手の名前から開く外部人脈。chosen は本人が結びつけたもの（外せる）、registered は完了時に登録したもの */
+export type ContactLink = { contactId: string | null; contactVia: "registered" | "chosen" | "email" | null };
+
+/**
+ * 予約や招待のそれぞれに、結びつく外部人脈（自分のもの）を調べる関数を返す。一覧でまとめて使えるように、人脈と招待は1回だけ読む。
+ * 優先順: 完了時に登録した人脈 → 実施前に結びつけた人脈 → 招待で選んだ人脈 → 同じメールアドレスの人脈
+ */
+export async function loadContactLinker(db: Db, ownerMemberId: string): Promise<(row: {
+  externalContactId?: string | null; linkedContactId?: string | null; guestInviteId?: string | null; contactId?: string | null; guestEmail?: string | null;
+}) => ContactLink> {
+  const [contacts, invites] = await Promise.all([
+    db.select({ id: schema.externalContacts.id, email: schema.externalContacts.email }).from(schema.externalContacts)
+      .where(eq(schema.externalContacts.ownerMemberId, ownerMemberId)).all(),
+    db.select({ id: schema.oneOnOneGuestInvites.id, contactId: schema.oneOnOneGuestInvites.contactId }).from(schema.oneOnOneGuestInvites)
+      .where(and(eq(schema.oneOnOneGuestInvites.hostMemberId, ownerMemberId), isNotNull(schema.oneOnOneGuestInvites.contactId))).all(),
+  ]);
+  const own = new Set(contacts.map((c) => c.id));
+  const byEmail = new Map(contacts.filter((c) => c.email).map((c) => [normalizeEmail(c.email!), c.id]));
+  const inviteContact = new Map(invites.map((i) => [i.id, i.contactId!]));
+  return (row) => {
+    if (row.externalContactId && own.has(row.externalContactId)) return { contactId: row.externalContactId, contactVia: "registered" };
+    const chosen = row.linkedContactId ?? row.contactId ?? (row.guestInviteId ? inviteContact.get(row.guestInviteId) : null);
+    if (chosen && own.has(chosen)) return { contactId: chosen, contactVia: "chosen" };
+    const found = row.guestEmail ? byEmail.get(normalizeEmail(row.guestEmail)) : undefined;
+    return found ? { contactId: found, contactVia: "email" } : { contactId: null, contactVia: null };
+  };
+}
+
+/** 人脈に登録してある関係性 */
+export async function contactRelationships(db: Db, contactId: string): Promise<string[]> {
+  return (await db.select({ relationship: schema.externalContactRelationships.relationship }).from(schema.externalContactRelationships)
+    .where(eq(schema.externalContactRelationships.contactId, contactId)).all()).map((r) => r.relationship);
 }
 
 export async function countPublicContacts(db: Db, ownerMemberId: string): Promise<number> {

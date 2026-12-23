@@ -2,7 +2,7 @@
 // 外部人脈の詳細画面（自分が登録した人脈だけ）
 //   基本情報（編集もできる）と、もらった資料のメモ（略歴シート・GAINSシートなど。自分だけが見られる）を表示する
 // =============================================================
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, Loader2, Pencil } from "lucide-react";
@@ -13,13 +13,15 @@ import { VISIBILITY_LABEL } from "./contact-visibility";
 import { ContactReachList, hasSns } from "@/components/contact-sns-fields";
 import { fmtDateISO } from "@/lib/date";
 import { useTimezone } from "@/hooks/use-timezone";
+import { useBackLink } from "@/lib/back-link";
 import { VisitorCandidateButton } from "@/components/visitor-candidate-button";
 
 type Visibility = "private" | "existence" | "full";
 
 export function ContactDetailScreen() {
   const { id } = useParams<{ id: string }>();
-  const navigate = useNavigate();
+  // 予定のカードなどから開いたときは、そこへ戻る
+  const back = useBackLink({ path: "/members?tab=contacts", label: "外部人脈の一覧" });
   const tz = useTimezone();
   const { data, isLoading, isError } = useQuery({
     queryKey: ["collab", "contacts"],
@@ -40,8 +42,8 @@ export function ContactDetailScreen() {
 
   return (
     <div className="px-4 py-6 pb-24 max-w-xl lg:max-w-5xl mx-auto">
-      <button onClick={() => navigate("/members?tab=contacts")} className="flex items-center gap-1 text-sm mb-5" style={{ color: "var(--color-ink-500)" }}>
-        <ChevronLeft size={16} /> 外部人脈の一覧へ
+      <button onClick={back.goBack} className="flex items-center gap-1 text-sm mb-5" style={{ color: "var(--color-ink-500)" }}>
+        <ChevronLeft size={16} /> {back.label}に戻る
       </button>
 
       {isLoading ? (

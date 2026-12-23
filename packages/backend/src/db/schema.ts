@@ -1301,6 +1301,7 @@ export const bookings = sqliteTable("bookings", {
   // 会議URLの状態: null（従来通り） | 'none'（あえて「URLなし」を選んだ） | 'unresolved'（自動発行を試みたが失敗した）
   conferenceUrlStatus:  text("conference_url_status"),
   relationships:        text("relationships"), // その方との関係性（文字列の配列のJSON）。招待から引き継ぐ。主催者にだけ返す
+  linkedContactId:      text("linked_contact_id"), // 実施前に結びつけた外部人脈（external_contacts.id）。完了の判定には使わない
 });
 
 export const bookingEvents = sqliteTable("booking_events", {

@@ -3,6 +3,7 @@
 // POST   /api/oneonone/guest-invites     → 招待作成
 // GET    /api/oneonone/guest-invites     → 自分が発行した招待の一覧（招待URLを後から確認するため）
 // PATCH  /api/oneonone/guest-invites/:id/relationships → 招待の「関係性」を直す
+// PATCH  /api/oneonone/guest-invites/:id/contact → 招待を外部人脈と結びつける（外す）
 // DELETE /api/oneonone/guest-invites     → 未確定（pending）の招待をまとめて削除
 // DELETE /api/oneonone/guest-invites/:id → 招待を1件削除
 // =============================================================
@@ -19,7 +20,7 @@ import { isGoogleCalendarConnected, getAvailableConferenceTypes } from "../servi
 import { createBookingForConfirmedSlot } from "../services/bookingCreation.ts";
 import { listOneOnOneEvents, resolveOneOnOneEvent } from "../services/oneonone-event.ts";
 import { resolveEffectiveMemberId, isMemberApproved } from "../services/resolve-member.ts";
-import { findOwnContact } from "../services/guest-contacts.ts";
+import { contactRelationships, findOwnContact, loadContactLinker } from "../services/guest-contacts.ts";
 import { cleanRelationships, decodeRelationships, encodeRelationships } from "@shared/relationships";
 import type { Env, Variables } from "../types.ts";
 
@@ -379,6 +380,7 @@ oneOnOneGuestInviteRoutes.get("/", async (c) => {
 
   const now = Math.floor(Date.now() / 1000);
   const frontendUrl = getFrontendUrl(c.env);
+  const linkOf = await loadContactLinker(db, hostMemberId);
 
   const data = invites.map((invite) => {
     const effectiveStatus = invite.status === "pending" && invite.expiresAt <= now ? "expired" : invite.status;
@@ -398,6 +400,7 @@ oneOnOneGuestInviteRoutes.get("/", async (c) => {
       customTitle: invite.customTitle,
       customNote: invite.customNote,
       relationships: decodeRelationships(invite.relationships),
+      ...linkOf({ contactId: invite.contactId, guestEmail: invite.guestEmail }),
       createdAt: invite.createdAt,
       expiresAt: invite.expiresAt,
       inviteUrl,
@@ -425,6 +428,31 @@ oneOnOneGuestInviteRoutes.patch("/:id/relationships", async (c) => {
   await db.update(schema.oneOnOneGuestInvites).set({ relationships: encodeRelationships(body.relationships) })
     .where(eq(schema.oneOnOneGuestInvites.id, invite.id));
   return c.json({ data: { id: invite.id, relationships: cleanRelationships(body.relationships) } });
+});
+
+// ---- PATCH /api/oneonone/guest-invites/:id/contact ----
+// 招待と外部人脈を結びつける（contactId: null で外す）。招待も人脈も、自分のものだけ
+oneOnOneGuestInviteRoutes.patch("/:id/contact", async (c) => {
+  const db = createDb(c.env.DB);
+  const hostMemberId = await resolveEffectiveMemberId(db, c.get("userId"), c.get("userType"));
+  if (!hostMemberId) {
+    return c.json({ error: { code: "no_member", message: "メンバーとして登録されていないため利用できません" } }, 403);
+  }
+  const body = await c.req.json<{ contactId?: string | null }>().catch(() => ({ contactId: undefined }));
+  if (body.contactId !== null && typeof body.contactId !== "string") {
+    return c.json({ error: { code: "bad_request", message: "人脈の指定が正しくありません" } }, 400);
+  }
+  const invite = await db.select({ id: schema.oneOnOneGuestInvites.id, relationships: schema.oneOnOneGuestInvites.relationships })
+    .from(schema.oneOnOneGuestInvites)
+    .where(and(eq(schema.oneOnOneGuestInvites.id, c.req.param("id")), eq(schema.oneOnOneGuestInvites.hostMemberId, hostMemberId))).get();
+  if (!invite) return c.json({ error: { code: "not_found", message: "招待が見つかりません" } }, 404);
+  const contact = body.contactId ? await findOwnContact(db, hostMemberId, body.contactId) : null;
+  if (body.contactId && !contact) return c.json({ error: { code: "not_found", message: "選んだ外部人脈が見つかりません" } }, 404);
+  // 関係性がまだ入っていなければ、人脈の関係性を写して、一覧で分かるようにする
+  const relationships = invite.relationships ?? (contact ? encodeRelationships(await contactRelationships(db, contact.id)) : null);
+  await db.update(schema.oneOnOneGuestInvites).set({ contactId: contact?.id ?? null, relationships })
+    .where(eq(schema.oneOnOneGuestInvites.id, invite.id));
+  return c.json({ data: { id: invite.id, contactId: contact?.id ?? null } });
 });
 
 // ---- DELETE /api/oneonone/guest-invites ----

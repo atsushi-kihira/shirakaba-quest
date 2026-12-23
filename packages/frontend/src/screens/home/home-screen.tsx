@@ -1,6 +1,7 @@
 // =============================================================
 // ホーム画面
 // =============================================================
+import { GuestContactName } from "@/components/guest-contact-link";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
@@ -90,7 +91,7 @@ type SummaryIssueContact = {
 type SummaryIssuesResponse = { data: SummaryIssueContact[] };
 type PendingConfirmation = { partnerId: string; name: string; emoji: string; bgColor: string; completedAt: number | null; sessionIds: string[] };
 type PendingConfirmationsResponse = { data: PendingConfirmation[] };
-type GuestFollowup = { id: string; guestName: string; guestMessage: string | null; guestCompany: string | null; startAtUtc: string; endAtUtc: string; relationships?: string[] };
+type GuestFollowup = { id: string; guestName: string; guestMessage: string | null; guestCompany: string | null; startAtUtc: string; endAtUtc: string; relationships?: string[]; contactId?: string | null };
 type GuestFollowupsResponse = { data: GuestFollowup[] };
 
 // ---- 初めてのログインで、金の卵・金のガチョウの登録をご案内するダイアログ ----
@@ -945,7 +946,7 @@ export function HomeScreen() {
                 <div key={g.id} className="card-paper rounded-2xl px-4 py-3"
                   style={{ borderLeft: "3px solid var(--color-brand)" }}>
                   <p className="text-sm font-medium mb-0.5" style={{ color: "var(--color-ink-800)" }}>
-                    {g.guestName}さん（{dateStr}）
+                    <GuestContactName name={g.guestName} contactId={g.contactId} />さん（{dateStr}）
                   </p>
                   <p className="text-xs" style={{ color: "var(--color-ink-500)" }}>
                     公開予約URLで実施した1to1です。よろしければ外部人脈に追加しましょう

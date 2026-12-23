@@ -1,4 +1,5 @@
 // SC-06 予約詳細画面（ホスト向け）
+import { GuestContactMatch, GuestContactName } from "@/components/guest-contact-link";
 import { RelationshipEditor } from "@/components/relationship-picker";
 import { Link, useParams } from "react-router-dom";
 import { useBackLink } from "@/lib/back-link";
@@ -15,6 +16,8 @@ type Booking = {
   guestMessage: string | null;
   guestCompany: string | null;
   relationships?: string[];
+  contactId?: string | null;
+  contactVia?: "registered" | "chosen" | "email" | null;
   guestMemberId: string | null;
   oneOnOneSessionId: string | null;
   isExternalGuest: boolean;
@@ -150,8 +153,11 @@ export function SchedulerBookingDetailScreen() {
 
         <InfoRow label="ゲスト">
           <p className="text-sm font-medium" style={{ color: "var(--color-ink-800)" }}>
-            {booking.guestName}
+            <GuestContactName name={booking.guestName} contactId={booking.contactId} />
           </p>
+          {booking.status !== "cancelled" && (
+            <GuestContactMatch name={booking.guestName} contactId={booking.contactId} contactVia={booking.contactVia} endpoint={`/scheduler/bookings/${booking.id}/contact`} />
+          )}
           <a href={`mailto:${booking.guestEmail}`}
             className="text-xs flex items-center gap-1 mt-0.5"
             style={{ color: "var(--color-brand)" }}>
