@@ -55,7 +55,10 @@ export function AiSlotSearchPanel({
   allMembers,
   onResults,
   durationMinutes,
+  oneOnOne,
 }: {
+  /** 1to1の「二人の空いている時間を探す」で使うとき。見出し・説明・結果の案内が1to1向けになる */
+  oneOnOne?: { partnerId: string; partnerName: string };
   scope: "all" | "team" | "collab_team" | "support_team" | "selected";
   teamId?: string;
   collabTeamId?: string;
@@ -76,7 +79,7 @@ export function AiSlotSearchPanel({
   const [priorityMemberIds, setPriorityMemberIds] = useState<string[]>([]);
   const [freeText, setFreeText] = useState("");
   const [error, setError] = useState("");
-  const [summary, setSummary] = useState<SearchResponse["data"] | null>(null);
+  const [summary, setSummary] = useState<(SearchResponse["data"] & { durationMinutes: number }) | null>(null);
 
   const searchMutation = useMutation({
     mutationFn: () =>
@@ -98,7 +101,7 @@ export function AiSlotSearchPanel({
         freeText: freeText.trim() || undefined,
       }),
     onSuccess: (res) => {
-      setSummary(res.data);
+      setSummary({ ...res.data, durationMinutes });
       onResults(res.data.slots);
     },
     onError: (e) => setError(e instanceof ApiError ? e.message : "候補の検索に失敗しました"),
@@ -133,10 +136,12 @@ export function AiSlotSearchPanel({
     <div className="mb-3 space-y-3 pb-3" style={{ borderBottom: "1px solid var(--color-paper-300)" }}>
       <p className="flex items-center gap-1.5 text-sm font-medium" style={{ color: "var(--color-ink-800)" }}>
         <Sparkles size={15} style={{ color: "var(--color-success)" }} />
-        AIで候補日を探す
+        {oneOnOne ? "二人の空いている時間を探す" : "AIで候補日を探す"}
       </p>
       <p className="text-[11px]" style={{ color: "var(--color-ink-500)" }}>
-        招待予定メンバーのうち、Googleカレンダーと連携している人の空き時間を確認し、条件に合う候補日時を探します。
+        {oneOnOne
+          ? `あなたと${oneOnOne.partnerName}さんのGoogleカレンダーを確認して、条件に合う日時を探します。予定の中身は表示されません。`
+          : "招待予定メンバーのうち、Googleカレンダーと連携している人の空き時間を確認し、条件に合う候補日時を探します。"}
       </p>
 
       <div>
@@ -166,7 +171,7 @@ export function AiSlotSearchPanel({
       </div>
 
       <p className="text-xs" style={{ color: "var(--color-ink-500)" }}>
-        ミーティング時間：<strong>{formatDuration(durationMinutes)}</strong>
+        {oneOnOne ? "1to1の時間" : "ミーティング時間"}：<strong>{formatDuration(durationMinutes)}</strong>
         <span style={{ color: "var(--color-ink-400)" }}>（上の「所要時間」で変更できます）</span>
       </p>
 
@@ -257,13 +262,17 @@ export function AiSlotSearchPanel({
         style={{ background: "var(--color-success)" }}
       >
         {searchMutation.isPending ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} />}
-        候補を探す
+        {oneOnOne ? "空いている時間を探す" : "候補を探す"}
       </button>
       <p className="text-[11px] text-center" style={{ color: "var(--color-ink-400)" }}>
         ⚠️ AIによる絞り込みのため、自由記述の条件を完全には満たせないことがあります。選ばれた候補が条件に合っているか、念のためご確認ください。
       </p>
 
-      {summary && (
+      {summary && oneOnOne && summary.durationMinutes === durationMinutes && (
+        <OneOnOneSearchSummary summary={summary} partnerId={oneOnOne.partnerId} partnerName={oneOnOne.partnerName} />
+      )}
+
+      {summary && !oneOnOne && (
         <div className="text-xs px-3 py-2 rounded-xl" style={{ background: "rgba(90,140,92,0.08)", color: "var(--color-ink-600)" }}>
           対象{summary.checkedMemberIds.length}人中、カレンダー連携済み{summary.connectedMemberIds.length}人を確認しました
           （未連携{summary.unconnectedMemberIds.length}人は空き状況を判定できていません）。
@@ -279,6 +288,41 @@ export function AiSlotSearchPanel({
             : ` ${summary.totalCandidatesFound}件の候補から${summary.slots.length}件を${summary.aiUsed ? "AIが" : ""}選び、候補日として追加しました。不要な候補は、下のカレンダー上のハイライトをクリックすると候補から外せます。`}
         </div>
       )}
+    </div>
+  );
+}
+
+/** 1to1向けの検索結果の案内。誰のカレンダーを確認できなかったかを、名前で伝える */
+function OneOnOneSearchSummary({ summary, partnerId, partnerName }: { summary: SearchResponse["data"]; partnerId: string; partnerName: string }) {
+  const who = (ids: string[]): string | null => {
+    const partner = ids.includes(partnerId);
+    const me = ids.some((id) => id !== partnerId);
+    return partner && me ? "お二人" : partner ? `${partnerName}さん` : me ? "あなた" : null;
+  };
+  const unconnected = who(summary.unconnectedMemberIds);
+  const failed = who(summary.checkFailedMemberIds);
+  return (
+    <div className="text-xs px-3 py-2 rounded-xl space-y-1" style={{ background: "rgba(90,140,92,0.08)", color: "var(--color-ink-600)" }}>
+      {unconnected && (
+        <p style={{ color: "var(--color-brand)" }}>
+          ⚠️ {unconnected}はGoogleカレンダーと連携していないため、{unconnected}の予定は確認できていません。
+        </p>
+      )}
+      {failed && (
+        <p style={{ color: "var(--color-brand)" }}>
+          ⚠️ {failed}のカレンダーを一時的に取得できず、予定が反映されていません。時間をおいて、もう一度お試しください。
+        </p>
+      )}
+      {summary.aiCallFailed && (
+        <p style={{ color: "var(--color-brand)" }}>
+          ⚠️ 自由記述の希望をうまく判定できなかったため、希望を反映せず早い順に並べています。
+        </p>
+      )}
+      <p>
+        {summary.slots.length === 0
+          ? "条件に合う時間は見つかりませんでした。条件を変えて、もう一度お試しください。"
+          : `${summary.slots.length}件見つかりました。下の一覧から、1つ選んでください。`}
+      </p>
     </div>
   );
 }

@@ -26,8 +26,11 @@ export function SchedulingMethodSelector({
   onChange,
   googleConnected,
   copy = "member",
+  commonSlots,
 }: {
-  method: SchedulingMethod;
+  /** 「二人の空いている時間を探す」も選べるようにする（メンバー同士の1to1の申込だけ） */
+  commonSlots?: { selected: boolean; onSelect: () => void };
+  method: SchedulingMethod | null;
   onChange: (method: SchedulingMethod) => void;
   googleConnected: boolean;
   copy?: "member" | "guest";
@@ -36,6 +39,44 @@ export function SchedulingMethodSelector({
 
   return (
     <div className="space-y-2">
+      {commonSlots && (
+        <button
+          type="button"
+          onClick={() => googleConnected && commonSlots.onSelect()}
+          aria-disabled={!googleConnected}
+          className="w-full text-left rounded-2xl px-3.5 py-3 flex items-start gap-2.5 transition"
+          style={{
+            border: !googleConnected
+              ? "1.5px dashed var(--color-paper-300)"
+              : commonSlots.selected ? "1.5px solid var(--color-brand)" : "1.5px solid var(--color-paper-300)",
+            background: !googleConnected ? "var(--color-paper-100)" : "var(--color-paper-50)",
+            cursor: googleConnected ? "pointer" : "not-allowed",
+          }}
+        >
+          <span
+            className="w-4 h-4 rounded-full mt-0.5 shrink-0"
+            style={{ border: commonSlots.selected && googleConnected ? "5px solid var(--color-brand)" : "2px solid var(--color-paper-300)" }}
+          />
+          <span className="flex-1 min-w-0">
+            <span
+              className="block text-sm font-semibold"
+              style={{ color: !googleConnected ? "var(--color-ink-300)" : commonSlots.selected ? "var(--color-brand)" : "var(--color-ink-800)" }}
+            >
+              🔍 二人の空いている時間を探す{!googleConnected && "（未連携）"}
+            </span>
+            <span className="block text-xs mt-0.5" style={{ color: !googleConnected ? "var(--color-ink-300)" : "var(--color-ink-500)" }}>
+              {!googleConnected ? (
+                <>
+                  カレンダー連携をすると使えるようになります。
+                  <IntegrationConnectLink need="google" reason="二人の空いている時間を探すには、あなたのGoogleカレンダーとの連携が必要です。" className="font-medium underline" style={{ color: "var(--color-brand)" }} onConnected={commonSlots.onSelect} />
+                </>
+              ) : (
+                "空いている時間から、あなたが日時を決めます（あとから再調整できます）"
+              )}
+            </span>
+          </span>
+        </button>
+      )}
       <button
         type="button"
         onClick={() => googleConnected && onChange("public_url")}

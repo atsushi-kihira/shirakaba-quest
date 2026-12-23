@@ -9,11 +9,12 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, Check, X, Clock, CheckCircle, Loader2, Calendar, Pencil } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { useTimezone } from "@/hooks/use-timezone";
-import { fmtDateISO } from "@/lib/date";
+import { fmtDateISO, fmtDateTimeFull } from "@/lib/date";
 import { CompleteOneOnOneModal } from "../meetings/_complete-oneonone-modal";
 import { EditOneOnOneScheduleModal } from "../meetings/_edit-oneonone-schedule-modal";
 import { CandidateSelectionPanel, type CandidateSlot } from "../meetings/_candidate-selection-panel";
 import { ReselectScheduleButton } from "../meetings/_reselect-schedule-button";
+import { FindCommonSlotButton } from "../meetings/_find-common-slot-button";
 import { canReselectSchedule } from "@/lib/oneonone-reselect";
 import { EventReminderSetting } from "@/components/reminder-settings";
 import { SelectedCommentNote } from "@/components/response-comment";
@@ -40,6 +41,8 @@ type Session = {
   selectedComment?: string | null;
   candidates?: CandidateSlot[];
   availableConferenceTypes?: ("google_meet" | "zoom")[];
+  customDurationMinutes?: number | null;
+  fixConferenceTypes?: ("google_meet" | "zoom")[];
 };
 
 type SessionsResponse = { data: Session[] };
@@ -118,7 +121,7 @@ export function OneOnOneSessionDetailScreen() {
   // 日時を選び直すために取り消した直後は、承諾済み（accepted）のまま日時が未定になるため、承諾済みでも予約ページを案内する
   const isOpenForMe = (session.status === "pending" || session.status === "accepted") && session.myRole === "responder";
   const canScheduleInstead = isOpenForMe && !session.scheduledFor && (candidatesToPick || !!session.requesterSchedulerUrl);
-  // 相手（回答者）が日時を選び直している最中（申込者から見たとき）
+  // 再調整中で、相手（回答者）が候補日から選び直せる状態（申込者から見たとき）
   const partnerReselecting = session.myRole === "requester" && session.status === "accepted" && !session.scheduledFor
     && session.arrangementMethod === "candidates" && !session.selectedCandidateSlotId;
   const conferenceLabel = session.conferenceType === "zoom" ? "Zoom" : session.conferenceType === "google_meet" ? "Google Meet" : "会議";
@@ -164,7 +167,7 @@ export function OneOnOneSessionDetailScreen() {
           <div className="mt-3 p-3 rounded-2xl" style={{ background: "rgba(90,140,92,0.08)", border: "1px solid rgba(90,140,92,0.2)" }}>
             <p className="text-xs font-medium flex items-center gap-1.5" style={{ color: "var(--color-success)" }}>
               <Calendar size={13} />
-              日程確定: {fmtDateISO(session.scheduledFor, tz)}
+              日程確定: {fmtDateTimeFull(session.scheduledFor, tz)}
             </p>
             {session.conferenceUrl && <ConferenceUrlRow url={session.conferenceUrl} label={`${conferenceLabel} URL`} className="mt-1.5" />}
             {session.selectedComment && (
@@ -179,9 +182,8 @@ export function OneOnOneSessionDetailScreen() {
             {canReselectSchedule(session) && (
               <ReselectScheduleButton
                 sessionId={session.id}
-                method={session.arrangementMethod === "candidates" ? "candidates" : "public_url"}
                 partnerName={partner?.name}
-                onDone={() => showToast("日時を取り消しました。あらためてお選びください", true)}
+                onDone={() => showToast("日時を取り消しました。新しい日時を決めてください", true)}
                 className="mt-2.5"
               />
             )}
@@ -198,7 +200,7 @@ export function OneOnOneSessionDetailScreen() {
             </a>
           ) : partnerReselecting ? (
             <div className="mt-3 p-3 rounded-2xl text-xs" style={{ background: "var(--color-paper-200)", color: "var(--color-ink-600)" }}>
-              🔄 {partner?.name ?? "相手"}さんが、日時を選び直しています。決まると、こちらに表示されます。
+              🔄 日程を再調整中です。{partner?.name ?? "相手"}さんが候補から選ぶと、こちらに表示されます。
             </div>
           ) : (session.status === "pending" || session.status === "accepted") && (
             <button onClick={() => setShowEditSchedule(true)}
@@ -209,6 +211,8 @@ export function OneOnOneSessionDetailScreen() {
             </button>
           )
         )}
+
+        <FindCommonSlotButton session={session} className="mt-3" />
 
         {/* 申込中：承諾/辞退、または相手の承諾待ち */}
         {session.status === "pending" && (

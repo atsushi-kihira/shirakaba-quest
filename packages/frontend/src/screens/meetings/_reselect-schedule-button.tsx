@@ -1,8 +1,7 @@
 // =============================================================
-// 「日時を選び直す」ボタン（1to1の回答者向け）
-// 候補日から選び間違えた・予約ページで違う日時を選んでしまったときに、
-// 確定済みの日時と会議URLをいったん取り消して、選択画面に戻す。
-// 押したあとは、同じ画面に候補日の一覧（または予約ページへのリンク）が再び表示される。
+// 「日程を再調整する」ボタン（1to1の申込者・相手のどちらからでも）
+// 都合が悪くなった・日時を選び間違えたときに、確定済みの日時と会議URLをいったん取り消す。
+// 押したあとは、同じ画面に「二人の空いている時間を探して決める」などの調整方法が表示される。
 // =============================================================
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Loader2, RotateCcw } from "lucide-react";
@@ -10,13 +9,11 @@ import { api, ApiError } from "@/lib/api";
 
 export function ReselectScheduleButton({
   sessionId,
-  method,
   partnerName,
   onDone,
   className,
 }: {
   sessionId: string;
-  method: "candidates" | "public_url";
   partnerName?: string;
   onDone?: () => void;
   className?: string;
@@ -32,10 +29,7 @@ export function ReselectScheduleButton({
   });
 
   function handleClick() {
-    const how = method === "candidates"
-      ? "取り消したあと、候補日の一覧からもう一度お選びいただけます。"
-      : `取り消したあと、${partnerName ?? "相手"}さんの予約ページからもう一度お選びいただけます。`;
-    if (!confirm(`いまの日時と会議URLをいったん取り消して、選び直しますか？\n\n${how}`)) return;
+    if (!confirm(`いまの日時と会議URLを取り消して、日程を調整し直しますか？\n\n${partnerName ?? "相手"}さんにもお知らせします。`)) return;
     mutation.mutate();
   }
 
@@ -49,7 +43,7 @@ export function ReselectScheduleButton({
         style={{ background: "white", color: "var(--color-ink-700)", border: "1px solid var(--color-paper-300)" }}
       >
         {mutation.isPending ? <Loader2 size={11} className="animate-spin" /> : <RotateCcw size={11} />}
-        日時を選び直す
+        日程を再調整する
       </button>
       {mutation.isError && (
         <p className="text-xs mt-1.5 px-2.5 py-1.5 rounded-xl" style={{ background: "rgba(181,56,75,0.08)", color: "var(--color-brand)" }}>

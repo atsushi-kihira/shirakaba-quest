@@ -6,6 +6,8 @@
 // PATCH  /api/oneonone/:id/cancel     → キャンセル（申込者: pending/accepted、承諾者: accepted）
 // PATCH  /api/oneonone/:id/complete   → 完了押下（どちらか一方の押下で確定）
 // PATCH  /api/oneonone/:id/uncomplete → 完了取り消し
+// PATCH  /api/oneonone/:id/reopen-schedule → 日程の再調整に戻す（申込者・相手のどちらからでも）
+// POST   /api/oneonone/:id/fix-schedule    → 二人の空き時間から選んだ日時で確定する
 // DELETE /api/oneonone/:id            → 記録削除（completed/rejected/cancelled）
 // =============================================================
 import { Hono } from "hono";
@@ -27,6 +29,7 @@ import { generateRawToken } from "../services/auth.ts";
 import { createConference, getAvailableConferenceTypes, cancelAutoConference, isGoogleCalendarConnected, calendarDescription, updateHostCalendarEventFields } from "../services/conferenceService.ts";
 import { createConferenceForOneOnOneSession } from "../services/oneOnOneConference.ts";
 import { reopenOneOnOneSchedule } from "../services/oneOnOneReopen.ts";
+import { fixOneOnOneSchedule, notifyScheduleFixed, notifyScheduleReopened } from "../services/oneOnOneSchedule.ts";
 import { cancelConfirmedBooking } from "../services/bookingCancellation.ts";
 import { normalizeComment } from "../services/response-comments.ts";
 import { customOneOnOneTitle, oneOnOneTitle } from "../services/oneOnOneTitle.ts";
@@ -227,6 +230,17 @@ oneOnOneRoutes.get("/", async (c) => {
     await Promise.all(candidateRequesterIds.map(async (id) => [id, await getAvailableConferenceTypes(db, id, { forGuest: true })] as const))
   );
 
+  // 日時が未定の1to1について、二人の空き時間から日時を決めるときに選べる会議ツール（申込者の連携分）。
+  // 申込者本人には連携している全部を、相手には申込者の固定設定を反映して返す
+  const unscheduledRequesterIds = [...new Set(
+    sessions
+      .filter((s) => (s.status === "pending" || s.status === "accepted") && !s.scheduledFor)
+      .map((s) => s.requesterId)
+  )];
+  const fixTypesByRequesterId = new Map(
+    await Promise.all(unscheduledRequesterIds.map(async (id) => [id, await getAvailableConferenceTypes(db, id, { forGuest: id !== userId })] as const))
+  );
+
   const result = sessions.map((s) => {
     const partnerId = s.requesterId === userId ? s.responderId : s.requesterId;
     const baseSchedulerUrl = schedulerUrlMap.get(s.requesterId) ?? null;
@@ -261,6 +275,7 @@ oneOnOneRoutes.get("/", async (c) => {
       })),
       // 候補日提示方式・未選択のセッションのみ、申込者の連携済み会議ツール一覧を返す（相手が選ぶ際に使う）
       availableConferenceTypes: availableConferenceTypesByRequesterId.get(s.requesterId) ?? [],
+      fixConferenceTypes: fixTypesByRequesterId.get(s.requesterId) ?? [],
     };
   });
 
@@ -702,9 +717,9 @@ oneOnOneRoutes.patch("/:id/select-candidate", async (c) => {
 });
 
 // ---- PATCH /api/oneonone/:id/reopen-schedule ----
-// 日時を選び間違えたとき、相手（responder）が確定済みの日時・会議URLをいったん取り消して、
-// 「日時がまだ決まっていない状態」に戻す。戻したあとは、候補日提示方式なら候補日から、
-// 公開予約URL方式なら予約ページから、あらためて選び直せる。
+// 都合が悪くなった・選び間違えたときに、確定済みの日時・会議URLをいったん取り消して、
+// 「日時がまだ決まっていない状態」に戻す（申込者・相手のどちらからでもできる）。戻したあとは、
+// 二人の空き時間を探して決めるほか、候補日提示方式なら候補日から、公開予約URL方式なら予約ページから選び直せる。
 oneOnOneRoutes.patch("/:id/reopen-schedule", async (c) => {
   const db = createDb(c.env.DB);
   const userId = await resolveEffectiveMemberId(db, c.get("userId"), c.get("userType"));
@@ -717,14 +732,94 @@ oneOnOneRoutes.patch("/:id/reopen-schedule", async (c) => {
     .where(eq(schema.oneOnOneSessions.id, sessionId))
     .get();
   if (!session) return c.json({ error: { code: "not_found", message: "セッションが見つかりません" } }, 404);
-  if (session.responderId !== userId) return c.json({ error: { code: "forbidden", message: "権限がありません" } }, 403);
+  if (session.requesterId !== userId && session.responderId !== userId) {
+    return c.json({ error: { code: "forbidden", message: "権限がありません" } }, 403);
+  }
 
-  const result = await reopenOneOnOneSchedule(db, c.env, session, userId);
+  // 取り消す前の日時（相手へのお知らせに使う）
+  const booking = await db
+    .select({ startAtUtc: schema.bookings.startAtUtc })
+    .from(schema.bookings)
+    .where(and(eq(schema.bookings.oneOnOneSessionId, sessionId), eq(schema.bookings.status, "confirmed")))
+    .get();
+  const previousStartAtUtc = session.scheduledFor ? new Date(session.scheduledFor * 1000).toISOString() : booking?.startAtUtc;
+
+  const result = await reopenOneOnOneSchedule(db, c.env, session, userId, { canSearchCommonSlots: true });
   if (!result.ok) return c.json({ error: { code: result.code, message: result.message } }, result.status);
 
   // Googleカレンダーに登録済みの予定を、取り消した状態に合わせる
   queueOneOnOneCalendarSync(c.executionCtx, db, c.env, sessionId);
+  if (previousStartAtUtc) {
+    c.executionCtx.waitUntil(notifyScheduleReopened(db, c.env, {
+      sessionId, actorId: userId,
+      recipientId: userId === session.requesterId ? session.responderId : session.requesterId,
+      previousStartAtUtc,
+    }));
+  }
   return c.json({ data: { id: sessionId, reopened: true } });
+});
+
+// ---- POST /api/oneonone/:id/fix-schedule ----
+// 日時がまだ決まっていない1to1に、二人の空き時間から選んだ日時を入れて確定する（申込者・相手のどちらからでもできる）。
+oneOnOneRoutes.post("/:id/fix-schedule", async (c) => {
+  const db = createDb(c.env.DB);
+  const userId = await resolveEffectiveMemberId(db, c.get("userId"), c.get("userType"));
+  const sessionId = c.req.param("id");
+  if (!userId) return c.json({ error: { code: "no_member", message: "メンバーとして登録されていないためご利用いただけません" } }, 403);
+
+  const session = await db
+    .select()
+    .from(schema.oneOnOneSessions)
+    .where(eq(schema.oneOnOneSessions.id, sessionId))
+    .get();
+  if (!session) return c.json({ error: { code: "not_found", message: "セッションが見つかりません" } }, 404);
+  if (session.requesterId !== userId && session.responderId !== userId) {
+    return c.json({ error: { code: "forbidden", message: "権限がありません" } }, 403);
+  }
+  if (session.status !== "pending" && session.status !== "accepted") {
+    return c.json({ error: { code: "invalid_status", message: "この1to1は日時を決められない状態です" } }, 400);
+  }
+  if (session.requesterCompletedAt || session.responderCompletedAt) {
+    return c.json({ error: { code: "already_completed", message: "すでに1to1の完了が記録されているため、日時は変えられません" } }, 400);
+  }
+
+  const body = await c.req.json<{ startAtUtc?: string; endAtUtc?: string; conferenceType?: "zoom" | "google_meet" | "manual"; conferenceUrl?: string }>();
+  const startMs = new Date(body.startAtUtc ?? "").getTime();
+  const endMs = new Date(body.endAtUtc ?? "").getTime();
+  if (Number.isNaN(startMs) || Number.isNaN(endMs) || endMs <= startMs || endMs - startMs > 12 * 3600_000) {
+    return c.json({ error: { code: "bad_request", message: "日時の指定が正しくありません" } }, 400);
+  }
+  if (startMs <= Date.now()) {
+    return c.json({ error: { code: "past_datetime", message: "過去の日時は指定できません。空き時間を探し直してください。" } }, 400);
+  }
+  const conferenceType = body.conferenceType;
+  if (conferenceType !== "zoom" && conferenceType !== "google_meet" && conferenceType !== "manual") {
+    return c.json({ error: { code: "bad_request", message: "会議ツールの指定が正しくありません" } }, 400);
+  }
+  if (conferenceType !== "manual") {
+    const available = await getAvailableConferenceTypes(db, session.requesterId, { forGuest: userId !== session.requesterId });
+    if (!available.includes(conferenceType)) {
+      const label = conferenceType === "zoom" ? "Zoom" : "Google Meet";
+      return c.json({ error: { code: "not_connected", message: `この1to1では、${label}は使えません。別の会議ツールを選んでください。` } }, 400);
+    }
+  }
+
+  const result = await fixOneOnOneSchedule(db, c.env, session, {
+    startAtUtc: new Date(startMs).toISOString(),
+    endAtUtc: new Date(endMs).toISOString(),
+    conferenceType,
+    conferenceUrl: body.conferenceUrl,
+  });
+  if (!result.ok) return c.json({ error: { code: result.code, message: result.message } }, result.status);
+
+  queueOneOnOneCalendarSync(c.executionCtx, db, c.env, sessionId);
+  c.executionCtx.waitUntil(notifyScheduleFixed(db, c.env, {
+    sessionId, actorId: userId,
+    recipientId: userId === session.requesterId ? session.responderId : session.requesterId,
+    startAtUtc: new Date(startMs).toISOString(),
+    conferenceUrl: result.conferenceUrl,
+  }));
+  return c.json({ data: { id: sessionId, conferenceUrl: result.conferenceUrl } });
 });
 
 // ---- POST /api/oneonone ----
@@ -935,6 +1030,8 @@ oneOnOneRoutes.post("/prearranged", async (c) => {
     notifyByEmail?: boolean;
     /** 結びつける1to1イベント（メンバーとの1to1向け）。ポイントはイベントに設定されている */
     eventCampaignId?: string;
+    /** 二人の空き時間を探して決めた申込（相手は、日程の再調整に戻れる） */
+    viaCommonSlots?: boolean;
   }>();
 
   if (requesterId === body.responderId) {
@@ -1034,6 +1131,13 @@ oneOnOneRoutes.post("/prearranged", async (c) => {
     respondedAt: now,
     scheduledFor: Math.floor(new Date(body.startAtUtc).getTime() / 1000),
     responseToken,
+    // 再調整しても、タイトル・メッセージ・所要時間を引き継げるように残しておく
+    ...(body.viaCommonSlots && {
+      arrangementMethod: "common_slots",
+      customTitle: customOneOnOneTitle(body.title),
+      customNote: body.note?.trim() || null,
+      customDurationMinutes: Math.round((new Date(body.endAtUtc).getTime() - new Date(body.startAtUtc).getTime()) / 60_000),
+    }),
   });
 
   // manual選択時、URLを空で申し込んだ場合は「あえてURLなし」の意図として扱う（zoom/google_meetの自動発行失敗はurlStatus="unresolved"）
@@ -1074,7 +1178,13 @@ oneOnOneRoutes.post("/prearranged", async (c) => {
     .where(and(eq(schema.connections.fromMemberId, requesterId), eq(schema.connections.toMemberId, body.responderId)));
 
   // 通知（メールは申込者が希望した場合のみ。Web Pushはその選択に関わらず常に送る）
-  if (responder.email) {
+  if (body.viaCommonSlots) {
+    await notifyScheduleFixed(db, c.env, {
+      sessionId, actorId: requesterId, recipientId: body.responderId,
+      startAtUtc: body.startAtUtc, conferenceUrl: conferenceResult.conferenceUrl,
+      note: body.note?.trim() || null, skipEmail: body.notifyByEmail === false,
+    });
+  } else if (responder.email) {
     try {
       const design = await db.select().from(schema.cardDesigns).get();
       const frontendUrl = getFrontendUrl(c.env);

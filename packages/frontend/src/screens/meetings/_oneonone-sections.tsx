@@ -17,6 +17,7 @@ import { CompleteOneOnOneModal } from "./_complete-oneonone-modal";
 import { EditOneOnOneScheduleModal } from "./_edit-oneonone-schedule-modal";
 import { CandidateSelectionPanel } from "./_candidate-selection-panel";
 import { ReselectScheduleButton } from "./_reselect-schedule-button";
+import { FindCommonSlotButton } from "./_find-common-slot-button";
 import { canReselectSchedule } from "@/lib/oneonone-reselect";
 import { AutoSchedulerShareLinkPanel } from "@/components/scheduler-share-link-panel";
 import { OneOnOneDmMessage } from "@/components/oneonone-dm-message";
@@ -84,7 +85,7 @@ export function InProgressOneOnOneSection() {
           const hasCandidatesToPick = s.arrangementMethod === "candidates" && !s.selectedCandidateSlotId && (s.candidates?.length ?? 0) > 0;
           const statusLabel = s.status === "pending"
             ? (s.myRole === "requester" ? "📨 相手の承諾待ち" : "📨 あなたの承諾待ち")
-            : "🤝 進行中（完了待ち）";
+            : s.scheduledFor ? "🤝 進行中（完了待ち）" : "🔄 日程を調整中";
           const myCompleted = s.myRole === "requester" ? s.requesterCompletedAt : s.responderCompletedAt;
           const partnerCompleted = s.myRole === "requester" ? s.responderCompletedAt : s.requesterCompletedAt;
 
@@ -122,7 +123,6 @@ export function InProgressOneOnOneSection() {
                       {canReselectSchedule(s) && (
                         <ReselectScheduleButton
                           sessionId={s.id}
-                          method={s.arrangementMethod === "candidates" ? "candidates" : "public_url"}
                           partnerName={s.partner?.name}
                           className="mt-2"
                         />
@@ -149,6 +149,9 @@ export function InProgressOneOnOneSection() {
                   <Trash2 size={14} />
                 </button>
               </div>
+
+              {/* 日時が未定なら、二人の空き時間から決められる */}
+              <FindCommonSlotButton session={s} className="mt-2.5" />
 
               {/* 候補日提示方式：まだ選んでいなければ候補から選ぶパネルを表示する */}
               {iAmResponder && hasCandidatesToPick && !s.scheduledFor && (

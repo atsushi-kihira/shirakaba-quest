@@ -31,6 +31,10 @@ export type OneOnOneSession = {
   candidates?: { id: string; startAt: number; endAt: number }[];
   // 候補日未選択の間のみ、申込者(requester)が連携済みの会議ツール一覧（相手が選ぶ際に使う）
   availableConferenceTypes?: ("google_meet" | "zoom")[];
+  /** 申込みのときに決めた所要時間（分） */
+  customDurationMinutes?: number | null;
+  // 日時が未定の間のみ、二人の空き時間から日時を決めるときに選べる会議ツール
+  fixConferenceTypes?: ("google_meet" | "zoom")[];
 };
 
 export function useOneOnOneSessions() {

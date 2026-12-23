@@ -1033,6 +1033,68 @@ export const EMAIL_DEFAULTS: EmailDefault[] = [
   },
 
   {
+    emailKey: "oneonone_schedule_fixed",
+    label: "1to1の日時が決まったお知らせ（空き時間から決定）",
+    category: "oneonone",
+    triggerDescription: "二人の空いている時間を探して、1to1の日時を決めたとき（相手に送信）",
+    enabled: true,
+    subject: "【{{appTitle}}】{{actorName}}さんとの1to1の日時が決まりました",
+    bodyText: `{{recipientName}} さん
+
+{{actorName}}さんが、二人の空いている時間から1to1の日時を決めました。
+
+▼ 日時
+{{dateLabel}}
+
+{{conferenceBlock}}{{noteBlock}}都合が悪い場合は、下のページの「日程を再調整する」から、日時を調整し直せます（ログインが必要です）。
+
+▼ 内容の確認・日程の再調整はこちら
+{{detailUrl}}
+
+---
+{{appTitle}}`,
+    availableVars: [
+      { key: "appTitle", label: "アプリ名", example: "白樺クエスト" },
+      { key: "recipientName", label: "受取人名", example: "山田 太郎" },
+      { key: "actorName", label: "日時を決めた人の名前", example: "紀平 篤志" },
+      { key: "dateLabel", label: "決まった日時", example: "2027年1月15日(金) 10:00" },
+      { key: "conferenceBlock", label: "会議URL（設定済みの場合のみ表示）", example: "🔗 Zoom: https://...\n\n" },
+      { key: "noteBlock", label: "申込者からのメッセージ（ある場合のみ表示）", example: "💬 メッセージ：よろしくお願いします\n\n" },
+      { key: "detailUrl", label: "1to1の詳細ページのURL", example: "https://.../oneonone/xxxx" },
+    ],
+  },
+
+  {
+    emailKey: "oneonone_schedule_reopened",
+    label: "1to1の日程の再調整のお知らせ",
+    category: "oneonone",
+    triggerDescription: "どちらかが、決まっていた1to1の日時を取り消して再調整を始めたとき（相手に送信）",
+    enabled: true,
+    subject: "【{{appTitle}}】{{actorName}}さんが1to1の日程を再調整しています",
+    bodyText: `{{recipientName}} さん
+
+{{actorName}}さんが、1to1の日程の再調整を始めました。次の日時は、いったん取り消されています。
+
+▼ 取り消した日時
+{{previousDateLabel}}
+
+下のページから、新しい日時を決められます（ログインが必要です）。
+
+▼ 日程の調整はこちら
+{{detailUrl}}
+
+---
+{{appTitle}}`,
+    availableVars: [
+      { key: "appTitle", label: "アプリ名", example: "白樺クエスト" },
+      { key: "recipientName", label: "受取人名", example: "山田 太郎" },
+      { key: "actorName", label: "再調整を始めた人の名前", example: "紀平 篤志" },
+      { key: "previousDateLabel", label: "取り消した日時", example: "2027年1月15日(金) 10:00" },
+      { key: "detailUrl", label: "1to1の詳細ページのURL", example: "https://.../oneonone/xxxx" },
+    ],
+  },
+
+  {
     emailKey: "oneonone_guest_invite",
     label: "1to1招待通知（外部ゲスト向け）",
     category: "oneonone",

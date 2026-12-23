@@ -382,12 +382,20 @@ export function OneOnOneRespondScreen() {
             </>
           ) : (
             <>
-              <p className="text-sm pt-2 flex items-center gap-1.5" style={{ color: "var(--color-success)" }}>
-                <Check size={14} className="shrink-0" />
-                この日時で予定が確定しています。当日はよろしくお願いします。
-              </p>
+              {d.scheduledFor ? (
+                <p className="text-sm pt-2 flex items-center gap-1.5" style={{ color: "var(--color-success)" }}>
+                  <Check size={14} className="shrink-0" />
+                  この日時で予定が確定しています。当日はよろしくお願いします。
+                </p>
+              ) : (
+                <p className="text-sm pt-2" style={{ color: "var(--color-ink-700)" }}>
+                  🔄 日時は、いま調整中です。
+                </p>
+              )}
               <p className="text-xs" style={{ color: "var(--color-ink-500)" }}>
-                都合が悪くなった場合のみ、下のボタンから辞退してください。
+                日時を調整し直したいときは、アプリにログインして
+                <a href="/oneonone" className="font-medium underline mx-0.5" style={{ color: "var(--color-brand)" }}>1to1の画面</a>
+                を開いてください。お断りする場合は、下のボタンから辞退してください。
               </p>
               {d.canReselect && (
                 <div>

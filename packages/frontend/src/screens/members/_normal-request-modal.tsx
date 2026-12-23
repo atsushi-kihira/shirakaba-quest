@@ -1,7 +1,8 @@
 // =============================================================
 // 「1to1を申し込む」モーダル（通常申込）
 // タイトル・所要時間・メッセージ・メール通知の可否に加え、日程の決め方
-// （公開予約URL／候補日提示）を選べる。候補日提示の場合、ここで2〜20件の候補日時を用意する。
+// （二人の空き時間を探す／公開予約URL／候補日提示）を選べる。候補日提示の場合、ここで2〜20件の候補日時を用意する。
+// 二人の空き時間を探す場合は、選んだ日時がその場で確定する（どちらからでも再調整できる）。
 // =============================================================
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -20,6 +21,13 @@ import {
   emptyCandidateRow, type CandidateRow,
 } from "../meetings/_candidate-date-entry";
 import { addMinutesToTime } from "@/lib/meeting-time";
+import { useTimezone } from "@/hooks/use-timezone";
+import { fmtDateTimeFull } from "@/lib/date";
+import { ConferenceUrlRow } from "@/components/conference-url-row";
+import { defaultConferenceChoice, isUsableSlot, type ConferenceChoice } from "@/lib/oneonone-slot";
+import { OneOnOneSlotPicker } from "../meetings/_oneonone-slot-picker";
+import { ConferenceToolChoice } from "../meetings/_conference-tool-choice";
+import type { SuggestedSlot } from "../meetings/_meeting-candidate-picker";
 import type { PrefillDateTime } from "@/lib/calendar-prefill";
 
 
@@ -63,7 +71,19 @@ export function NormalRequestModal({
   const [notifyByEmail, setNotifyByEmail] = useState(true);
   // 日程の決め方: 初期値はカレンダー連携状況が分かるまで未確定。連携済みなら「公開予約URLを使う」、
   // 未連携なら「候補日を選んで提示する」を既定にする（連携状況の読み込み後に一度だけ反映する）
-  const [schedulingMethod, setSchedulingMethod] = useState<SchedulingMethod>("candidates");
+  const [schedulingMethod, setSchedulingMethod] = useState<SchedulingMethod | "common_slots">("candidates");
+  // 二人の空き時間を探すときの、選んだ日時と会議ツール
+  const [slot, setSlot] = useState<SuggestedSlot | null>(null);
+  const [conferenceChoice, setConferenceChoice] = useState<ConferenceChoice | null>(null);
+  const [conferenceUrl, setConferenceUrl] = useState("");
+  const [fixed, setFixed] = useState<{ startUtc: string; url: string | null } | null>(null);
+  const tz = useTimezone();
+  const { data: zoomStatusData } = useQuery<{ data: { connected: boolean } }>({
+    queryKey: ["scheduler", "zoom-status"],
+    queryFn: () => api.get("/scheduler/oauth/zoom/status"),
+  });
+  const zoomConnected = zoomStatusData?.data.connected ?? false;
+  const conference = conferenceChoice ?? defaultConferenceChoice(googleConnected, zoomConnected);
   const didSetDefaultMethod = useRef(!!initialCandidate);
   useEffect(() => {
     if (didSetDefaultMethod.current || googleStatusData === undefined) return;
@@ -101,11 +121,45 @@ export function NormalRequestModal({
     onError: (e) => setError(e instanceof ApiError ? e.message : "エラーが発生しました"),
   });
 
+  const fixMutation = useMutation({
+    mutationFn: (picked: SuggestedSlot) => api.post<{ data: { conferenceUrl: string | null } }>("/oneonone/prearranged", {
+      responderId,
+      viaCommonSlots: true,
+      startAtUtc: picked.startUtc,
+      endAtUtc: picked.endUtc,
+      conferenceType: conference === "none" ? "manual" : conference,
+      conferenceUrl: conference === "manual" ? (conferenceUrl.trim() || undefined) : undefined,
+      title: title.trim() || undefined,
+      note: note.trim() || undefined,
+      notifyByEmail,
+      eventCampaignId: eventCampaignId || undefined,
+    }),
+    onSuccess: (res, picked) => {
+      qc.invalidateQueries({ queryKey: ["oneonone"] });
+      setFixed({ startUtc: picked.startUtc, url: res.data.conferenceUrl });
+    },
+    onError: (e) => setError(e instanceof ApiError ? e.message : "エラーが発生しました"),
+  });
+
   const guide = useIntegrationGuide();
   const [checking, setChecking] = useState(false);
 
+  async function connectTool(tool: "google" | "zoom") {
+    const label = tool === "google" ? "Google Meet" : "Zoom";
+    const ok = await guide.require({ need: tool, reason: `${label}の会議URLを自動で作るには、${tool === "google" ? "Googleカレンダー" : "Zoom"}との連携が必要です。` });
+    if (ok) setConferenceChoice(tool === "google" ? "google_meet" : "zoom");
+  }
+
   async function handleSubmit() {
     setError("");
+    if (schedulingMethod === "common_slots") {
+      if (!isUsableSlot(slot, duration)) {
+        setError("「空いている時間を探す」を押して、日時を1つ選んでください");
+        return;
+      }
+      fixMutation.mutate(slot);
+      return;
+    }
     if (schedulingMethod === "candidates" && !isValidCandidateSet(candidateRows)) {
       setError("候補日時を2〜20件、正しく入力してください（終了時刻は開始時刻より後にしてください）");
       return;
@@ -120,6 +174,28 @@ export function NormalRequestModal({
     ).finally(() => setChecking(false));
     if (!ok) return;
     submitMutation.mutate();
+  }
+
+  if (fixed) {
+    return (
+      <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" style={{ background: "rgba(0,0,0,0.4)" }}>
+        <div className="card-paper rounded-t-3xl sm:rounded-3xl w-full sm:max-w-md max-h-[90vh] overflow-y-auto p-5 space-y-3">
+          <h2 className="text-lg font-bold flex items-center gap-2" style={{ fontFamily: "var(--font-klee)", color: "var(--color-ink-900)" }}>
+            <Handshake size={20} />
+            1to1の日時が決まりました
+          </h2>
+          <p className="text-sm font-semibold" style={{ color: "var(--color-success)" }}>
+            📅 {fmtDateTimeFull(Math.floor(new Date(fixed.startUtc).getTime() / 1000), tz)}
+          </p>
+          {fixed.url && <ConferenceUrlRow url={fixed.url} />}
+          <p className="text-xs leading-relaxed" style={{ color: "var(--color-ink-600)" }}>
+            {responderName}さんにお知らせしました{notifyByEmail ? "（メールでも案内しています）" : ""}。
+            都合が悪いときは、どちらからでも「日程を再調整する」で調整し直せます。
+          </p>
+          <button onClick={onSuccess} className="w-full py-2.5 rounded-2xl text-sm font-medium text-white" style={{ background: "var(--color-brand)" }}>閉じる</button>
+        </div>
+      </div>
+    );
   }
 
   if (sent?.url) {
@@ -163,8 +239,21 @@ export function NormalRequestModal({
 
           <div>
             <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--color-ink-600)" }}>日程の決め方</label>
-            <SchedulingMethodSelector method={schedulingMethod} onChange={setSchedulingMethod} googleConnected={googleConnected} copy="member" />
-            {schedulingMethod === "public_url" ? (
+            <SchedulingMethodSelector
+              method={schedulingMethod === "common_slots" ? null : schedulingMethod}
+              onChange={setSchedulingMethod}
+              googleConnected={googleConnected}
+              copy="member"
+              commonSlots={{ selected: schedulingMethod === "common_slots", onSelect: () => { didSetDefaultMethod.current = true; setSchedulingMethod("common_slots"); } }}
+            />
+            {schedulingMethod === "common_slots" ? (
+              <div className="mt-2.5 space-y-3">
+                <OneOnOneSlotPicker partnerId={responderId} partnerName={responderName} duration={duration}
+                  onDurationChange={(v) => { durationTouched.current = true; setDuration(v); }} selected={slot} onSelect={setSlot} />
+                <ConferenceToolChoice value={conference} onChange={setConferenceChoice} url={conferenceUrl} onUrlChange={setConferenceUrl}
+                  google={googleConnected} zoom={zoomConnected} onConnect={(t) => void connectTool(t)} />
+              </div>
+            ) : schedulingMethod === "public_url" ? (
               <CalendarPreviewLink />
             ) : (
               <div className="mt-2.5">
@@ -188,12 +277,14 @@ export function NormalRequestModal({
             </p>
           </div>
 
-          <div>
-            <DurationSelect value={duration} onChange={(v) => { durationTouched.current = true; setDuration(v); }} label="所要時間" />
-            <p className="text-[11px] mt-1" style={{ color: "var(--color-ink-400)" }}>
-              すべての候補日時に共通の所要時間です（候補日時は開始時刻だけを選びます）。あなたの予約ページ全体の設定は変わりません
-            </p>
-          </div>
+          {schedulingMethod !== "common_slots" && (
+            <div>
+              <DurationSelect value={duration} onChange={(v) => { durationTouched.current = true; setDuration(v); }} label="所要時間" />
+              <p className="text-[11px] mt-1" style={{ color: "var(--color-ink-400)" }}>
+                すべての候補日時に共通の所要時間です（候補日時は開始時刻だけを選びます）。あなたの予約ページ全体の設定は変わりません
+              </p>
+            </div>
+          )}
 
           <div>
             <label className="block text-xs font-medium mb-1" style={{ color: "var(--color-ink-600)" }}>メッセージ（任意）</label>
@@ -220,12 +311,12 @@ export function NormalRequestModal({
 
           <button
             onClick={handleSubmit}
-            disabled={submitMutation.isPending || checking}
+            disabled={submitMutation.isPending || fixMutation.isPending || checking}
             className="w-full py-3.5 rounded-2xl text-sm font-medium text-white flex items-center justify-center gap-2 disabled:opacity-50"
             style={{ background: "var(--color-brand)" }}
           >
-            {submitMutation.isPending || checking ? <Loader2 size={16} className="animate-spin" /> : <Handshake size={16} />}
-            この内容で申し込む
+            {submitMutation.isPending || fixMutation.isPending || checking ? <Loader2 size={16} className="animate-spin" /> : <Handshake size={16} />}
+            {schedulingMethod === "common_slots" ? "この日時で確定して申し込む" : "この内容で申し込む"}
           </button>
         </div>
       </div>

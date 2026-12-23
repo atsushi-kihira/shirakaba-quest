@@ -679,7 +679,7 @@ export const oneOnOneSessions = sqliteTable("one_on_one_sessions", {
   requesterReviewedAt:    integer("requester_reviewed_at"),
   responderReviewedAt:    integer("responder_reviewed_at"),
 
-  // 日程の決め方: 'public_url'（申込者の公開予約URLから相手が選ぶ・従来方式） | 'candidates'（申込者が2〜5件の候補日を提示し、相手が選ぶ）
+  // 日程の決め方: 'public_url'（申込者の公開予約URLから相手が選ぶ・従来方式） | 'candidates'（申込者が2〜20件の候補日を提示し、相手が選ぶ） | 'common_slots'（二人の空き時間を探して決める）
   arrangementMethod:       text("arrangement_method").notNull().default("public_url"),
   selectedCandidateSlotId: text("selected_candidate_slot_id"), // one_on_one_candidate_slots.id
   // 相手が候補日から日時を選んだときに添えた一言コメント（申込者に表示する）

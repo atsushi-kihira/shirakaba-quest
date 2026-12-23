@@ -7,6 +7,8 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Loader2, Handshake, CheckCircle2, Clock, Phone, Mail, MapPin, Building2, Camera, Calendar, ChevronDown } from "lucide-react";
 import { ImportCardModal } from "@/screens/oneonone/import-card-modal";
 import { PrearrangedRequestModal } from "./_prearranged-request-modal";
+import { ReselectScheduleButton } from "../meetings/_reselect-schedule-button";
+import { FindCommonSlotButton } from "../meetings/_find-common-slot-button";
 import { NormalRequestModal } from "./_normal-request-modal";
 import { MemberContactsPanel } from "./_member-contacts-panel";
 import { ActivityPostPrompt } from "@/components/activity-post-prompt";
@@ -34,7 +36,7 @@ import type { PublicMember, Skill, MemberBadge } from "@shared/types";
 type MemberResponse  = { data: PublicMember };
 type OnoResponse     = { data: { id: string; status: string; partner?: unknown; myRole?: string; bothCompleted?: boolean } };
 type OnoCandidateSlot = { id: string; startAt: number; endAt: number };
-type OnoSession = { id: string; status: "pending" | "accepted" | "completed" | "rejected" | "cancelled"; requesterId: string; responderId: string; myRole: string; requesterCompletedAt: number | null; responderCompletedAt: number | null; completedAt: number | null; requesterSchedulerUrl?: string | null; customNote?: string | null; scheduledFor?: number | null; autoTransitionReason?: "pending_timeout" | "candidates_expired" | "date_passed" | null; arrangementMethod?: "public_url" | "candidates"; selectedCandidateSlotId?: string | null; responseUrl?: string | null; candidates?: OnoCandidateSlot[] };
+type OnoSession = { id: string; status: "pending" | "accepted" | "completed" | "rejected" | "cancelled"; requesterId: string; responderId: string; myRole: string; requesterCompletedAt: number | null; responderCompletedAt: number | null; completedAt: number | null; requesterSchedulerUrl?: string | null; customNote?: string | null; scheduledFor?: number | null; autoTransitionReason?: "pending_timeout" | "candidates_expired" | "date_passed" | null; arrangementMethod?: "public_url" | "candidates"; selectedCandidateSlotId?: string | null; responseUrl?: string | null; candidates?: OnoCandidateSlot[]; customDurationMinutes?: number | null; fixConferenceTypes?: ("google_meet" | "zoom")[] };
 type OnoListResponse = { data: OnoSession[] };
 type CardImageResponse = { data: { imageDataUrl: string } };
 type BadgesResponse = { data: MemberBadge[] };
@@ -501,6 +503,20 @@ export function MemberDetailScreen() {
               💡 相手の回答を待たずに、あなたが日時とZoom等の会議URLをその場で発行して申し込みたい場合は、こちらをご利用ください。
             </p>
           </div>
+
+          {/* 進行中の1to1の日程（日時が決まっていれば再調整、未定なら二人の空き時間から決定） */}
+          {activeSession && (activeSession.status === "pending" || activeSession.status === "accepted") && !activeSession.requesterCompletedAt && !activeSession.responderCompletedAt && (
+            <div className="mb-2">
+              {activeSession.scheduledFor ? (
+                <div className="rounded-xl p-3" style={{ background: "rgba(90,140,92,0.08)", border: "1px solid rgba(90,140,92,0.2)" }}>
+                  <p className="text-xs font-medium" style={{ color: "var(--color-success)" }}>📅 日程確定: {fmtDateTimeFull(activeSession.scheduledFor, tz)}</p>
+                  <ReselectScheduleButton sessionId={activeSession.id} partnerName={member.name} className="mt-2" />
+                </div>
+              ) : (
+                <FindCommonSlotButton session={{ ...activeSession, myRole: activeSession.myRole, partner: { id: member.id, name: member.name } }} />
+              )}
+            </div>
+          )}
 
           {/* 申込中（相手待ち） */}
           {activeSession?.status === "pending" && myRole === "requester" && (

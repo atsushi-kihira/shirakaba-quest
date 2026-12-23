@@ -15,6 +15,7 @@ import { CompleteOneOnOneModal } from "../meetings/_complete-oneonone-modal";
 import { EditOneOnOneScheduleModal } from "../meetings/_edit-oneonone-schedule-modal";
 import { CandidateSelectionPanel, type CandidateSlot } from "../meetings/_candidate-selection-panel";
 import { ReselectScheduleButton } from "../meetings/_reselect-schedule-button";
+import { FindCommonSlotButton } from "../meetings/_find-common-slot-button";
 import { canReselectSchedule } from "@/lib/oneonone-reselect";
 import { ResponseUrlCopyRow } from "../meetings/_oneonone-sections";
 import { AutoSchedulerShareLinkPanel } from "@/components/scheduler-share-link-panel";
@@ -52,6 +53,8 @@ type Session = {
   selectedComment?: string | null;
   candidates?: CandidateSlot[];
   availableConferenceTypes?: ("google_meet" | "zoom")[];
+  customDurationMinutes?: number | null;
+  fixConferenceTypes?: ("google_meet" | "zoom")[];
 };
 
 function hasCandidatesToPick(s: Session): boolean {
@@ -214,6 +217,7 @@ export function OneOnOneScreen() {
                             </a>
                           )
                         )}
+                        <FindCommonSlotButton session={s} className="mt-3" />
                         <div className="flex gap-2 mt-3">
                           <button
                             onClick={() => rejectMutation.mutate(s.id)}
@@ -267,6 +271,7 @@ export function OneOnOneScreen() {
                           )}
                         </div>
                       )}
+                      <FindCommonSlotButton session={s} className="mt-3" />
                       <div className="mt-2 flex items-center gap-1 text-xs" style={{ color: "var(--color-ink-400)" }}>
                         <Clock size={12} />
                         相手の承諾を待っています
@@ -311,9 +316,9 @@ export function OneOnOneScreen() {
                       ) : hasCandidatesToPick(s) && s.myRole === "responder" ? (
                         <CandidateSelectionPanel sessionId={s.id} candidates={s.candidates!} availableConferenceTypes={s.availableConferenceTypes} onConfirmed={() => qc.invalidateQueries({ queryKey: ["oneonone"] })} />
                       ) : hasCandidatesToPick(s) ? (
-                        // 相手が日時を選び直している最中（申込者から見たとき）
+                        // 再調整中で、相手が候補日から選び直せる状態（申込者から見たとき）
                         <div className="mt-3 p-3 rounded-2xl text-xs" style={{ background: "var(--color-paper-200)", color: "var(--color-ink-600)" }}>
-                          🔄 {s.partner?.name ?? "相手"}さんが、日時を選び直しています。決まると、こちらに表示されます。
+                          🔄 日程を再調整中です。{s.partner?.name ?? "相手"}さんが候補から選ぶと、こちらに表示されます。
                         </div>
                       ) : s.myRole === "responder" && s.arrangementMethod !== "candidates" && s.requesterSchedulerUrl ? (
                         // 日時を選び直すために取り消した直後：相手の予約ページから、あらためて選べるようにする
@@ -337,6 +342,7 @@ export function OneOnOneScreen() {
                           日時・会議URLを入力する（別途調整済みの場合）
                         </button>
                       )}
+                      <FindCommonSlotButton session={s} className="mt-3" />
                       <div className="mt-3 space-y-2">
                         {/* 自分の完了状態 */}
                         <div className="flex items-center gap-2 text-xs">
@@ -529,7 +535,6 @@ function ScheduledInfo({ session, tz, onEdit, reselect }: { session: Session; tz
       {reselect && canReselectSchedule(session) && (
         <ReselectScheduleButton
           sessionId={session.id}
-          method={session.arrangementMethod === "candidates" ? "candidates" : "public_url"}
           partnerName={session.partner?.name}
           className="mt-2.5"
         />

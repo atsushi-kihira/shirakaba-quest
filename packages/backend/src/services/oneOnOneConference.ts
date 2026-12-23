@@ -21,19 +21,26 @@ export async function createConferenceForOneOnOneSession(opts: {
   responderId: string;
   responderName: string;
   responderEmail: string;
-  conferenceType: "zoom" | "google_meet";
+  /** manual は会議URLを自動発行せず、手入力のURL（空なら URLなし）を使う */
+  conferenceType: "zoom" | "google_meet" | "manual";
+  conferenceUrl?: string | null;
+  title?: string;
+  description?: string;
   startAtUtc: string;
   endAtUtc: string;
-}): Promise<{ conferenceUrl: string | null; conferenceType: "google_meet" | "zoom" | "manual"; conferenceUrlStatus: "unresolved" | null }> {
+}): Promise<{ conferenceUrl: string | null; conferenceType: "google_meet" | "zoom" | "manual"; conferenceUrlStatus: "unresolved" | "none" | null }> {
   const bookingId = newId();
-  const conferenceResult = await createConference({
+  const manualUrl = opts.conferenceUrl?.trim() || null;
+  const conferenceResult = opts.conferenceType === "manual"
+    ? { conferenceType: "manual" as const, conferenceUrl: manualUrl, conferenceMetaJson: null, calendarEventId: null, urlStatus: undefined }
+    : await createConference({
     db: opts.db,
     tokenKey: opts.env.SCHEDULER_TOKEN_KEY,
     hostMemberId: opts.requesterId,
     bookingId,
     requestedType: opts.conferenceType,
-    summary: `${opts.requesterName}さんと${opts.responderName}さんの1to1`,
-    description: "",
+    summary: opts.title ?? `${opts.requesterName}さんと${opts.responderName}さんの1to1`,
+    description: opts.description ?? "",
     startAtUtc: opts.startAtUtc,
     endAtUtc: opts.endAtUtc,
     hostEmail: opts.requesterEmail,
@@ -43,7 +50,10 @@ export async function createConferenceForOneOnOneSession(opts: {
     zoomClientId: opts.env.ZOOM_CLIENT_ID,
     zoomClientSecret: opts.env.ZOOM_CLIENT_SECRET,
   });
-  const conferenceUrlStatus = conferenceResult.urlStatus === "unresolved" ? "unresolved" : null;
+  // 自動発行の失敗は unresolved（ホームで入力を促す）。手入力でURLを空にしたときは「URLなし」
+  const conferenceUrlStatus = conferenceResult.urlStatus === "unresolved"
+    ? "unresolved" as const
+    : (opts.conferenceType === "manual" && !manualUrl ? "none" as const : null);
 
   await opts.db.insert(schema.bookings).values({
     id: bookingId,
