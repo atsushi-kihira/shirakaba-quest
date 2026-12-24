@@ -4,7 +4,7 @@
 // =============================================================
 import { useEffect } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
-import { Home, Users, ScrollText, Trophy, User, Calendar, Handshake, Sparkles, Lock, BookOpen, Bell, Settings, TrafficCone, GraduationCap } from "lucide-react";
+import { Home, Users, ScrollText, Trophy, User, Calendar, Handshake, Sparkles, Lock, BookOpen, Bell, Settings, TrafficCone, GraduationCap, Compass } from "lucide-react";
 import { useSettings } from "@/hooks/use-settings";
 import { InfoTooltip } from "@/components/info-tooltip";
 import { useOneOnOneSessions, filterActionableOneOnOne, filterInFlightOneOnOneForBadge } from "@/hooks/use-oneonone-status";
@@ -19,7 +19,7 @@ import { LiveToast } from "@/components/live-toast";
 import { api } from "@/lib/api";
 
 // 承認待ち（ゲスト）状態のメンバーには使わせない画面（ナビ自体を非活性表示にする）
-const GUEST_RESTRICTED_PATHS = new Set(["/members", "/collab", "/enishi", "/quests", "/ranking", "/reports/stats", "/reports/training"]);
+const GUEST_RESTRICTED_PATHS = new Set(["/members", "/compass", "/collab", "/enishi", "/quests", "/ranking", "/reports/stats", "/reports/training"]);
 
 /** アプリ設定からタイトルを取得して <title> に反映するフック（公開エンドポイント使用） */
 function useAppTitle() {
@@ -53,7 +53,7 @@ function useMeetingPendingCount() {
 
 // 画面の閲覧を記録する対象（メニュー単位）。管理画面の「利用状況」の「情報参照」件数に使う
 const VIEW_SCREEN_BY_SEGMENT: Record<string, string> = {
-  home: "home", members: "members", collab: "collab", enishi: "enishi", quests: "quests",
+  home: "home", members: "members", compass: "compass", collab: "collab", enishi: "enishi", quests: "quests",
   meetings: "meetings", oneonone: "oneonone", ranking: "ranking", notifications: "notifications",
   me: "mypage", scheduler: "scheduler",
 };
@@ -111,6 +111,8 @@ export function AppLayout() {
       description: "やること・直近の1to1・現在のポイントなどをまとめて確認できます" },
     { to: "/members",  icon: Users,      label: "なかま",         mobileVisible: true,
       description: "チャプターメンバーの一覧・カード情報を見て1to1を申し込めます" },
+    { to: "/compass",  icon: Compass,    label: "私の羅針盤",     mobileVisible: false,
+      description: "あなたの記録から、強み・つながり・次の一手をまとめて確認できます（自分だけに表示）" },
     { to: "/collab",   icon: Handshake,  label: "協働",           mobileVisible: true,
       description: "メンバーとの協働関係やパワーチームの状況をマップで確認できます" },
     { to: "/enishi",   icon: Sparkles,   label: settings.termEnishi, mobileVisible: false,

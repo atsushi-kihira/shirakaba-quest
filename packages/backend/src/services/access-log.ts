@@ -27,6 +27,7 @@ export async function recordAccess(db: Db, memberId: string): Promise<void> {
 export const VIEW_SCREENS: Record<string, string> = {
   home: "ホーム",
   members: "なかま",
+  compass: "私の羅針盤",
   collab: "協働",
   enishi: "ご縁",
   quests: "お題",

@@ -1886,3 +1886,15 @@ export const oneOnOneMemos = sqliteTable("one_on_one_memos", {
   createdAt: integer("created_at").notNull(),
   updatedAt: integer("updated_at").notNull(),
 });
+
+// 「私の羅針盤」のAI分析（本人だけが読む。マイグレーション 0137）
+export const compassAnalyses = sqliteTable("compass_analyses", {
+  memberId:    text("member_id").primaryKey(),
+  status:      text("status").notNull().default("none"), // 'none' | 'running' | 'done' | 'error'
+  resultJson:  text("result_json"),
+  useMemos:    integer("use_memos").notNull().default(1),
+  requestedAt: integer("requested_at").notNull().default(0),
+  generatedAt: integer("generated_at"),
+  runDay:      text("run_day").notNull().default(""),
+  runCount:    integer("run_count").notNull().default(0),
+});

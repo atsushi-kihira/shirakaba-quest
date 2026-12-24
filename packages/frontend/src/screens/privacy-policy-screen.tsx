@@ -15,7 +15,7 @@ export function PrivacyPolicyScreen() {
             プライバシーポリシー
           </h1>
           <p className="text-sm" style={{ color: "var(--color-ink-400, #888)" }}>
-            制定日：2026年7月7日
+            制定日：2026年7月7日（改定日：2026年12月24日）
           </p>
         </div>
 
@@ -70,7 +70,10 @@ export function PrivacyPolicyScreen() {
 
             <h3 className="font-semibold mb-2 mt-4">2-4. AI（人工知能）機能の利用について</h3>
             <p className="mb-2">
-              本サービスは、お題（クエスト）の自動生成、ギルド分けの提案、名刺カードの読み取り支援のために、Anthropic社の生成AI（Claude API）を利用しています。これらのAI機能が処理する情報は、メンバーが本サービス内で登録したスキル情報や名刺カード画像などに限られます。
+              本サービスは、お題（クエスト）の自動生成、ギルド分けの提案、名刺カードや資料の読み取り支援、ご縁・協働の提案、「私の羅針盤」の分析などのために、Anthropic社の生成AI（Claude API）を利用しています。これらのAI機能が処理する情報は、各機能に必要な範囲で、本サービス内で登録・取り込みされた情報（プロフィール、スキル、事業内容、名刺カードや資料の内容、1to1の記録、外部人脈の情報など）に限られます。
+            </p>
+            <p className="mb-2">
+              「私の羅針盤」の分析は、ご本人が分析のボタンを押したときだけ行います。1to1メモと取り込んだ相手の資料は、ご本人が「使う」を選んだ場合に限り利用します。氏名は記号に置き換え、メールアドレス・電話番号は伏せて送ります（自由記述の書き方によっては、名字などが残る場合があります）。分析の結果は、ご本人だけに表示します。
             </p>
             <p className="mt-2 p-3 rounded-xl text-xs" style={{ background: "rgba(90,140,92,0.08)", color: "var(--color-ink-700, #555)" }}>
               Googleカレンダー等のGoogle Workspace APIから取得したデータ（予定の内容・参加者情報等）を、AI・機械学習モデルの学習や改善のために使用すること、またAnthropic社を含む第三者へ提供することは一切ありません。Google Workspace APIから取得した生データおよびそれに由来するデータの取り扱いは、Googleユーザーデータポリシー（Limited Use要件を含む）を遵守します。
@@ -123,7 +126,7 @@ export function PrivacyPolicyScreen() {
                     ["Cloudflare", "サーバー・データベース・ファイル保管", "cloudflare.com/privacypolicy"],
                     ["SendGrid（Twilio）", "メール送信", "sendgrid.com/policies/privacy"],
                     ["Google", "カレンダー連携・OCR", "policies.google.com/privacy"],
-                    ["Anthropic（Claude API）", "お題の自動生成・ギルド分けの提案・名刺カードの読み取り支援", "anthropic.com/legal/privacy"],
+                    ["Anthropic（Claude API）", "お題の自動生成、ギルド分け・ご縁・協働の提案、名刺カードや資料の読み取り支援、「私の羅針盤」の分析", "anthropic.com/legal/privacy"],
                   ].map(([name, usage, url], i) => (
                     <tr key={i} style={{ background: i % 2 === 0 ? "var(--color-paper-200, #f0e8d4)" : "transparent" }}>
                       <td className="px-3 py-2 font-medium">{name}</td>

@@ -50,6 +50,7 @@ import { AdminSeasonsScreen } from "@/screens/admin/admin-seasons-screen";
 import { AdminEventTypesScreen } from "@/screens/admin/admin-event-types-screen";
 import { EventsScreen } from "@/screens/events/events-screen";
 import { CollabScreen } from "@/screens/collab/collab-screen";
+import { CompassScreen } from "@/screens/compass/compass-screen";
 import { TeamDraftsScreen } from "@/screens/collab/team-drafts-screen";
 import { TeamWorkspaceScreen } from "@/screens/collab/team-workspace-screen";
 import { EnishiRegisterScreen } from "@/screens/enishi/enishi-register-screen";
@@ -162,6 +163,7 @@ export default function App() {
                   <Route path="members/contacts/:id" element={<ContactDetailScreen />} />
                   <Route path="members/:id" element={<MemberDetailScreen />} />
                   <Route path="quests" element={<QuestsScreen />} />
+                  <Route path="compass" element={<CompassScreen />} />
                   <Route path="collab" element={<CollabScreen />} />
                   <Route path="collab/drafts" element={<TeamDraftsScreen />} />
                   <Route path="collab/drafts/:id" element={<TeamWorkspaceScreen type="draft" />} />

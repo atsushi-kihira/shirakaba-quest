@@ -92,6 +92,7 @@ export async function hardDeleteMember(db: Db, env: AutoConferenceEnv, memberId:
   await db.delete(m.mtlrPersonLinks).where(eq(m.mtlrPersonLinks.memberId, memberId));
   await db.delete(m.profileSheets).where(eq(m.profileSheets.ownerMemberId, memberId));
   await db.delete(m.memberSelfSheets).where(eq(m.memberSelfSheets.memberId, memberId));
+  await db.delete(m.compassAnalyses).where(eq(m.compassAnalyses.memberId, memberId));
   await db.delete(m.profileSheets).where(and(eq(m.profileSheets.subjectType, "member"), eq(m.profileSheets.subjectId, memberId)));
   await db.delete(m.profileSheetExtractions).where(eq(m.profileSheetExtractions.memberId, memberId));
   await db.delete(m.profileSheetLinks).where(or(

@@ -5,7 +5,7 @@ import { GuestContactName } from "@/components/guest-contact-link";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
-import { Loader2, Users, ScrollText, Trophy, QrCode, ChevronRight, ChevronDown, Calendar, X, Handshake, Sparkles, MessageSquarePlus, Lock, LinkIcon, Clock, TrafficCone, GraduationCap } from "lucide-react";
+import { Loader2, Users, ScrollText, Trophy, QrCode, ChevronRight, ChevronDown, Calendar, X, Handshake, Sparkles, MessageSquarePlus, Lock, LinkIcon, Clock, TrafficCone, GraduationCap, Compass } from "lucide-react";
 import { api } from "@/lib/api";
 import { useBroadcastNotifications, type BroadcastNotification } from "@/hooks/use-broadcast-notifications";
 import { PushPromptCard } from "@/components/push-prompt-card";
@@ -1316,6 +1316,8 @@ export function HomeScreen() {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-2">
           <QuickLink to="/members"  icon={<Users size={18} />}      label="なかまを探して1to1しよう" sub="+1pt"  color="var(--color-brand)"
             description="気になるメンバーを探して1to1を申し込みましょう" disabled={!approved} />
+          <QuickLink to="/compass"  icon={<Compass size={18} />}    label="私の羅針盤をひらく"        sub=""       color="var(--color-brand)"
+            description="あなたの記録から、強み・つながり・次の一手をまとめて確認できます" disabled={!approved} />
           <QuickLink to="/collab"   icon={<Handshake size={18} />}  label="協働の様子を確認しよう"    sub=""       color="var(--color-success)"
             description="パワーチームや協働マップの最新状況をチェックできます" disabled={!approved} />
           <QuickLink to="/enishi"   icon={<Sparkles size={18} />}   label={`${termEnishi}をさがそう`}  sub=""       color="var(--color-accent)"
