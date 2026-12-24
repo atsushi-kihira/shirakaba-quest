@@ -61,12 +61,13 @@ export function ExternalGuestOneOnOneSection() {
   const open = external
     .filter(isOpenExternalBooking)
     .sort((a, b) => new Date(a.startAtUtc).getTime() - new Date(b.startAtUtc).getTime());
-  const history = external
-    .filter((b) => !isOpenExternalBooking(b))
+  // 実施した1to1は、下の「1to1の記録」にまとめて表示する。ここに残すのは、実施していないもの（キャンセル・実施せず）だけ
+  const notHeld = external
+    .filter((b) => !isOpenExternalBooking(b) && (b.status === "cancelled" || (!b.externalContactId && b.guestFollowupOutcome === "not_held")))
     .sort((a, b) => new Date(b.startAtUtc).getTime() - new Date(a.startAtUtc).getTime());
 
   if (isLoading || guestInvitesLoading) return <>{modals}</>;
-  if (external.length === 0 && pendingInvites.length === 0) return <>{modals}</>;
+  if (open.length === 0 && notHeld.length === 0 && pendingInvites.length === 0) return <>{modals}</>;
 
   return (
     <div>
@@ -87,16 +88,16 @@ export function ExternalGuestOneOnOneSection() {
         </div>
       )}
 
-      {history.length > 0 && (
+      {notHeld.length > 0 && (
         <div>
           <button onClick={() => setShowHistory((v) => !v)}
             className="flex items-center gap-1 text-xs font-medium mb-2" style={{ color: "var(--color-ink-500)" }}>
             <ChevronDown size={13} style={{ transform: showHistory ? "rotate(180deg)" : undefined, transition: "transform 0.15s" }} />
-            過去の記録（{history.length}件）
+            実施しなかった・キャンセルした予定（{notHeld.length}件）
           </button>
           {showHistory && (
             <div className="oneonone-grid">
-              {history.map((b) => (
+              {notHeld.map((b) => (
                 <div key={b.id} className="min-w-0 rounded-2xl" style={{ background: "var(--color-paper-200)" }}>
                   <div className="flex items-center">
                   <Link to={`/scheduler/bookings/${b.id}`} state={{ from }}
@@ -105,7 +106,7 @@ export function ExternalGuestOneOnOneSection() {
                       <p className="text-sm font-medium truncate" style={{ color: "var(--color-ink-800)" }}>{b.guestName}さん</p>
                       <p className="text-xs" style={{ color: "var(--color-ink-400)" }}>
                         {fmtDate(b.startAtUtc)}
-                        {b.status === "cancelled" ? "・キャンセル済み" : b.externalContactId ? "・人脈登録済み" : b.guestFollowupOutcome === "not_held" ? "・実施せず" : b.guestFollowupDismissedAt ? "・完了（人脈には追加せず）" : ""}
+                        {b.status === "cancelled" ? "・キャンセル済み" : "・実施せず"}
                       </p>
                       {(b.relationships?.length || b.contactRelationships?.length) ? (
                         <p className="text-[11px] truncate" style={{ color: "var(--color-ink-400)" }}>

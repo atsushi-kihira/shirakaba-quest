@@ -10,7 +10,8 @@ import { ChevronLeft, Handshake, Loader2, Search, Check, X, Settings, Lock } fro
 import { api } from "@/lib/api";
 import { useSettings } from "@/hooks/use-settings";
 import { useAuthStore, isApprovedMember } from "@/stores/auth-store";
-import { InProgressOneOnOneSection, OneOnOneHistorySection } from "./_oneonone-sections";
+import { InProgressOneOnOneSection } from "./_oneonone-sections";
+import { OneOnOneHistorySection } from "./_oneonone-record-section";
 import { PrearrangedRequestModal } from "../members/_prearranged-request-modal";
 import { NormalRequestModal } from "../members/_normal-request-modal";
 import { GuestInvitePanel } from "./_guest-invite-panel";
