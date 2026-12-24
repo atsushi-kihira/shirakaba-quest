@@ -285,16 +285,15 @@ export function SchedulerBookingDetailScreen() {
             {!booking.contactId && !isCancelled && booking.isExternalGuest && <PreRegisterContact booking={booking} />}
           </DetailCard>
 
-          {booking.contactId && contact && (
-            <div className="order-6 min-w-0"><ProfileSheetCard type="contact" subjectId={contact.id} subjectName={contact.name} /></div>
-          )}
-
           {booking.guestMessage && (
             <DetailCard title="💬 申し込みのときのメッセージ" className="order-7">
               <p className="text-sm whitespace-pre-wrap break-words" style={{ color: "var(--color-ink-700)" }}>{booking.guestMessage}</p>
             </DetailCard>
           )}
         </>}
+        wide={booking.contactId && contact && (
+          <div className="order-6 min-w-0"><ProfileSheetCard type="contact" subjectId={contact.id} subjectName={contact.name} /></div>
+        )}
         right={<>
           {followup}
 

@@ -1,12 +1,13 @@
 // =============================================================
 // 1to1の詳細画面の枠（外部の方・メンバー同士で共通）
-// PCは2列（左＝日時・お相手・資料、右＝完了の記録・メモ・操作）。
+// PCは2列（左＝日時・お相手、右＝完了の記録・メモ・操作）。略歴・GAINSなどの資料は長くなるので、
+// 2列の下に横幅いっぱいで置く（wide。中の項目は2列に並ぶ）。
 // スマホは1列で、各まとまりの order の順に並べる
 // =============================================================
 import type { ReactNode } from "react";
 import { ArrowLeft } from "lucide-react";
 
-export function DetailScreen({ back, title, subtitle, badge, error, left, right }: {
+export function DetailScreen({ back, title, subtitle, badge, error, left, right, wide }: {
   back: { label: string; goBack: () => void };
   title: ReactNode;
   subtitle: ReactNode;
@@ -14,6 +15,7 @@ export function DetailScreen({ back, title, subtitle, badge, error, left, right 
   error?: string | null;
   left: ReactNode;
   right: ReactNode;
+  wide?: ReactNode;
 }) {
   const tone = badge.tone === "ok" ? { background: "rgba(90,140,92,0.12)", color: "var(--color-success)" }
     : badge.tone === "warn" ? { background: "rgba(181,56,75,0.1)", color: "var(--color-brand)" }
@@ -37,6 +39,7 @@ export function DetailScreen({ back, title, subtitle, badge, error, left, right 
       <div className="flex flex-col gap-3 lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-6 lg:items-start">
         <div className="contents lg:flex lg:flex-col lg:gap-3 lg:min-w-0">{left}</div>
         <div className="contents lg:flex lg:flex-col lg:gap-3 lg:min-w-0">{right}</div>
+        <div className="contents lg:flex lg:flex-col lg:gap-3 lg:min-w-0 lg:col-span-2">{wide}</div>
       </div>
     </div>
   );

@@ -217,7 +217,6 @@ export function OneOnOneSessionDetailScreen() {
           {session.status === "accepted" && isFuture && <EventReminderSetting kind="oneonone" id={session.id} className="order-1" />}
 
           {partner && <PartnerCard partnerId={partner.id} />}
-          {partner && <PartnerSheets partnerId={partner.id} partnerName={partner.name} />}
 
           {session.customNote && (
             <DetailCard title="💬 申し込みのときのメッセージ" className="order-7">
@@ -225,6 +224,7 @@ export function OneOnOneSessionDetailScreen() {
             </DetailCard>
           )}
         </>}
+        wide={partner && <PartnerSheets partnerId={partner.id} partnerName={partner.name} />}
         right={<>
           <DetailCard title={session.status === "completed" ? "✅ 1to1は完了しています" : "✅ 完了の記録"} className="order-2">
             {/* お互いの完了状況（相手がまだ承諾していなくても、実際に1to1をしてしまうことはあるため表示する） */}
