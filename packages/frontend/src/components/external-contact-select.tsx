@@ -7,7 +7,7 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Mail, Plus, Search, X } from "lucide-react";
-import { api } from "@/lib/api";
+import { ownContactsQuery } from "@/hooks/use-fresh-own-contacts";
 
 export type PickableContact = {
   id: string;
@@ -29,11 +29,7 @@ export type PickableContact = {
 
 /** 自分の外部人脈の一覧（ゲストの指定でも使うので、同じ取得を共有する） */
 export function useOwnContacts(): PickableContact[] {
-  const { data } = useQuery({
-    queryKey: ["collab", "contacts", "for-guests"],
-    queryFn: () => api.get<{ data: PickableContact[] }>("/collab/contacts"),
-    staleTime: 60_000,
-  });
+  const { data } = useQuery({ ...ownContactsQuery, staleTime: 60_000 });
   return data?.data ?? [];
 }
 

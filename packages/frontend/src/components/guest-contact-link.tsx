@@ -41,12 +41,15 @@ export function GuestContactName({ name, contactId }: { name: string; contactId?
 }
 
 /** 同姓同名の方の情報を見せて、本人かどうかを確かめてから結びつける */
-function ContactCandidates({ candidates, onLink, onCancel, busy, showDetailLink }: {
+export function ContactCandidates({ candidates, onLink, onCancel, busy, showDetailLink, linkLabel = "この方と結びつける", newPersonLabel }: {
   candidates: PickableContact[];
   onLink: (ct: PickableContact) => void;
   onCancel: () => void;
   busy?: boolean;
   showDetailLink?: boolean;
+  linkLabel?: string;
+  /** 指定すると、下の「やめる」の代わりに、別の方として進むボタンを出す（どちらかを選んでもらう場面用） */
+  newPersonLabel?: string;
 }) {
   const from = useFromHere();
   return (
@@ -70,7 +73,7 @@ function ContactCandidates({ candidates, onLink, onCancel, busy, showDetailLink 
               className="flex-1 py-2 rounded-xl text-xs font-medium text-white flex items-center justify-center gap-1 disabled:opacity-50"
               style={{ background: "var(--color-brand)" }}>
               {busy && <Loader2 size={12} className="animate-spin" />}
-              この方と結びつける
+              {linkLabel}
             </button>
             {showDetailLink && (
               <Link to={`/members/contacts/${ct.id}`} state={{ from }} className="text-xs underline shrink-0" style={{ color: "var(--color-ink-500)" }}>
@@ -80,7 +83,14 @@ function ContactCandidates({ candidates, onLink, onCancel, busy, showDetailLink 
           </div>
         </div>
       ))}
-      <button type="button" onClick={onCancel} className="w-full py-1.5 text-xs" style={{ color: "var(--color-ink-500)" }}>やめる（別の方です）</button>
+      {newPersonLabel ? (
+        <button type="button" onClick={onCancel} disabled={busy} className="w-full py-2 rounded-xl text-xs font-medium border disabled:opacity-50"
+          style={{ background: "var(--color-paper-50)", borderColor: "var(--color-paper-300)", color: "var(--color-ink-700)" }}>
+          {newPersonLabel}
+        </button>
+      ) : (
+        <button type="button" onClick={onCancel} className="w-full py-1.5 text-xs" style={{ color: "var(--color-ink-500)" }}>やめる（別の方です）</button>
+      )}
     </div>
   );
 }

@@ -4,15 +4,20 @@
 // ミーティング終了後にホーム画面から人脈登録を促す（案A）
 // すでに登録済みの外部人脈の方（招待のときに選んだ方、または同じメールアドレスの方）と同じ人なら、
 // 新しい人として登録せず、その人脈の情報を更新する（同じ方と繰り返し1to1をするたびに、情報を育てていける）。
+// 二重登録を防ぐため、登録済みかどうかを調べ終わるまでは登録できない。自動で見分けられなくても、同姓同名の方がいれば、
+// 「その方を更新する」か「別の方として登録する」かを選んでもらう。
 // =============================================================
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { X, Sparkles, Loader2 } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { NotFoundPrivateNote } from "@/components/not-found-private-note";
 import { DeferredSheetField } from "@/components/profile-sheet/deferred-sheet-field";
 import { saveDeferredSheet } from "@/components/profile-sheet/profile-sheet-shared";
-import { ExternalContactSelect, useOwnContacts, type PickableContact } from "@/components/external-contact-select";
+import { ExternalContactSelect, type PickableContact } from "@/components/external-contact-select";
+import { useFreshOwnContacts } from "@/hooks/use-fresh-own-contacts";
+import { ContactCandidates } from "@/components/guest-contact-link";
+import { filterSameName } from "@/hooks/use-same-name-contacts";
 import { ContactSnsFields, EMPTY_SNS, snsFromContact, snsPayload } from "@/components/contact-sns-fields";
 import { RelationshipPicker } from "@/components/relationship-picker";
 import type { ProfileSheetFields } from "@shared/types";
@@ -50,13 +55,14 @@ export function AddContactFromBookingModal({ bookingId, guestName, guestCompany,
 
   // すでに登録済みの人脈のどの方にあたるか（招待のときに選んだ方、または同じメールアドレスの方）。見つかれば、その方の情報を更新する
   const [target, setTarget] = useState<PickableContact | null>(null);
-  const contacts = useOwnContacts();
-  const { data: matchData } = useQuery({
+  const own = useFreshOwnContacts();
+  const match = useQuery({
     queryKey: ["scheduler", "bookings", "contact-match", bookingId],
     queryFn: () => api.get<{ data: { contactId: string | null; relationships?: string[] } }>(`/scheduler/bookings/${bookingId}/contact-match`),
     // 予定のカードで関係性を直した直後でも、古い内容を使わないようにする
-    staleTime: 0,
+    refetchOnMount: "always",
   });
+  const matchData = match.data;
   const relationships = editedRelationships
     ?? [...new Set([...(target?.relationships ?? []), ...(matchData?.data.relationships ?? [])])];
   /** 登録済みの方を、更新の相手にして、入力欄に今の内容を入れる */
@@ -73,8 +79,11 @@ export function AddContactFromBookingModal({ bookingId, guestName, guestCompany,
     setAiSummary(null);
     setAiError("");
   }
+  // 「別の方」と答えた方（もう一度は聞かない）
+  const [otherPersonIds, setOtherPersonIds] = useState<string[]>([]);
   // 「この方ではない」を選んだら、新しい方として、最初の入力に戻す
   function clearTarget() {
+    if (target) setOtherPersonIds((ids) => [...ids, target.id]);
     setTarget(null);
     setName(guestName);
     setSpecialty("");
@@ -87,16 +96,22 @@ export function AddContactFromBookingModal({ bookingId, guestName, guestCompany,
     setAiError("");
   }
   // 自動で見つかった方は、画面を開いたときに1回だけ、更新の相手にする（「この方ではない」を選んだあとは、勝手に戻さない）
-  const autoApplied = useRef(false);
+  const [autoChecked, setAutoChecked] = useState(false);
+  // isSuccess も見る（失敗のあとの取り直し中は、結果がないのに isFetchedAfterMount が true になる）
+  const lookedUp = own.ready && match.isFetchedAfterMount && match.isSuccess;
   useEffect(() => {
-    if (autoApplied.current) return;
-    const id = matchData?.data.contactId;
-    if (!id || contacts.length === 0) return;
-    const ct = contacts.find((x) => x.id === id);
-    if (!ct) return;
-    autoApplied.current = true;
-    applyTarget(ct);
-  }, [matchData, contacts]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (autoChecked || !lookedUp) return;
+    const ct = own.contacts.find((x) => x.id === matchData?.data.contactId);
+    if (ct) applyTarget(ct);
+    setAutoChecked(true);
+  }, [autoChecked, lookedUp]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // 登録済みかどうかの確認。調べ終わるまで、また同姓同名の方について答えてもらうまでは、登録できない
+  const checkFailed = !autoChecked && (own.failed || (match.isError && !match.isFetching));
+  const checking = !autoChecked && !checkFailed;
+  const sameName = autoChecked && !target ? filterSameName(own.contacts, name) : [];
+  const undecided = sameName.filter((ct) => !otherPersonIds.includes(ct.id));
+  const registeringAsOther = sameName.length > 0 && undecided.length === 0;
 
   const generateSummary = useMutation({
     mutationFn: () => api.post<{ data: SummaryPreview }>("/collab/contacts/generate-summary-preview", {
@@ -178,7 +193,7 @@ export function AddContactFromBookingModal({ bookingId, guestName, guestCompany,
       <div className="card-paper p-5 w-full max-w-sm rounded-3xl max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-1">
           <h2 className="text-base font-semibold" style={{ fontFamily: "var(--font-klee)", color: "var(--color-ink-900)" }}>
-            {target ? "🌐 外部人脈を更新" : "🌐 外部人脈に追加"}
+            {checking || checkFailed ? "🌐 外部人脈への登録" : target ? "🌐 外部人脈を更新" : "🌐 外部人脈に追加"}
           </h2>
           <button onClick={onClose} className="shrink-0"><X size={18} style={{ color: "var(--color-ink-400)" }} /></button>
         </div>
@@ -186,7 +201,22 @@ export function AddContactFromBookingModal({ bookingId, guestName, guestCompany,
           会社名を入れておくと、会社概要は後から自動で生成されます。連絡先（メール・電話番号など）は保存されません。
         </p>
 
-        {target ? (
+        {checking ? (
+          <p role="status" className="flex items-center gap-1.5 rounded-xl px-3 py-2.5 mb-3 text-xs" style={{ background: "var(--color-paper-100)", color: "var(--color-ink-600)" }}>
+            <Loader2 size={13} className="animate-spin shrink-0" />
+            すでに人脈に登録している方かどうか、確認しています…
+          </p>
+        ) : checkFailed ? (
+          <div className="rounded-xl px-3 py-2.5 mb-3 space-y-1.5" style={{ background: "var(--color-paper-100)" }}>
+            <p className="text-xs leading-relaxed" style={{ color: "var(--color-brand)" }}>
+              すでに登録している方かどうかを、確認できませんでした。電波のよいところで、もう一度お試しください。
+            </p>
+            <button type="button" onClick={() => { own.retry(); void match.refetch(); }}
+              className="px-3 py-2 rounded-xl text-xs font-medium" style={{ background: "var(--color-paper-200)", color: "var(--color-ink-700)" }}>
+              もう一度調べる
+            </button>
+          </div>
+        ) : target ? (
           <div className="rounded-xl px-3 py-2.5 mb-3 space-y-1.5" style={{ background: "rgba(90,140,92,0.1)" }}>
             <p className="text-sm font-medium" style={{ color: "var(--color-ink-800)" }}>
               📇 登録済みの「{target.name}さん」の情報を更新します
@@ -199,7 +229,20 @@ export function AddContactFromBookingModal({ bookingId, guestName, guestCompany,
             </button>
           </div>
         ) : (
-          <div className="mb-3">
+          <div className="mb-3 space-y-2">
+            {undecided.length > 0 && (
+              <ContactCandidates candidates={undecided} linkLabel="この方の情報を更新する" newPersonLabel="別の方として新しく登録する"
+                onLink={applyTarget} onCancel={() => setOtherPersonIds((ids) => [...ids, ...undecided.map((ct) => ct.id)])} />
+            )}
+            {registeringAsOther && (
+              <p className="text-xs" style={{ color: "var(--color-ink-500)" }}>
+                同じ名前の方とは別の方として、新しく登録します。
+                <button type="button" className="ml-1.5 underline"
+                  onClick={() => setOtherPersonIds((ids) => ids.filter((id) => !sameName.some((ct) => ct.id === id)))}>
+                  選び直す
+                </button>
+              </p>
+            )}
             <ExternalContactSelect
               label="📇 すでに人脈に登録している方ですか？ 選ぶと、その方の情報を更新できます"
               onPick={applyTarget}
@@ -262,6 +305,9 @@ export function AddContactFromBookingModal({ bookingId, guestName, guestCompany,
         <NotFoundPrivateNote />
 
         {error && <p className="text-xs mb-3" style={{ color: "var(--color-brand)" }}>{error}</p>}
+        {undecided.length > 0 && (
+          <p className="text-xs mb-2" style={{ color: "var(--color-brand)" }}>上の「同じ名前の方」で、どちらかを選ぶと登録できます。</p>
+        )}
 
         <div className="flex gap-2">
           <button onClick={onClose}
@@ -269,10 +315,10 @@ export function AddContactFromBookingModal({ bookingId, guestName, guestCompany,
             style={{ background: "var(--color-paper-200)", color: "var(--color-ink-600)" }}>
             キャンセル
           </button>
-          <button onClick={handleSubmit} disabled={create.isPending}
+          <button onClick={handleSubmit} disabled={create.isPending || checking || checkFailed || undecided.length > 0}
             className="flex-1 py-2.5 rounded-2xl text-sm font-medium text-white disabled:opacity-50"
             style={{ background: "var(--color-brand)" }}>
-            {create.isPending ? (target ? "更新中…" : "登録中…") : target ? "更新する" : "登録する"}
+            {checking ? "確認中…" : create.isPending ? (target ? "更新中…" : "登録中…") : target ? "更新する" : "登録する"}
           </button>
         </div>
       </div>

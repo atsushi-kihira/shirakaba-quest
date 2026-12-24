@@ -6,7 +6,9 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle, Loader2, Mail, Pencil, Video } from "lucide-react";
 import { api, request, ApiError } from "@/lib/api";
 import { useBackLink } from "@/lib/back-link";
-import { GuestContactMatch, GuestContactName } from "@/components/guest-contact-link";
+import { ContactCandidates, GuestContactMatch, GuestContactName } from "@/components/guest-contact-link";
+import { useFreshOwnContacts } from "@/hooks/use-fresh-own-contacts";
+import { filterSameName } from "@/hooks/use-same-name-contacts";
 import { RelationshipEditor } from "@/components/relationship-picker";
 import { AddContactFromBookingModal } from "@/components/add-contact-from-booking-modal";
 import { ConferenceUrlRow } from "@/components/conference-url-row";
@@ -369,7 +371,8 @@ export function SchedulerBookingDetailScreen() {
 
 /**
  * 1to1の前に、分かっていることを外部人脈に登録して、この予定と結びつける（1to1は完了にならない）。
- * 実施後の「完了・人脈に追加する」は、ここで登録した人脈を更新する
+ * 実施後の「完了・人脈に追加する」は、ここで登録した人脈を更新する。
+ * 同姓同名の方がすでに人脈にいれば、その方と結びつけるか、別の方として登録するかを先に選んでもらう
  */
 function PreRegisterContact({ booking }: { booking: Booking }) {
   const qc = useQueryClient();
@@ -380,6 +383,20 @@ function PreRegisterContact({ booking }: { booking: Booking }) {
   const [visibility, setVisibility] = useState<"private" | "existence" | "full">("existence");
   // 登録のあとの結びつけに失敗して、もう一度押したときに、同じ方を2件作らない
   const createdId = useRef<string | null>(null);
+
+  const own = useFreshOwnContacts();
+  const [asOtherPerson, setAsOtherPerson] = useState(false);
+
+  const refresh = () => Promise.all([
+    qc.invalidateQueries({ queryKey: ["collab", "contacts"] }),
+    qc.invalidateQueries({ queryKey: ["collab", "graph"] }),
+    qc.invalidateQueries({ queryKey: ["scheduler", "bookings"] }),
+  ]);
+
+  const linkExisting = useMutation({
+    mutationFn: (contactId: string) => api.patch(`/scheduler/bookings/${booking.id}/contact`, { contactId }),
+    onSuccess: refresh,
+  });
 
   const register = useMutation({
     mutationFn: async () => {
@@ -398,12 +415,11 @@ function PreRegisterContact({ booking }: { booking: Booking }) {
       }
       await api.patch(`/scheduler/bookings/${booking.id}/contact`, { contactId: createdId.current });
     },
-    onSuccess: () => Promise.all([
-      qc.invalidateQueries({ queryKey: ["collab", "contacts"] }),
-      qc.invalidateQueries({ queryKey: ["collab", "graph"] }),
-      qc.invalidateQueries({ queryKey: ["scheduler", "bookings"] }),
-    ]),
+    onSuccess: refresh,
   });
+
+  // 登録を始めたあとは出さない（作ったばかりの人脈が、同じ名前の方として出ないように）
+  const sameName = register.isIdle && !asOtherPerson ? filterSameName(own.contacts, booking.guestName) : [];
 
   const inputClass = "w-full px-3 py-2 rounded-xl text-sm outline-none border";
   const inputStyle = { background: "var(--color-paper-50)", borderColor: "var(--color-paper-300)", color: "var(--color-ink-900)" };
@@ -418,6 +434,29 @@ function PreRegisterContact({ booking }: { booking: Booking }) {
         <button type="button" onClick={() => setOpen(true)} className="mt-2 px-3 py-2 rounded-xl text-xs font-medium" style={subtleButton}>
           📇 分かっていることを人脈に登録する
         </button>
+      ) : own.failed ? (
+        <div className="mt-2 space-y-2">
+          <p className="text-xs" style={{ color: "var(--color-brand)" }}>
+            すでに登録している方かどうかを、確認できませんでした。電波のよいところで、もう一度お試しください。
+          </p>
+          <button type="button" onClick={own.retry} className="px-3 py-2 rounded-xl text-xs font-medium" style={subtleButton}>もう一度調べる</button>
+        </div>
+      ) : !own.ready ? (
+        <p role="status" className="mt-2 flex items-center gap-1.5 text-xs" style={{ color: "var(--color-ink-600)" }}>
+          <Loader2 size={13} className="animate-spin shrink-0" />
+          すでに人脈に登録している方かどうか、確認しています…
+        </p>
+      ) : sameName.length > 0 ? (
+        <div className="mt-2 space-y-2">
+          <ContactCandidates candidates={sameName} busy={linkExisting.isPending} showDetailLink
+            newPersonLabel="別の方として新しく登録する"
+            onLink={(ct) => linkExisting.mutate(ct.id)} onCancel={() => setAsOtherPerson(true)} />
+          {linkExisting.isError && (
+            <p className="text-xs" style={{ color: "var(--color-brand)" }}>
+              {linkExisting.error instanceof ApiError ? linkExisting.error.message : "結びつけられませんでした。もう一度お試しください。"}
+            </p>
+          )}
+        </div>
       ) : (
         <div className="mt-2 space-y-2">
           <label className="block text-xs" style={labelStyle}>会社名
