@@ -111,9 +111,9 @@ export function AppLayout() {
       description: "やること・直近の1to1・現在のポイントなどをまとめて確認できます" },
     { to: "/members",  icon: Users,      label: "なかま",         mobileVisible: true,
       description: "チャプターメンバーの一覧・カード情報を見て1to1を申し込めます" },
-    { to: "/compass",  icon: Compass,    label: "私の羅針盤",     mobileVisible: false,
+    { to: "/compass",  icon: Compass,    label: "私の羅針盤",     mobileLabel: "羅針盤", mobileVisible: true,
       description: "あなたの記録から、強み・つながり・次の一手をまとめて確認できます（自分だけに表示）" },
-    { to: "/collab",   icon: Handshake,  label: "協働",           mobileVisible: true,
+    { to: "/collab",   icon: Handshake,  label: "協働",           mobileVisible: false,
       description: "メンバーとの協働関係やパワーチームの状況をマップで確認できます" },
     { to: "/enishi",   icon: Sparkles,   label: settings.termEnishi, mobileVisible: false,
       description: `集めたカードの人脈から、AIが新しい${settings.termEnishi}の候補を提案します` },
@@ -204,7 +204,10 @@ export function AppLayout() {
 
       {/* モバイル: 下部タブバー */}
       <div className="tab-bar lg:hidden">
-        {NAV_ITEMS.filter((item) => item.mobileVisible).map(({ to, icon: Icon, label, description }) => {
+        {NAV_ITEMS.filter((item) => item.mobileVisible).map((item) => {
+          const { to, icon: Icon, description } = item;
+          // スマホは横幅が狭いので、短い名前があればそれを使う
+          const label = "mobileLabel" in item ? item.mobileLabel : item.label;
           const restricted = !approved && GUEST_RESTRICTED_PATHS.has(to);
           if (restricted) {
             return (

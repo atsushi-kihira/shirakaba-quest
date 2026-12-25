@@ -49,7 +49,7 @@ function AnalyzePanel({ state }: { state: CompassState }) {
       <div className="flex flex-wrap items-center gap-2 mt-2">
         <button type="button" className="rounded-2xl border px-4 py-2 text-sm font-bold disabled:opacity-50" style={primaryStyle}
           disabled={running || state.remainingToday <= 0} onClick={() => analyze.mutate()}>
-          {running ? "分析しています…" : first ? "🧭 分析する" : "🔄 分析し直す"}
+          {analyze.isPending ? "受け付けています…" : running ? "分析しています…" : first ? "🧭 分析する" : "🔄 分析し直す"}
         </button>
         <Muted>
           {state.generatedAt ? `前回の分析：${new Date(state.generatedAt * 1000).toLocaleDateString("ja-JP", { month: "long", day: "numeric" })}\u3000` : ""}
@@ -58,8 +58,8 @@ function AnalyzePanel({ state }: { state: CompassState }) {
       </div>
       {running && (
         <div role="status" className="flex items-center gap-2 mt-2 text-sm">
-          <span className="inline-block w-4 h-4 rounded-full border-2 border-t-transparent animate-spin" style={{ borderColor: "var(--color-brand)", borderTopColor: "transparent" }} />
-          1〜2分ほどかかります。この画面のままお待ちください。
+          <span className="inline-block shrink-0 w-4 h-4 rounded-full border-2 border-t-transparent animate-spin" style={{ borderColor: "var(--color-brand)", borderTopColor: "transparent" }} />
+          裏で分析しています（数分かかります）。ほかの画面に移っても、アプリを閉じても大丈夫です。できあがったら通知でお知らせします。
         </div>
       )}
       {!running && (analyze.isError || state.status === "error") && (
@@ -79,7 +79,9 @@ export function CompassScreen() {
   const query = useQuery({
     queryKey: ["compass"],
     queryFn: () => api.get<{ data: CompassState }>("/compass"),
-    // 分析の途中で画面を開き直したときは、終わるまで時々確認する
+    // 裏で分析が終わっていることがあるので、開くたびに読み直す
+    refetchOnMount: "always",
+    // 分析中は、できあがるまで時々確認する
     refetchInterval: (q) => (q.state.data?.data.status === "running" ? 10_000 : false),
   });
   const state = query.data?.data;

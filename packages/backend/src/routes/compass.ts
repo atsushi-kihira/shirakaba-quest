@@ -9,15 +9,12 @@ import { createDb, schema, type Db } from "../db/index.ts";
 import { authMiddleware } from "../middleware/auth.ts";
 import { resolveEffectiveMemberId } from "../services/resolve-member.ts";
 import { collectCompass } from "../services/compass.ts";
-import { analyzeCompass } from "../services/compass-ai.ts";
+import { isStaleJob } from "../services/compass-job.ts";
 import { COMPASS_DAILY_LIMIT, type CompassAnalysis, type CompassFacts, type CompassState } from "@shared/compass";
 import type { Env, Variables } from "../types.ts";
 
 export const compassRoutes = new Hono<{ Bindings: Env; Variables: Variables }>();
 compassRoutes.use("*", authMiddleware);
-
-/** この時間を過ぎても「分析中」のままなら、途中で止まったとみなす（秒） */
-const STALE_SECONDS = 5 * 60;
 
 const nowSec = () => Math.floor(Date.now() / 1000);
 const jstDay = (sec: number) => new Date((sec + 9 * 3600) * 1000).toISOString().slice(0, 10);
@@ -33,18 +30,25 @@ async function findMeId(db: Db, c: Context<{ Bindings: Env; Variables: Variables
 
 type Row = typeof schema.compassAnalyses.$inferSelect;
 
+/** きょう使った回数。途中で止まった依頼は、数えない */
+function usedToday(row: Row | undefined, now: number): number {
+  if (!row || row.runDay !== jstDay(now)) return 0;
+  return Math.max(0, row.runCount - (isStaleJob(row, now) ? 1 : 0));
+}
+
 function toState(facts: CompassFacts, row: Row | undefined, now: number): CompassState {
   let analysis: CompassAnalysis | null = null;
   if (row?.resultJson) {
     try { analysis = JSON.parse(row.resultJson) as CompassAnalysis; } catch { analysis = null; }
   }
-  const stale = row?.status === "running" && now - row.requestedAt > STALE_SECONDS;
+  // 画面では、順番待ち（queued）も「分析中」として扱う
+  const status = !row ? "none" : isStaleJob(row, now) ? "error" : row.status === "queued" ? "running" : (row.status as CompassState["status"]);
   return {
     facts,
     analysis,
     generatedAt: row?.generatedAt ?? null,
-    status: stale ? "error" : ((row?.status ?? "none") as CompassState["status"]),
-    remainingToday: Math.max(0, COMPASS_DAILY_LIMIT - (row && row.runDay === jstDay(now) ? row.runCount : 0)),
+    status,
+    remainingToday: Math.max(0, COMPASS_DAILY_LIMIT - usedToday(row, now)),
     useMemos: row ? row.useMemos === 1 : true,
   };
 }
@@ -60,6 +64,7 @@ compassRoutes.get("/", async (c) => {
   return c.json({ data: toState(source.facts, await findRow(db, meId), now) });
 });
 
+// 分析の依頼を保存して、すぐに返す。分析そのものは、定期実行が裏で行う（services/compass-job.ts）
 compassRoutes.post("/analyze", async (c) => {
   const db = createDb(c.env.DB);
   const meId = await findMeId(db, c);
@@ -69,37 +74,18 @@ compassRoutes.post("/analyze", async (c) => {
 
   const now = nowSec();
   const row = await findRow(db, meId);
-  if (row?.status === "running" && now - row.requestedAt <= STALE_SECONDS) {
-    return c.json(err("running", "いま分析しています。少し待ってから、画面を開き直してください"), 409);
+  if (row && (row.status === "queued" || row.status === "running") && !isStaleJob(row, now)) {
+    return c.json(err("running", "いま分析しています。できあがったら通知でお知らせします"), 409);
   }
-  const day = jstDay(now);
-  const used = row && row.runDay === day ? row.runCount : 0;
+  const used = usedToday(row, now);
   if (used >= COMPASS_DAILY_LIMIT) {
     return c.json(err("limit", `分析は1日${COMPASS_DAILY_LIMIT}回までです。あしたまた試してください`), 429);
   }
 
-  const started = { status: "running", useMemos: useMemos ? 1 : 0, requestedAt: now, runDay: day, runCount: used + 1 };
-  await db.insert(schema.compassAnalyses).values({ memberId: meId, ...started })
-    .onConflictDoUpdate({ target: schema.compassAnalyses.memberId, set: started });
+  const queued = { status: "queued", useMemos: useMemos ? 1 : 0, requestedAt: now, runDay: jstDay(now), runCount: used + 1 };
+  await db.insert(schema.compassAnalyses).values({ memberId: meId, ...queued })
+    .onConflictDoUpdate({ target: schema.compassAnalyses.memberId, set: queued });
 
-  const run = (async (): Promise<boolean> => {
-    try {
-      const source = await collectCompass(db, meId, now);
-      const analysis = await analyzeCompass(c.env, source, useMemos);
-      await db.update(schema.compassAnalyses).set({ status: "done", resultJson: JSON.stringify(analysis), generatedAt: nowSec() })
-        .where(eq(schema.compassAnalyses.memberId, meId));
-      return true;
-    } catch (e) {
-      console.error("[compass] 分析に失敗しました", e);
-      // 失敗した分は、回数に数えない
-      await db.update(schema.compassAnalyses).set({ status: "error", runCount: used }).where(eq(schema.compassAnalyses.memberId, meId));
-      return false;
-    }
-  })();
-  // 画面を閉じても、できるところまで続ける
-  c.executionCtx.waitUntil(run);
-  if (!(await run)) return c.json(err("ai_failed", "分析できませんでした。少し時間をおいて、もう一度お試しください"), 502);
-
-  const source = await collectCompass(db, meId, nowSec());
-  return c.json({ data: toState(source.facts, await findRow(db, meId), nowSec()) });
+  const source = await collectCompass(db, meId, now);
+  return c.json({ data: toState(source.facts, await findRow(db, meId), now) }, 202);
 });

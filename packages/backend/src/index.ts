@@ -1,6 +1,7 @@
 // =============================================================
 // 白樺クエスト バックエンド — Hono on Cloudflare Workers
 // =============================================================
+import { streamText } from "hono/streaming";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
@@ -196,6 +197,26 @@ app.post("/api/internal/team-profile-backfill", async (c) => {
   const origin = new URL(c.req.url).origin;
   c.executionCtx.waitUntil(sweepTeamProfileBackfill(db, c.env, origin, hop ?? 0, !!retryFailed));
   return c.json({ ok: true });
+});
+
+// ---- 内部専用: 「私の羅針盤」の分析を裏で実行する（毎分の定期実行 Worker（packages/reminder-worker）から呼ぶ。共有シークレットで保護） ----
+app.post("/api/internal/run-compass-jobs", async (c) => {
+  const secret = c.req.header("x-internal-task-secret");
+  if (!secret || !c.env.REMINDER_CRON_SECRET || secret !== c.env.REMINDER_CRON_SECRET) {
+    return c.json({ error: { code: "forbidden", message: "許可されていないリクエストです" } }, 403);
+  }
+  const { createDb } = await import("./db/index.ts");
+  const { runQueuedCompassJobs } = await import("./services/compass-job.ts");
+  const db = createDb(c.env.DB);
+  // 分析には数分かかることがあるので、少しずつ書き送って、接続を切られないようにする
+  return streamText(c, async (stream) => {
+    const beat = setInterval(() => { void stream.write("."); }, 10_000);
+    try {
+      await stream.writeln(JSON.stringify(await runQueuedCompassJobs(db, c.env)));
+    } finally {
+      clearInterval(beat);
+    }
+  });
 });
 
 // ---- 内部専用: 予定のリマインド通知の送信（毎時の定期実行 Worker（packages/reminder-worker）から呼ぶ。共有シークレットで保護） ----
